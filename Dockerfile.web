@@ -20,10 +20,14 @@ RUN dotnet publish src/ProgettoMappe.Web/ProgettoMappe.Web.csproj -c Release -o 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0
 # LibreOffice senza interfaccia, solo Impress (PowerPoint → PDF a pezzi), pdfunite per unirli,
 # caratteri di riserva; curl per il controllo di salute. Vedi src/ProgettoMappe.Web/Report/LEGGIMI.md.
+# Task #429: libreoffice-impress vuole libreoffice-core (con interfaccia), in conflitto con -core-nogui:
+# si usa libreoffice-impress-nogui; se l'archivio non lo avesse, libreoffice-impress da solo.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
-        libreoffice-core-nogui libreoffice-impress \
         poppler-utils fonts-dejavu-core fonts-liberation2 curl tzdata \
+    && (apt-get install -y --no-install-recommends libreoffice-core-nogui libreoffice-impress-nogui \
+        || apt-get install -y --no-install-recommends libreoffice-impress) \
+    && command -v soffice \
     && rm -rf /var/lib/apt/lists/* /usr/share/doc/* /usr/share/man/* \
     && mkdir -p /dati && chown "$APP_UID" /dati
 # I caratteri dei report (ModelloReport: Montserrat, Source Sans 3), gli stessi della pagina.

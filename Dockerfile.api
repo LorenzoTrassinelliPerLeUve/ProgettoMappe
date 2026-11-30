@@ -8,11 +8,13 @@ WORKDIR /src
 # Prima i soli progetti: il restore resta in cache finché non cambiano i pacchetti.
 COPY src/ProgettoMappe.Domain/ProgettoMappe.Domain.csproj src/ProgettoMappe.Domain/
 COPY src/ProgettoMappe.Contracts/ProgettoMappe.Contracts.csproj src/ProgettoMappe.Contracts/
+COPY src/ProgettoMappe.BilancioIdrico/ProgettoMappe.BilancioIdrico.csproj src/ProgettoMappe.BilancioIdrico/
 COPY src/ProgettoMappe.Infrastructure/ProgettoMappe.Infrastructure.csproj src/ProgettoMappe.Infrastructure/
 COPY src/ProgettoMappe.Api/ProgettoMappe.Api.csproj src/ProgettoMappe.Api/
 RUN dotnet restore src/ProgettoMappe.Api/ProgettoMappe.Api.csproj
 COPY src/ProgettoMappe.Domain/ src/ProgettoMappe.Domain/
 COPY src/ProgettoMappe.Contracts/ src/ProgettoMappe.Contracts/
+COPY src/ProgettoMappe.BilancioIdrico/ src/ProgettoMappe.BilancioIdrico/
 COPY src/ProgettoMappe.Infrastructure/ src/ProgettoMappe.Infrastructure/
 COPY src/ProgettoMappe.Api/ src/ProgettoMappe.Api/
 RUN dotnet publish src/ProgettoMappe.Api/ProgettoMappe.Api.csproj -c Release -o /app --no-restore -p:UseAppHost=false
@@ -27,9 +29,11 @@ RUN apt-get update \
 WORKDIR /app
 COPY --from=build /app .
 
-# Percorsi dentro il volume /dati (si possono cambiare con le stesse variabili).
+# Percorsi dentro il volume /dati (si possono cambiare con le stesse variabili; elenco in docs/mappe/contenitori.md).
 # indice-bigot.db, rfs.sqlite e ndvi.db arrivano da fuori (copia notturna dal server degli agenti);
-# api/ è dell'Api: il suo snapshot dell'Indice Bigot e i filari disegnati.
+# api/ = dati che scrive l'Api (filari, reportistica, bilancio idrico, avvisi, bollettini);
+# accesso/ = accesso unico (chiavi di firma, segreti delle app, database OpenIddict): si copia, non si rigenera;
+# segreti/ = file dei segreti di posta e notifiche (li mette chi installa, permessi 600).
 # Ora italiana: parte del codice usa l'ora locale (TimeZoneInfo.Local).
 ENV ASPNETCORE_HTTP_PORTS=8080 \
     TZ=Europe/Rome \
@@ -39,7 +43,14 @@ ENV ASPNETCORE_HTTP_PORTS=8080 \
     Ndvi__Database=/dati/ndvi.db \
     Disegni__Database=/dati/api/filari.db \
     Reportistica__Database=/dati/api/reportistica.db \
-    Avvisi__File=/dati/api/avvisi.json
+    BilancioIdrico__Database=/dati/api/bilancio-idrico.db \
+    Avvisi__File=/dati/api/avvisi.json \
+    Posta__Archivio=/dati/api/bollettini \
+    Posta__FileSegreti=/dati/segreti/m365-invio.json \
+    Notifiche__Firebase__File=/dati/segreti/firebase-4grapes.json \
+    AccessoUnico__Database=/dati/accesso/accesso.db \
+    AccessoUnico__ChiavePrivata=/dati/accesso/accesso-unico.pem \
+    AccessoUnico__FileSegreti=/dati/accesso/accesso-app.json
 
 VOLUME /dati
 EXPOSE 8080

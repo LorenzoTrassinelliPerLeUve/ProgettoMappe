@@ -854,6 +854,12 @@ sbloccarlo, chiedere all'utente le colonne dell'anagrafica coinvolta, come fatto
   radice. Configurazione solo da variabili, volume `/dati` (snapshot da fuori, filari, cache PDF, chiavi del login):
   elenco in `docs/mappe/contenitori.md`. `GET /salute` su tutti e due; `ProxyInverso:Reti` (reti fidate del proxy
   oltre al loopback) e `DataProtection:Cartella` del Web servono solo lì (vuote = come prima).
+  **Trasloco** (task #428): un compose unico (`docker-compose.yml`, variabili `MAPPE_*`; `docker-compose.locale.yml` per la
+  porta in locale), `/dati` con `api/`, `accesso/` (chiavi di firma/cifratura OIDC e `accesso-app.json`: **si copiano, mai
+  rigenerate**, le usano le app di Jan), `segreti/`; inventario, variabili e lavori notturni in `contenitori.md`, passi in
+  `docs/mappe/trasloco-coolify.md`. `ProxyInverso:Reti` vale anche per l'Api (`Api/Servizi/ProxyInversoApi`: X-Forwarded-*
+  dal proxy del Web, senza l'issuer sarebbe `http://api:8080`). `ContenitoriTests` controlla che i Dockerfile copino tutti i
+  progetti collegati e i file di `docs/` inclusi nell'assembly.
 
 ## Convenzioni
 

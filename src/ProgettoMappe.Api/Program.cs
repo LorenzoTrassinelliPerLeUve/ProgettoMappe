@@ -246,13 +246,11 @@ if (app.Environment.IsDevelopment())
 }
 
 // Le pagine e gli endpoint dell'accesso Perleuve arrivano dal proxy del Web (sulla macchina): schema, host e IP del
-// browser dalle intestazioni X-Forwarded-*, accettate solo dal loopback (predefinito), così l'issuer è quello pubblico.
-app.UseForwardedHeaders(new ForwardedHeadersOptions
-{
-    ForwardedHeaders = Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedFor
-                       | Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedProto
-                       | Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedHost,
-});
+// browser dalle intestazioni X-Forwarded-*, accettate solo dal loopback e da ProxyInverso:Reti (contenitori), così
+// l'issuer è quello pubblico (vedi ProxyInversoApi).
+var intestazioniProxy = new ForwardedHeadersOptions();
+ProxyInversoApi.Configura(intestazioniProxy, builder.Configuration[ProxyInversoApi.ChiaveReti]);
+app.UseForwardedHeaders(intestazioniProxy);
 app.UseHttpsRedirection();
 app.UseCors(webAppCorsPolicy);
 app.UseMiddleware<ControlloChiaveApi>();

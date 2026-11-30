@@ -105,6 +105,42 @@ public class ProxyInversoTests
         Assert.Equal(IPAddress.Parse(ipAtteso), context.Connection.RemoteIpAddress);
     }
 
+    /// <summary>
+    /// Task #428: nei contenitori il proxy del Web arriva all'Api dalla rete interna; schema e host pubblici (issuer
+    /// dell'accesso unico) si accettano da ProxyInverso:Reti e dal loopback, da altri indirizzi no.
+    /// </summary>
+    [Theory]
+    [InlineData("10.0.1.7", "https", "accesso.esempio.it", "203.0.113.7")]
+    [InlineData("127.0.0.1", "https", "accesso.esempio.it", "203.0.113.7")]
+    [InlineData("172.18.0.3", "http", "api:8080", "172.18.0.3")]
+    public async Task Api_accetta_le_intestazioni_del_web_dalla_rete_dei_contenitori(
+        string mittente, string schemaAtteso, string hostAtteso, string ipAtteso)
+    {
+        var options = new ForwardedHeadersOptions();
+        ProgettoMappe.Api.Servizi.ProxyInversoApi.Configura(options, "10.0.0.0/8");
+        var middleware = new ForwardedHeadersMiddleware(
+            _ => Task.CompletedTask, NullLoggerFactory.Instance, Microsoft.Extensions.Options.Options.Create(options));
+
+        var context = new DefaultHttpContext();
+        context.Request.Scheme = "http";
+        context.Request.Host = new HostString("api:8080");
+        context.Connection.RemoteIpAddress = IPAddress.Parse(mittente);
+        context.Request.Headers["X-Forwarded-Proto"] = "https";
+        context.Request.Headers["X-Forwarded-Host"] = "accesso.esempio.it";
+        context.Request.Headers["X-Forwarded-For"] = "203.0.113.7";
+
+        await middleware.Invoke(context);
+
+        Assert.Equal(schemaAtteso, context.Request.Scheme);
+        Assert.Equal(hostAtteso, context.Request.Host.Value);
+        Assert.Equal(IPAddress.Parse(ipAtteso), context.Connection.RemoteIpAddress);
+    }
+
+    [Fact]
+    public void Api_rete_scritta_male_ferma_l_avvio() =>
+        Assert.Throws<InvalidOperationException>(() =>
+            ProgettoMappe.Api.Servizi.ProxyInversoApi.Configura(new ForwardedHeadersOptions(), "tutte"));
+
     [Fact]
     public void Rete_scritta_male_ferma_l_avvio()
     {

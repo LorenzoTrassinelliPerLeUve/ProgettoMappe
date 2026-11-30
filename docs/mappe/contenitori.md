@@ -1,103 +1,193 @@
 # Mappe nei contenitori (Coolify)
 
-Task #210, tappa 1 del trasloco sul server di produzione Hetzner con Coolify. Questa macchina resta
-il «cervello» (agenti, snapshot notturni); il portale gira in due contenitori.
+Task #210 (tappa 1), aggiornato con la task #428 (accesso unico, bilancio idrico, reportistica, scritture su 4Grapes,
+posta). Il portale e l'accesso unico girano in **due contenitori di un solo compose** sul server di produzione con
+Coolify (77.42.19.27); questa macchina (il «cervello», 37.27.212.47) resta per agenti e snapshot notturni.
+Il piano del cambio è in `docs/mappe/trasloco-coolify.md`.
 
 | File | Cosa fa |
 |---|---|
-| `Dockerfile.api` | Api (.NET 10). Build con `sdk:10.0`, esecuzione con `aspnet:10.0`, utente non root (`app`, UID 1654), porta 8080. |
+| `Dockerfile.api` | Api (.NET 10) con l'accesso unico OIDC. Build con `sdk:10.0`, esecuzione con `aspnet:10.0`, utente non root (`app`, UID 1654), porta 8080. |
 | `Dockerfile.web` | Web (Blazor) + LibreOffice senza interfaccia (solo Impress), `pdfunite`, i caratteri dei report. Stessa base, stesso utente, porta 8080. |
-| `docker-compose.yml` | I due servizi, il volume `dati` montato su `/dati`, variabili da `.env`. Solo il Web è esposto. |
+| `docker-compose.yml` | Il compose unico: `api` e `web` sulla stessa rete, volume su `/dati`, controllo di salute, limiti di memoria. Nessuna porta pubblicata (la apre Traefik di Coolify). |
+| `docker-compose.locale.yml` | Solo in locale: pubblica la porta del Web (`MAPPE_PORTA`). |
 | `.env.example` | Esempio di `.env` (valori finti). Il `.env` vero non entra mai nel repository. |
-| `.dockerignore` | Nel contesto di build entrano solo `src/` e `docs/mappe/guida.md`. |
+| `.dockerignore` | Fuori dal contesto di build: test, `ndvi/`, file dell'agente, `.env`. |
 
-Le immagini si costruiscono **dalla radice del repository** (il Web include `docs/mappe/guida.md`):
+Le immagini si costruiscono **dalla radice del repository** (il Web include file di `docs/`):
 
 ```bash
 docker build -f Dockerfile.api -t mappe-api .
 docker build -f Dockerfile.web -t mappe-web .
-docker compose up --build        # prova in locale: http://localhost:8080
+docker compose -f docker-compose.yml -f docker-compose.locale.yml up --build   # in locale: http://localhost:8080
 ```
 
-Salute: `GET /salute` risponde `ok` (200) su tutti e due, senza login e senza chiave; lo usa
-l'`HEALTHCHECK` delle immagini (con `curl`), e lo può usare Coolify.
+Sul server degli agenti Docker non c'è: la prima build vera è quella di Coolify. Il test `ContenitoriTests` controlla che
+i Dockerfile copino tutti i progetti collegati e i file esterni inclusi nell'assembly (il bilancio idrico e i CSV del
+settimanale mancavano), e che ogni variabile `MAPPE_*` del compose sia qui e in `.env.example`.
+
+Salute: `GET /salute` risponde `ok` (200) su tutti e due, senza login e senza chiave; lo usano l'`HEALTHCHECK` delle
+immagini e del compose (con `curl`) e Coolify. Il Web parte solo con l'Api sana.
+
+## Inventario: lo stato di produzione e dove va
+
+Oggi la produzione è sul cervello: servizi di sistema `mappe-api`/`mappe-web` (utente `mappe`, `/opt/mappe-rilascio/
+avvia.sh`), dati in `/var/lib/mappe` (leggibili solo da `mappe`: l'elenco qui sotto viene dalla configurazione; prima del
+trasloco va confrontato con `sudo ls -laR /var/lib/mappe/dati /var/lib/mappe/segreti`).
+
+«Copia» = va copiato al trasloco, così com'è. «Rigenera» = si ricrea da solo (o si rifà di notte). Nessun file va nel
+repository.
+
+| Oggi sul cervello | Nel contenitore | Chi lo scrive | Al trasloco |
+|---|---|---|---|
+| `/var/lib/mappe/dati/accesso-unico.pem` | `/dati/accesso/accesso-unico.pem` | Api (creata se manca) | **Copia, obbligatorio.** Chiave che firma token semplici e OIDC: le app di Jan verificano la firma con il `kid` di questa chiave. Una chiave nuova = tutti i token e le sessioni delle app rifiutati. |
+| `/var/lib/mappe/dati/accesso-unico.cifratura.pem` | `/dati/accesso/accesso-unico.cifratura.pem` | Api (creata se manca) | **Copia, obbligatorio.** Cifra codici e refresh token OIDC: nuova = refresh token delle app non più validi. |
+| `/var/lib/mappe/dati/accesso-app.json` | `/dati/accesso/accesso-app.json` | Api (aggiunge i segreti mancanti) | **Copia, obbligatorio.** Segreti delle app (client secret di `mappe`, `4sprayers`, `suite`, `potatura`, `gestionale`…): li hanno le app di Jan. Lo legge anche il Web (segreto del client `mappe`). Permessi 600. |
+| `/var/lib/mappe/dati/accesso.db` | `/dati/accesso/accesso.db` | Api | **Copia.** Database OpenIddict (app registrate, autorizzazioni, refresh token) e `registro_accessi`. Le app si riscrivono da sole a ogni avvio; senza copia si perdono registro e refresh token (le app di Jan dovrebbero far rientrare tutti). |
+| `/var/lib/mappe/dati/chiavi-accesso/` | `/dati/accesso/chiavi-accesso/` | Api | **Copia.** Chiavi del cookie `perleuve.accesso` (sta accanto ad `accesso.db`). Senza: tutti rientrano una volta. |
+| `/var/lib/mappe/dati/chiavi-web/` | `/dati/chiavi-web/` | Web | Copia (consigliato). Cookie e antiforgery di Mappe: senza, tutti rientrano una volta. |
+| `/var/lib/mappe/dati/filari.db` | `/dati/api/filari.db` | Api | **Copia, obbligatorio.** Filari disegnati: esistono solo qui. |
+| `/var/lib/mappe/dati/reportistica.db` | `/dati/api/reportistica.db` | Api | **Copia, obbligatorio.** Scelte, commenti, pubblicazioni congelate dei report, obiettivi Bigot: esistono solo qui. |
+| `/var/lib/mappe/dati/bilancio-idrico.db` | `/dati/api/bilancio-idrico.db` | Api | **Copia, obbligatorio** per la configurazione (voci con versioni: stili, calibrazioni, impianti, irrigazioni fatte). I risultati si rifanno da soli (calcolo notturno o a comando). |
+| `/var/lib/mappe/dati/indice-bigot.db` | `/dati/api/indice-bigot.db` | Api (alle 3) | Rigenera. Si può copiare per non aspettare la prima notte. |
+| `/var/lib/mappe/dati/bollettini/` | `/dati/api/bollettini/` | Api | Copia. Archivio dei bollettini inviati (le righe di LogOp restano comunque in 4Grapes). |
+| `/var/lib/mappe/dati/pdf/` | `/dati/pdf/` | Web | Rigenera. Cache dei PDF (3 giorni): non serve copiarla. |
+| `/srv/mappe-avvisi/avvisi.json` | `/dati/api/avvisi.json` | Api (ogni ora) | Rigenera. Si rifà al primo calcolo. |
+| `/srv/mappe-indice/rfs.sqlite` | `/dati/rfs.sqlite` | da fuori: snapshot del dba (3:10) + copia (3:40) | Arriva già con la copia notturna. |
+| `/srv/mappe-indice/indice-bigot.db` | `/dati/indice-bigot.db` | da fuori: `snapshot-indice-bigot.py` (2:40) + copia | Arriva già con la copia notturna. |
+| `/srv/mappe-ndvi/ndvi.db` | `/dati/ndvi.db` | da fuori: `ndvi.py` (2:30) | Da aggiungere alla copia notturna. Assente = «NDVI non ancora calcolato». |
+| `/var/lib/mappe/segreti/sqlserver.txt` | variabile `MAPPE_FOURGRAPES` | — | Segreto: va nelle variabili di Coolify (stringa intera), mai in un file del repository. |
+| `/var/lib/mappe/segreti/sqlserver-scrittura.txt` | variabile `MAPPE_FOURGRAPES_SCRITTURA` | — | Come sopra (utente di scrittura del Portale). |
+| `/var/lib/mappe/segreti/m365-invio.json` | `/dati/segreti/m365-invio.json` | — | Copia (600). Credenziali Graph per la posta Perleuve. |
+| `/var/lib/mappe/segreti/firebase-4grapes.json` | `/dati/segreti/firebase-4grapes.json` | — | Copia (600). Account di servizio per le notifiche push. |
+| chiave `ChiaveApi:Valore` di oggi | variabile `MAPPE_CHIAVE_API` | — | Nuova (è solo fra Web e Api dello stesso compose). |
+
+I file SQLite si copiano **a programmi fermi** (o con `sqlite3 FILE ".backup COPIA"`), insieme agli eventuali `-wal`/`-shm`.
+Dopo la copia la cartella deve essere dell'utente dei contenitori (`MAPPE_UTENTE`, vedi sotto).
 
 ## Il volume `/dati`
 
-Un solo volume, condiviso dai due contenitori (scrivibile dall'UID 1654: con un volume Docker
-nominato va da sé; con una cartella del server montata va data a quell'utente).
+Un solo volume (`MAPPE_DATI`), condiviso dai due contenitori. Su produzione è la cartella `/home/agente/mappe-dati`
+(dove arriva già la copia notturna). I contenitori la devono poter scrivere: con `MAPPE_UTENTE=1000` (l'UID di `agente`
+su produzione: verificarlo con `id -u`) girano con lo stesso utente che fa le copie, così rsync e i programmi non si
+pestano i permessi senza bisogno di sudo. Con un volume Docker nominato basta il valore predefinito (1654).
 
-| Percorso | Chi scrive | Cosa |
-|---|---|---|
-| `/dati/rfs.sqlite` | da fuori (copia notturna dal cervello) | Snapshot del report fine stagione (dba). |
-| `/dati/indice-bigot.db` | da fuori (copia notturna dal cervello) | Snapshot dell'Indice Bigot preparato fuori. |
-| `/dati/ndvi.db` | da fuori (copia notturna dal cervello) | NDVI per vigneto (programma `ndvi/`). Assente = «non ancora calcolato». |
-| `/dati/api/indice-bigot.db` | Api | Il suo snapshot dell'Indice Bigot (se può leggere le viste). Si usa il più recente fra questo e quello esterno. |
-| `/dati/api/filari.db` | Api | **Filari disegnati dagli utenti**: dati che esistono solo qui, vanno salvati. |
-| `/dati/api/avvisi.json` | Api | Avvisi per il boss. |
-| `/dati/api/accesso-unico.pem` | Api | Chiave privata che firma i token dell'accesso unico (docs/accesso-unico.md): senza, i token delle app di Jan scadono a ogni avvio. |
-| `/dati/pdf/` | Web | Cache dei PDF dei report (si cancellano da soli dopo 3 giorni). |
-| `/dati/chiavi-web/` | Web | Chiavi di cookie e antiforgery: senza, a ogni nuovo avvio tutti dovrebbero rientrare. |
+```
+/dati/
+  rfs.sqlite, indice-bigot.db, ndvi.db       da fuori (copia notturna dal cervello, sola lettura per l'Api)
+  api/        filari.db, reportistica.db, bilancio-idrico.db, indice-bigot.db, avvisi.json, bollettini/
+  accesso/    accesso-unico.pem, accesso-unico.cifratura.pem, accesso-app.json, accesso.db, chiavi-accesso/
+  segreti/    m365-invio.json, firebase-4grapes.json   (600)
+  chiavi-web/ pdf/                                     del Web
+```
 
-La copia da fuori va fatta su un file temporaneo e poi rinominata (stesso disco), così l'Api non
-legge mai un file a metà.
+La copia da fuori va fatta su un file temporaneo e poi rinominata (rsync lo fa da sé), così l'Api non legge mai un file
+a metà.
 
 ## Variabili d'ambiente
 
 ASP.NET legge ogni chiave di `appsettings.json` anche da una variabile: `:` diventa `__`
 (`Report:Soffice` → `Report__Soffice`), gli elenchi hanno l'indice (`Perimetro__Gruppi__0=1`).
-Tutti i valori qui sotto sono **esempi**. I segreti (stringa di 4Grapes, chiave dell'Api) si
-scrivono solo nelle variabili di Coolify o nel `.env`, mai in un file del repository.
+Tutti i valori qui sotto sono **esempi**. I segreti si scrivono solo nelle variabili di Coolify o nel `.env`.
 
-### Api
+### Quelle del compose (`MAPPE_*`, da dare in Coolify)
 
-| Variabile | Esempio | Nell'immagine | Cosa fa |
+| Variabile | Esempio | Obbligatoria | Diventa | Cosa fa |
+|---|---|---|---|---|
+| `MAPPE_CHIAVE_API` | `stringa-lunga-a-caso` | **sì** | `ChiaveApi__Valore` (Api e Web) | **Segreto.** Chiave fra Web e Api. Senza, il compose non parte. |
+| `MAPPE_FOURGRAPES` | `Server=10.0.1.1,1433;Database=4g;User Id=…;Password=…;Encrypt=True;TrustServerCertificate=True;Application Name=mappe` | sì in produzione | `ConnectionStrings__FourGrapes` | **Segreto.** 4Grapes in lettura. Vuota = dati di esempio. Da produzione 4Grapes si raggiunge col tunnel `10.0.1.1,1433` (vedi trasloco). |
+| `MAPPE_FOURGRAPES_SCRITTURA` | come sopra, con l'utente di scrittura | sì in produzione | `ConnectionStrings__FourGrapesScrittura` | **Segreto.** Scritture del Portale, delle app e della posta in LogOp. |
+| `MAPPE_SCRITTURE` | `vere` | no (`spente`) | `Portale__Scritture__Modo` | `spente` / `prova` (transazione sempre annullata) / `vere`. Oggi in produzione `vere`; nella prova in parallelo `prova`. |
+| `MAPPE_RETI_PROXY` | `10.0.0.0/8;172.16.0.0/12` | sì su Coolify | `ProxyInverso__Reti` (Api e Web) | Reti da cui si accettano `X-Forwarded-Proto/For/Host`: il Web da Traefik, l'Api dal Web. Senza, rimandi del login in http e issuer OIDC sbagliato (`http://api:8080`). Il loopback vale sempre. |
+| `MAPPE_ACCESSO` | `true` | no (`true`) | `Accesso__Abilitato` (Web) | Login. `false` solo in locale. |
+| `MAPPE_ACCESSO_INDIRIZZO` | `https://accesso.4grapes.it` | no (vuota) | `AccessoUnico__Indirizzo` (Api) | Issuer fisso. Vuoto = quello del dominio da cui arriva la richiesta (come oggi: le app su sslip e su accesso.4grapes.it funzionano insieme). Si fissa quando tutte le app di Jan usano accesso.4grapes.it. |
+| `MAPPE_ACCESSO_LOCALHOST` | `false` | no (`false`) | `AccessoUnico__PermettiLocalhost` | Registra gli indirizzi `localhost` di prova delle app. In produzione `false`. |
+| `MAPPE_INDIRIZZO` | `https://mappe.4grapes.it` | sì in produzione | `Avvisi__IndirizzoMappa` | Indirizzo pubblico, nei collegamenti degli avvisi. |
+| `MAPPE_POSTA` | `vere` | no (`prova`) | `Posta__Modo` | Posta Perleuve (bollettini, notifiche email). `vere` solo con `segreti/m365-invio.json` e scritture `vere`; nella prova in parallelo `prova`. |
+| `MAPPE_PORTALE_VIGNETO` | `https://portale.esempio.it/vigneti/{id}` | no | `PortaleFourGrapes__IndirizzoVigneto` | «Apri in 4Grapes». Vuoto = nascosto (oggi vuoto). |
+| `MAPPE_CARTELLA_PROPOSTE` | `/dati/proposte` | no | `Disegni__CartellaProposte` | «Carica in 4Grapes» dei filari. Vuota = spento (oggi spento). |
+| `MAPPE_DATI` | `/home/agente/mappe-dati` | sì su produzione | volume `/dati` | Cartella del server o nome di un volume Docker (predefinito `dati`). |
+| `MAPPE_UTENTE` | `1000` | no (`1654`) | `user:` dei due servizi | UID con cui girano: quello padrone di `MAPPE_DATI`. |
+| `MAPPE_MEMORIA_API` | `1g` | no (`1g`) | `mem_limit` | Limite di memoria dell'Api. |
+| `MAPPE_MEMORIA_WEB` | `2g` | no (`2g`) | `mem_limit` | Limite del Web: LibreOffice arriva a 1,9 GB sulle tabelle larghe. |
+| `MAPPE_PORTA` | `8080` | no | porta del Web | Solo `docker-compose.locale.yml`. |
+
+### Già nelle immagini (si cambiano con la stessa variabile)
+
+| Variabile | Valore nell'immagine | Servizio | Cosa |
 |---|---|---|---|
-| `ConnectionStrings__FourGrapes` | `Server=sqlserver.esempio,1433;Database=4Grapes;User Id=utente;Password=…;TrustServerCertificate=True` | — | **Segreto.** Collegamento in sola lettura a 4Grapes. Vuoto = dati di esempio in memoria. |
-| `ChiaveApi__Valore` | `stringa-lunga-a-caso` | — | **Segreto.** Chiave condivisa col Web (intestazione `X-Mappe-Chiave`). Vuota = controllo spento: in produzione mai. |
-| `IndiceBigot__Database` | `/dati/api/indice-bigot.db` | sì | Snapshot dell'Indice Bigot scritto dall'Api. |
-| `IndiceBigot__Esterno` | `/dati/indice-bigot.db` | sì | Snapshot preparato fuori (più percorsi con `;`). |
-| `IndiceBigot__OraNotturna` | `3` | (3) | Ora italiana della lettura notturna. |
-| `ReportFineStagione__Snapshot` | `/dati/rfs.sqlite` | sì | Snapshot del report fine stagione. |
-| `Ndvi__Database` | `/dati/ndvi.db` | sì | Database NDVI, solo lettura. |
-| `Disegni__Database` | `/dati/api/filari.db` | sì | Filari disegnati. |
-| `Reportistica__Database` | `/dati/api/reportistica.db` | sì | Scelte, commenti e pubblicazioni dei report (task #416). |
-| `Disegni__CartellaProposte` | `/dati/proposte` | (vuota) | Proposte «Carica in 4Grapes». Vuota = spento. |
-| `Avvisi__File` | `/dati/api/avvisi.json` | sì | File degli avvisi. Vuoto = nessun file. |
-| `AccessoUnico__ChiavePrivata` | `/dati/api/accesso-unico.pem` | sì | Chiave dei token per le app esterne (creata se manca). Le app (`AccessoUnico__App__NOME__SegretoSha256`…) in docs/accesso-unico.md. |
-| `Avvisi__IndirizzoMappa` | `https://mappe.esempio.it` | — | Indirizzo pubblico, nei collegamenti degli avvisi. |
-| `Avvisi__IntervalloMinuti` | `60` | (60) | Ogni quanto si ricalcolano gli avvisi. |
-| `Perimetro__Gruppi__0`, `__1`, … | `1`, `3`, `4` | ([1, 3, 4]) | Gruppi di aziende mostrati. |
-| `QualitaGeometrie__SogliaEttari` | `500` | (500) | Oltre questa superficie il poligono non si mostra. |
-| `TZ` | `Europe/Rome` | sì | Ora italiana per il codice che usa l'ora locale. |
-| `ASPNETCORE_HTTP_PORTS` | `8080` | sì | Porta in ascolto. |
+| `ASPNETCORE_HTTP_PORTS` | `8080` | tutti e due | Porta in ascolto. |
+| `TZ` | `Europe/Rome` | tutti e due | Ora italiana (`tzdata` installato): lavori notturni e date dei report. |
+| `IndiceBigot__Database` | `/dati/api/indice-bigot.db` | Api | Snapshot dell'Indice Bigot scritto dall'Api. |
+| `IndiceBigot__Esterno` | `/dati/indice-bigot.db` | Api | Snapshot preparato fuori (più percorsi con `;`): si usa il più recente. |
+| `ReportFineStagione__Snapshot` | `/dati/rfs.sqlite` | Api | Snapshot del dba (fine stagione, settimanale, LAORE, R3). |
+| `Ndvi__Database` | `/dati/ndvi.db` | Api | NDVI, solo lettura. |
+| `Disegni__Database` | `/dati/api/filari.db` | Api | Filari disegnati. |
+| `Reportistica__Database` | `/dati/api/reportistica.db` | Api | Reportistica e obiettivi Bigot. |
+| `BilancioIdrico__Database` | `/dati/api/bilancio-idrico.db` | Api | Configurazione e risultati del bilancio idrico. |
+| `Avvisi__File` | `/dati/api/avvisi.json` | Api | Avvisi per il boss. |
+| `Posta__Archivio` | `/dati/api/bollettini` | Api | Copia dei bollettini inviati. |
+| `Posta__FileSegreti` | `/dati/segreti/m365-invio.json` | Api | Credenziali Graph. Senza = posta simulata. |
+| `Notifiche__Firebase__File` | `/dati/segreti/firebase-4grapes.json` | Api | Push FCM. Senza = push spente. |
+| `AccessoUnico__Database` | `/dati/accesso/accesso.db` | Api | OpenIddict e registro accessi (chiavi del cookie in `chiavi-accesso/` accanto). |
+| `AccessoUnico__ChiavePrivata` | `/dati/accesso/accesso-unico.pem` | Api | Chiave di firma (quella di cifratura accanto, `.cifratura.pem`). |
+| `AccessoUnico__FileSegreti` | `/dati/accesso/accesso-app.json` | Api | Segreti delle app. |
+| `Accesso__AccessoUnico__FileSegreti` | `/dati/accesso/accesso-app.json` | Web | Lo stesso file: segreto del client `mappe`. |
+| `Report__Soffice` | `soffice` | Web | LibreOffice. Vuoto = PDF spento. |
+| `Report__Pdfunite` | `pdfunite` | Web | Unisce i PDF a pezzi. |
+| `Report__CartellaPdf` | `/dati/pdf` | Web | Cache dei PDF. |
+| `DataProtection__Cartella` | `/dati/chiavi-web` | Web | Chiavi di cookie e antiforgery. |
+| `IndiceBigot__VeritaQlik` | (vuota) | Web | La verità di Qlik della pagina di parità non c'è in produzione. |
 
-### Web
+### Restano quelle di `appsettings.json` (nessuna variabile da dare)
 
-| Variabile | Esempio | Nell'immagine | Cosa fa |
-|---|---|---|---|
-| `Api__BaseUrl` | `http://api:8080` | — | Indirizzo dell'Api visto dal Web (nome del servizio nel compose). |
-| `ChiaveApi__Valore` | `stringa-lunga-a-caso` | — | **Segreto.** Uguale a quella dell'Api. |
-| `Accesso__Abilitato` | `true` | (false; il compose mette true) | Login con gli utenti di 4Grapes. In produzione sempre `true`. |
-| `Accesso__DurataSessioneOre` | `8` | (8) | Durata della sessione. |
-| `ProxyInverso__Reti` | `10.0.0.0/8` | (vuota) | Reti da cui arriva il proxy (Traefik di Coolify), CIDR separati da `;`. Da lì si accettano `X-Forwarded-Proto/For`: senza, i rimandi del login escono in http. Il loopback vale sempre. |
-| `DataProtection__Cartella` | `/dati/chiavi-web` | sì | Dove stanno le chiavi del login. Sul server `/var/lib/mappe/dati/chiavi-web` (appsettings.json). Vuota o non scrivibile = chiavi predefinite (in memoria/home). |
-| `Report__Soffice` | `soffice` | sì | LibreOffice. Vuoto = PDF spento. |
-| `Report__Pdfunite` | `pdfunite` | sì | Unisce i PDF dei pezzi. |
-| `Report__SlidePerPezzo` | `25` | (25) | Slide per pezzo convertito. |
-| `Report__CartellaPdf` | `/dati/pdf` | sì | Cache dei PDF. |
-| `IndiceBigot__VeritaQlik` | (vuota) | sì, vuota | File della verità di Qlik per la pagina di parità: sul server di produzione non c'è. |
-| `PortaleFourGrapes__IndirizzoVigneto` | `https://portale.esempio.it/vigneti/{id}` | — | Pulsante «Apri in 4Grapes». Vuoto = nascosto. |
-| `Map__…` | | (da appsettings.json) | Sfondi della mappa: restano quelli di `appsettings.json`. |
-| `TZ`, `ASPNETCORE_HTTP_PORTS` | come l'Api | sì | |
+`AccessoUnico:App` (le app e i loro indirizzi di ritorno registrati), `AccessoUnico:Emittente` (`mappe`, l'`iss` del token
+semplice: **non cambiarlo**), `AccessoUnico:CookieDominio` (vuoto), durate della sessione, `Accesso:AccessoUnico:
+AutoritaPerSito` del Web (mappe.4grapes.it → accesso.4grapes.it), `Perimetro:Gruppi`, `QualitaGeometrie`, `Avvisi:Regole`,
+`BilancioIdrico:Preset`/`OraNotturna` (4), `IndiceBigot:OraNotturna` (3), `Posta:Mittente`, `Notifiche:Firebase:ProgettoId`,
+`Map`, `Tematismi`. `Portale:UtenteDiProva` non si dà mai in produzione.
 
-«Nell'immagine» = valore già messo dal Dockerfile (`sì`) o predefinito del codice (tra parentesi);
-`—` = da dare per forza.
+## Domini, Traefik e accesso unico
+
+- Traefik di Coolify fa l'https e manda tutto al servizio **web** (porta 8080) per **tutti** i domini: `mappe.4grapes.it`,
+  `accesso.4grapes.it` e, nella prova, `mappe-nuovo.77-42-19-27.sslip.io`. In Coolify: dominio del servizio web =
+  `https://mappe.4grapes.it,https://accesso.4grapes.it` (separati da virgola). L'Api non ha domini.
+- Traefik passa l'Host originale e `X-Forwarded-Proto/For`; il Web li accetta dalle reti di `ProxyInverso:Reti`.
+  Le rotte dell'accesso unico (`/connect/*`, `/perleuve/*`, `/.well-known/*`, `/api/accesso/*`, `/api/app/*`) il Web le
+  inoltra all'Api con `X-Forwarded-Proto/Host/For`, che l'Api accetta dalle stesse reti (`ProxyInversoApi`, task #428:
+  prima solo dal loopback, e nel contenitore l'issuer sarebbe diventato `http://api:8080`).
+- Issuer: con `MAPPE_ACCESSO_INDIRIZZO` vuoto è il dominio della richiesta (`https://accesso.4grapes.it/` per chi arriva
+  da lì). `AutoritaPerSito` del Web manda il login di `mappe.4grapes.it` ad `accesso.4grapes.it`; un dominio non elencato
+  (la prova su sslip) usa sé stesso come autorità.
+- Indirizzi di ritorno registrati per il client `mappe`: `https://mappe.4grapes.it/accesso/ritorno|uscito`, quelli sslip di
+  oggi e, per la prova, `https://mappe-nuovo.77-42-19-27.sslip.io/accesso/ritorno|uscito` (in `appsettings.json`).
+  Le app di Jan hanno già i loro (tabella in `docs/accesso-unico.md`); i domini delle app non cambiano.
+- Cookie `perleuve.accesso`: solo sull'host (`CookieDominio` vuoto), Secure perché la richiesta arriva come https.
+- `UseHttpsRedirection` non fa nulla nei contenitori (nessuna porta https): l'https lo fa Traefik.
+
+## Lavori notturni e periodici
+
+| Lavoro | Oggi | Nel nuovo assetto |
+|---|---|---|
+| Snapshot Indice Bigot dell'Api (3:00) | servizio ospitato nell'Api | uguale, dentro il contenitore Api (`AggiornamentoSnapshotIndice`, ora italiana). |
+| Ricalcolo bilancio idrico (4:00) | servizio ospitato nell'Api | uguale (`RicalcoloBilancioIdrico`). |
+| Avvisi (ogni ora), copie in memoria (12 h) | servizi ospitati nell'Api | uguali. |
+| Coda dei PDF, pulizia della cache | nel Web | uguale. |
+| `mappe-ndvi.timer` (2:30) | cervello, credenziali Copernicus | resta sul cervello; `ndvi.db` entra nella copia notturna. |
+| `mappe-snapshot-indice.timer` (2:40) | cervello, legge 4Grapes | resta sul cervello. |
+| `mappe-snapshot-rfs.timer` (3:10) | cervello, script del dba | resta sul cervello. |
+| `mappe-copia-produzione.timer` (3:40) | rsync verso `/home/agente/mappe-dati` | resta; aggiungere `ndvi.db` (dopo il trasloco anche verso `/dati` via la stessa cartella). |
+| `mappe-avvisi-notifica.timer` (7:00) | legge `/srv/mappe-avvisi/avvisi.json` | resta sul cervello; prima (6:50) un rsync **da** produzione di `api/avvisi.json` (timer nuovo `mappe-copia-da-produzione`). |
+| Salvataggio dei dati che esistono solo in produzione | (sul cervello sono già lì) | timer nuovo `mappe-copia-da-produzione` (5:00): rsync da produzione di `api/` e `accesso/` in una cartella di backup sul cervello (filari, reportistica, bilancio, chiavi, segreti delle app). |
+| `mappe-controllo.timer` (5 min) | controlla `mappe.37-27-212-47.sslip.io` | cambiare l'indirizzo in quello nuovo. |
+| `mappe-rilascio.path` + `rilascia.py` | pubblica in `/var/lib/mappe/versioni` | sostituito dal deploy di Coolify (vedi trasloco). |
+
+Le **scheduled task di Coolify non servono**: i lavori che toccano solo i dati dell'app sono già servizi ospitati
+nell'Api (girano finché gira il contenitore, ora italiana da `TZ`); quelli che leggono 4Grapes con altri programmi o
+usano credenziali esterne restano sul cervello e consegnano un file nel volume.
 
 ## Note
 
-- LibreOffice vuole `/tmp` scrivibile e una home: nel contenitore ci sono (il convertitore usa una
-  sua cartella temporanea come `HOME`). Con molti PDF insieme la memoria del Web sale verso 1 GB: su
-  Coolify conviene un limite di memoria del contenitore Web di almeno 2 GB.
-- `UseHttpsRedirection` non fa nulla nei contenitori (nessuna porta https): l'https lo fa Traefik.
-- La prima build vera è quella di Coolify (tappa 2): sul server degli agenti Docker non c'è.
+- LibreOffice vuole `/tmp` scrivibile e una home: nel contenitore ci sono (il convertitore usa una sua cartella
+  temporanea come `HOME`). Con molti PDF insieme la memoria del Web sale verso 1–2 GB: per questo `mem_limit` 2 GB.
+- Il primo avvio con una cartella `accesso/` vuota crea chiavi e segreti **nuovi**: va bene solo nella prova, mai al cambio.

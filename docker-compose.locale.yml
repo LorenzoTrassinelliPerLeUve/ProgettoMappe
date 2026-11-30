@@ -1,0 +1,6 @@
+# Solo per provare in locale (non su Coolify, dove la porta la apre Traefik):
+#   docker compose -f docker-compose.yml -f docker-compose.locale.yml up --build   → http://localhost:8080
+services:
+  web:
+    ports:
+      - "${MAPPE_PORTA:-8080}:8080"

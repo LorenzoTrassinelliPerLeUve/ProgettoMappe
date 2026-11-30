@@ -11,8 +11,9 @@ COPY src/ProgettoMappe.Web/ProgettoMappe.Web.csproj src/ProgettoMappe.Web/
 RUN dotnet restore src/ProgettoMappe.Web/ProgettoMappe.Web.csproj
 COPY src/ProgettoMappe.Contracts/ src/ProgettoMappe.Contracts/
 COPY src/ProgettoMappe.Web/ src/ProgettoMappe.Web/
-# La pagina «Guida» è dentro l'assembly (vedi ProgettoMappe.Web.csproj).
+# File dentro l'assembly (vedi ProgettoMappe.Web.csproj): la pagina «Guida» e le settimane di Qlik del report settimanale.
 COPY docs/mappe/guida.md docs/mappe/
+COPY docs/specifiche/report-settimanale/dati/DOY_WEEK.csv docs/specifiche/report-settimanale/dati/WEEK_REF.csv docs/specifiche/report-settimanale/dati/
 RUN dotnet publish src/ProgettoMappe.Web/ProgettoMappe.Web.csproj -c Release -o /app --no-restore -p:UseAppHost=false
 
 # --- esecuzione ---
@@ -39,6 +40,7 @@ ENV ASPNETCORE_HTTP_PORTS=8080 \
     Report__Pdfunite=pdfunite \
     Report__CartellaPdf=/dati/pdf \
     DataProtection__Cartella=/dati/chiavi-web \
+    Accesso__AccessoUnico__FileSegreti=/dati/accesso/accesso-app.json \
     IndiceBigot__VeritaQlik=
 
 VOLUME /dati

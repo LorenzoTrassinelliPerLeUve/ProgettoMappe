@@ -128,7 +128,9 @@ app.MapPost("/accesso/esci", async (HttpContext context, IAntiforgery antiforger
         return Results.Empty;
     }
     // Con l'accesso unico «Esci» è l'uscita unica: Mappe e la sessione Perleuve, e con lei le altre app.
-    if (accesso.AccessoUnico.Abilitato && context.User.Identity?.IsAuthenticated == true)
+    // Accesso unico che non risponde: si esce almeno da Mappe, senza eccezione (task #430).
+    if (accesso.AccessoUnico.Abilitato && context.User.Identity?.IsAuthenticated == true
+        && await AccessoUnicoClient.RaggiungibileAsync(context))
         return Results.SignOut(new AuthenticationProperties(),
             [CookieAuthenticationDefaults.AuthenticationScheme, AccessoUnicoClient.Schema]);
     await context.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);

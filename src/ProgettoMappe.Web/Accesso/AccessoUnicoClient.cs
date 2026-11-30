@@ -194,11 +194,17 @@ public static class AccessoUnicoClient
     /// <summary>Le rotte dell'accesso unico nel Web: entra, esci, uscita (canale browser e server), accesso negato.</summary>
     public static void Mappa(WebApplication app)
     {
-        app.MapGet("/accesso/entra", (string? returnUrl, Microsoft.Extensions.Options.IOptions<AccessoOptions> accesso) =>
-            Results.Challenge(new AuthenticationProperties
-            {
-                RedirectUri = UrlRitorno.Sicuro(string.IsNullOrWhiteSpace(returnUrl) || returnUrl == "/" ? accesso.Value.PaginaIniziale : returnUrl),
-            }, [Schema])).AllowAnonymous();
+        app.MapGet("/accesso/entra", async (string? returnUrl, HttpContext contesto, Microsoft.Extensions.Options.IOptions<AccessoOptions> accesso) =>
+            !await RaggiungibileAsync(contesto)
+                ? Results.Content(
+                    "<!doctype html><html lang=\"it\"><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width\"><title>Mappe</title>"
+                    + "<body style=\"font-family:system-ui;max-width:30rem;margin:3rem auto;padding:0 1rem\"><h1>Accesso non disponibile</h1>"
+                    + "<p>L'accesso unico Perleuve non risponde. Riprova tra qualche minuto.</p>"
+                    + "<p><a href=\"/accesso/entra\">Riprova</a></p></body></html>", "text/html; charset=utf-8", statusCode: StatusCodes.Status503ServiceUnavailable)
+                : Results.Challenge(new AuthenticationProperties
+                {
+                    RedirectUri = UrlRitorno.Sicuro(string.IsNullOrWhiteSpace(returnUrl) || returnUrl == "/" ? accesso.Value.PaginaIniziale : returnUrl),
+                }, [Schema])).AllowAnonymous();
 
         app.MapGet("/accesso/negato", () => Results.Content(
             "<!doctype html><html lang=\"it\"><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width\"><title>Mappe</title>"
@@ -235,6 +241,26 @@ public static class AccessoUnicoClient
             chiuse.Chiudi(sid);
             return Results.Ok();
         }).AllowAnonymous().DisableAntiforgery();
+    }
+
+    /// <summary>
+    /// Vero se la configurazione dell'accesso unico (discovery e chiavi) si legge. Senza (Api con l'accesso unico spento, per
+    /// esempio senza il volume /dati, task #430) la sfida OIDC lancerebbe un'eccezione a ogni «Entra» o «Esci».
+    /// </summary>
+    public static async Task<bool> RaggiungibileAsync(HttpContext contesto)
+    {
+        try
+        {
+            await contesto.RequestServices.GetRequiredService<ConfigurazioniPerSito>().GetConfigurationAsync(contesto.RequestAborted);
+            return true;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            contesto.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger(typeof(AccessoUnicoClient))
+                .LogWarning("Accesso unico non raggiungibile ({Autorita}): {Errore}",
+                    contesto.RequestServices.GetRequiredService<ConfigurazioniPerSito>().Autorita(), ex.Message);
+            return false;
+        }
     }
 
     /// <summary>Per il cookie di Mappe: una sessione chiusa dall'uscita unica non vale più (anche in un'altra scheda).</summary>

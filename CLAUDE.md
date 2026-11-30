@@ -860,6 +860,9 @@ sbloccarlo, chiedere all'utente le colonne dell'anagrafica coinvolta, come fatto
   `docs/mappe/trasloco-coolify.md`. `ProxyInverso:Reti` vale anche per l'Api (`Api/Servizi/ProxyInversoApi`: X-Forwarded-*
   dal proxy del Web, senza l'issuer sarebbe `http://api:8080`). `ContenitoriTests` controlla che i Dockerfile copino tutti i
   progetti collegati e i file di `docs/` inclusi nell'assembly.
+  **Coolify usa `docker-compose.coolify.yml`** (task #430): Coolify non sostituisce le variabili nei volumi, quindi lì
+  `/home/agente/mappe-dati:/dati` è scritto per esteso; per il resto è uguale al compose normale (test in `ContenitoriTests`).
+  Accesso unico che non risponde: «Entra» dà 503 con un messaggio, «Esci» esce solo da Mappe (`AccessoUnicoClient.RaggiungibileAsync`).
 
 ## Convenzioni
 

@@ -47,6 +47,21 @@ public class ContenitoriTests
         Assert.DoesNotMatch(@"(?i)Server=", compose);
     }
 
+    /// <summary>Task #430: Coolify non sostituisce le variabili nei volumi, quindi il suo compose ha la cartella per esteso.</summary>
+    [Fact]
+    public void Compose_di_Coolify_uguale_al_normale_con_la_cartella_dei_dati_per_esteso()
+    {
+        static string Servizi(string file) => File.ReadAllText(Path.Combine(Radice, file)).Split("\nservices:", 2)[1]
+            .Split("\nvolumes:\n  dati:", 2)[0].TrimEnd();
+        var coolify = Servizi("docker-compose.coolify.yml");
+        Assert.Equal(2, Regex.Matches(coolify, @"- /home/agente/mappe-dati:/dati\n").Count);
+        Assert.DoesNotContain("MAPPE_DATI", coolify);
+        var atteso = Servizi("docker-compose.yml")
+            .Replace("${MAPPE_DATI:-dati}:/dati", "/home/agente/mappe-dati:/dati")
+            .Replace("${MAPPE_UTENTE:-1654}", "${MAPPE_UTENTE:-1000}");
+        Assert.Equal(atteso, coolify);
+    }
+
     [Fact]
     public void Ogni_variabile_del_compose_e_documentata()
     {

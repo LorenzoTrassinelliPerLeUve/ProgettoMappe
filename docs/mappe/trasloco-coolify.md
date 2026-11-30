@@ -7,7 +7,7 @@ Coolify, DNS); l'agente di Mappe prepara il repository e controlla.
 - **Oggi**: cervello 37.27.212.47, servizi `mappe-api`/`mappe-web` (utente `mappe`), Caddy, dati in `/var/lib/mappe`;
   domini `mappe.4grapes.it`, `accesso.4grapes.it` e `mappe.37-27-212-47.sslip.io` puntano qui.
 - **Domani**: server 77.42.19.27 con Coolify, progetto «Perleuve», una risorsa **Docker Compose** dal repository
-  (`docker-compose.yml`, ramo `produzione`), dati in `/home/agente/mappe-dati` montata su `/dati`.
+  (`docker-compose.coolify.yml`, ramo `produzione`), dati in `/home/agente/mappe-dati` montata su `/dati`.
 
 ## 0. Prima di cominciare
 
@@ -24,17 +24,22 @@ Coolify, DNS); l'agente di Mappe prepara il repository e controlla.
 
 ## 1. Prova in parallelo (la produzione di oggi non si tocca)
 
-1. Coolify: risorsa Docker Compose, repository pubblico, ramo `main`, file `docker-compose.yml`. Dominio del servizio
+1. Coolify: risorsa Docker Compose, repository pubblico, ramo `main`, «Docker Compose Location» =
+   **`/docker-compose.coolify.yml`** (task #430: con `docker-compose.yml` Coolify non sostituisce `MAPPE_DATI` nel volume e
+   monta un volume Docker vuoto, quindi niente chiavi dell'accesso unico). Il volume vuoto che resta
+   (`…_dati`) si può cancellare dopo. Dominio del servizio
    **web**: `https://mappe-nuovo.77-42-19-27.sslip.io`, porta 8080. Nessun dominio all'api.
 2. Variabili (`contenitori.md`, «Quelle del compose»): `MAPPE_CHIAVE_API` nuova, `MAPPE_FOURGRAPES` e
    `MAPPE_FOURGRAPES_SCRITTURA` sul tunnel, **`MAPPE_SCRITTURE=prova`**, **`MAPPE_POSTA=prova`**,
    `MAPPE_RETI_PROXY=10.0.0.0/8;172.16.0.0/12`, `MAPPE_INDIRIZZO=https://mappe-nuovo.77-42-19-27.sslip.io`,
-   `MAPPE_DATI=/home/agente/mappe-dati`, `MAPPE_UTENTE` = `id -u` di `agente` su produzione, `MAPPE_ACCESSO_INDIRIZZO` vuota.
+   `MAPPE_UTENTE` = `id -u` di `agente` su produzione, `MAPPE_ACCESSO_INDIRIZZO` vuota.
 3. Dati per la prova: una copia **di adesso** di `api/`, `accesso/`, `chiavi-web/`, `segreti/` (punto 3.3 senza fermare
    niente, con `sqlite3 .backup` per i `.db`). Così si prova il trasloco vero, chiavi comprese. Quello che si scrive nella
    prova (filari, commenti dei report, configurazione del bilancio) **si perde** alla copia finale: dirlo a chi prova.
 4. Deploy, poi controlli (li può fare Mappe):
    - `curl -fsS https://mappe-nuovo.77-42-19-27.sslip.io/salute` → `ok`;
+   - log dell'Api senza «chiave di firma in memoria» né «FileSegreti non utilizzabile» (se ci sono, `/dati` non è la
+     cartella giusta o non è dell'utente `MAPPE_UTENTE`);
    - `https://mappe-nuovo…/.well-known/openid-configuration`: `issuer` = `https://mappe-nuovo.77-42-19-27.sslip.io/`
      (se è `http://` o `api:8080`, `MAPPE_RETI_PROXY` non va);
    - `https://mappe-nuovo…/api/accesso/chiavi`: **stesso `kid`** di `https://accesso.4grapes.it/api/accesso/chiavi`

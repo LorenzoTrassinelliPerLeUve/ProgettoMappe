@@ -10,6 +10,7 @@ Il piano del cambio è in `docs/mappe/trasloco-coolify.md`.
 | `Dockerfile.api` | Api (.NET 10) con l'accesso unico OIDC. Build con `sdk:10.0`, esecuzione con `aspnet:10.0`, utente non root (`app`, UID 1654), porta 8080. |
 | `Dockerfile.web` | Web (Blazor) + LibreOffice senza interfaccia (solo Impress), `pdfunite`, i caratteri dei report. Stessa base, stesso utente, porta 8080. |
 | `docker-compose.yml` | Il compose unico: `api` e `web` sulla stessa rete, volume su `/dati`, controllo di salute, limiti di memoria. Nessuna porta pubblicata (la apre Traefik di Coolify). |
+| `docker-compose.coolify.yml` | **Quello che usa Coolify** (task #430): uguale a `docker-compose.yml` (lo controlla `ContenitoriTests`), ma con `/home/agente/mappe-dati:/dati` scritto per esteso e `MAPPE_UTENTE` predefinito 1000. Coolify **non sostituisce le variabili nei volumi**: con `${MAPPE_DATI:-dati}` creava un volume Docker vuoto e l'accesso unico partiva senza chiavi (chiave in memoria, `kid` diverso, `/.well-known/openid-configuration` e `/perleuve/accesso` 404). Se cambi uno dei due compose, cambia anche l'altro. |
 | `docker-compose.locale.yml` | Solo in locale: pubblica la porta del Web (`MAPPE_PORTA`). |
 | `.env.example` | Esempio di `.env` (valori finti). Il `.env` vero non entra mai nel repository. |
 | `.dockerignore` | Fuori dal contesto di build: test, `ndvi/`, file dell'agente, `.env`. |
@@ -68,7 +69,8 @@ Dopo la copia la cartella deve essere dell'utente dei contenitori (`MAPPE_UTENTE
 ## Il volume `/dati`
 
 Un solo volume (`MAPPE_DATI`), condiviso dai due contenitori. Su produzione è la cartella `/home/agente/mappe-dati`
-(dove arriva già la copia notturna). I contenitori la devono poter scrivere: con `MAPPE_UTENTE=1000` (l'UID di `agente`
+(dove arriva già la copia notturna), scritta per esteso in `docker-compose.coolify.yml` perché Coolify non legge
+`MAPPE_DATI` nei volumi. Controllo dopo il deploy: nel log dell'Api **non** deve comparire «chiave di firma in memoria». I contenitori la devono poter scrivere: con `MAPPE_UTENTE=1000` (l'UID di `agente`
 su produzione: verificarlo con `id -u`) girano con lo stesso utente che fa le copie, così rsync e i programmi non si
 pestano i permessi senza bisogno di sudo. Con un volume Docker nominato basta il valore predefinito (1654).
 
@@ -106,7 +108,7 @@ Tutti i valori qui sotto sono **esempi**. I segreti si scrivono solo nelle varia
 | `MAPPE_POSTA` | `vere` | no (`prova`) | `Posta__Modo` | Posta Perleuve (bollettini, notifiche email). `vere` solo con `segreti/m365-invio.json` e scritture `vere`; nella prova in parallelo `prova`. |
 | `MAPPE_PORTALE_VIGNETO` | `https://portale.esempio.it/vigneti/{id}` | no | `PortaleFourGrapes__IndirizzoVigneto` | «Apri in 4Grapes». Vuoto = nascosto (oggi vuoto). |
 | `MAPPE_CARTELLA_PROPOSTE` | `/dati/proposte` | no | `Disegni__CartellaProposte` | «Carica in 4Grapes» dei filari. Vuota = spento (oggi spento). |
-| `MAPPE_DATI` | `/home/agente/mappe-dati` | sì su produzione | volume `/dati` | Cartella del server o nome di un volume Docker (predefinito `dati`). |
+| `MAPPE_DATI` | `/home/agente/mappe-dati` | no | volume `/dati` | Solo per `docker-compose.yml` in locale: cartella del server o nome di un volume Docker (predefinito `dati`). Coolify la ignora: usa `docker-compose.coolify.yml`. |
 | `MAPPE_UTENTE` | `1000` | no (`1654`) | `user:` dei due servizi | UID con cui girano: quello padrone di `MAPPE_DATI`. |
 | `MAPPE_MEMORIA_API` | `1g` | no (`1g`) | `mem_limit` | Limite di memoria dell'Api. |
 | `MAPPE_MEMORIA_WEB` | `2g` | no (`2g`) | `mem_limit` | Limite del Web: LibreOffice arriva a 1,9 GB sulle tabelle larghe. |

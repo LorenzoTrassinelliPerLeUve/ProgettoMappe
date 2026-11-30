@@ -266,6 +266,26 @@ public sealed class SingleSignOnTests : IDisposable
         Assert.Equal("/accesso", risposta.RequestMessage!.RequestUri!.AbsolutePath);
     }
 
+    /// <summary>Api con l'accesso unico spento (contenitore senza /dati, task #430): risponde 404 a tutto.</summary>
+    private sealed class Spenta : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage richiesta, CancellationToken ct) =>
+            Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound) { Content = new StringContent("<html>404</html>") });
+    }
+
+    [Fact]
+    public async Task Accesso_unico_spento_Entra_risponde_503_con_un_messaggio_senza_eccezioni()
+    {
+        await using var web = Web(new Rinvio { Verso = new Spenta() });
+        var client = web.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false, BaseAddress = new Uri(Sito) });
+        for (var i = 0; i < 2; i++)
+        {
+            var risposta = await client.GetAsync("/accesso/entra?returnUrl=%2Fmappa");
+            Assert.Equal(HttpStatusCode.ServiceUnavailable, risposta.StatusCode);
+            Assert.Contains("non risponde", await risposta.Content.ReadAsStringAsync());
+        }
+    }
+
     [Fact]
     public void Sessione_dell_accesso_unico_massimo_10_ore_e_token_brevi()
     {

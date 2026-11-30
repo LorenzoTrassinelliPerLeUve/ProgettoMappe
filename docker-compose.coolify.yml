@@ -1,0 +1,62 @@
+# Il compose per Coolify (task #430): uguale a docker-compose.yml, ma con la cartella dei dati scritta per esteso.
+# Coolify non sostituisce le variabili nei volumi: il volume con MAPPE_DATI diventava un volume Docker vuoto, senza
+# le chiavi dell'accesso unico. Qui /dati è sempre /home/agente/mappe-dati del server (dell'utente 1000 = agente).
+# In Coolify: «Docker Compose Location» = /docker-compose.coolify.yml. MAPPE_DATI qui non serve.
+# Se cambi docker-compose.yml, cambia anche questo (lo controlla ContenitoriTests).
+# Variabili, volume e lavori notturni in docs/mappe/contenitori.md; trasloco in docs/mappe/trasloco-coolify.md.
+
+services:
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+    restart: unless-stopped
+    user: "${MAPPE_UTENTE:-1000}"
+    environment:
+      ConnectionStrings__FourGrapes: ${MAPPE_FOURGRAPES:-}
+      ConnectionStrings__FourGrapesScrittura: ${MAPPE_FOURGRAPES_SCRITTURA:-}
+      Portale__Scritture__Modo: ${MAPPE_SCRITTURE:-spente}
+      ChiaveApi__Valore: ${MAPPE_CHIAVE_API:?scrivi MAPPE_CHIAVE_API}
+      ProxyInverso__Reti: ${MAPPE_RETI_PROXY:-}
+      AccessoUnico__Indirizzo: ${MAPPE_ACCESSO_INDIRIZZO:-}
+      AccessoUnico__PermettiLocalhost: ${MAPPE_ACCESSO_LOCALHOST:-false}
+      Avvisi__IndirizzoMappa: ${MAPPE_INDIRIZZO:-http://localhost:8080}
+      Posta__Modo: ${MAPPE_POSTA:-prova}
+      Disegni__CartellaProposte: ${MAPPE_CARTELLA_PROPOSTE:-}
+    volumes:
+      - /home/agente/mappe-dati:/dati
+    mem_limit: ${MAPPE_MEMORIA_API:-1g}
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/salute"]
+      interval: 30s
+      timeout: 5s
+      start_period: 60s
+      retries: 3
+
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile.web
+    restart: unless-stopped
+    user: "${MAPPE_UTENTE:-1000}"
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      Api__BaseUrl: http://api:8080
+      ChiaveApi__Valore: ${MAPPE_CHIAVE_API:?scrivi MAPPE_CHIAVE_API}
+      Accesso__Abilitato: ${MAPPE_ACCESSO:-true}
+      ProxyInverso__Reti: ${MAPPE_RETI_PROXY:-}
+      PortaleFourGrapes__IndirizzoVigneto: ${MAPPE_PORTALE_VIGNETO:-}
+    expose:
+      - "8080"
+    volumes:
+      - /home/agente/mappe-dati:/dati
+    mem_limit: ${MAPPE_MEMORIA_WEB:-2g}
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/salute"]
+      interval: 30s
+      timeout: 5s
+      start_period: 60s
+      retries: 3
+

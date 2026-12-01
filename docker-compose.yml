@@ -11,6 +11,8 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.api
+      args:
+        APT_MIRROR: ${MAPPE_APT_MIRROR:-}
     restart: unless-stopped
     user: "${MAPPE_UTENTE:-1654}"
     environment:
@@ -38,6 +40,8 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.web
+      args:
+        APT_MIRROR: ${MAPPE_APT_MIRROR:-}
     restart: unless-stopped
     user: "${MAPPE_UTENTE:-1654}"
     depends_on:

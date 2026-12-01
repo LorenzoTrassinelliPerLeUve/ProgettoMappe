@@ -112,6 +112,7 @@ Tutti i valori qui sotto sono **esempi**. I segreti si scrivono solo nelle varia
 | `MAPPE_UTENTE` | `1000` | no (`1654`) | `user:` dei due servizi | UID con cui girano: quello padrone di `MAPPE_DATI`. |
 | `MAPPE_MEMORIA_API` | `1g` | no (`1g`) | `mem_limit` | Limite di memoria dell'Api. |
 | `MAPPE_MEMORIA_WEB` | `2g` | no (`2g`) | `mem_limit` | Limite del Web: LibreOffice arriva a 1,9 GB sulle tabelle larghe. |
+| `MAPPE_APT_MIRROR` | `http://mirror.hetzner.com/ubuntu` | no (vuota) | argomento `APT_MIRROR` della build (Api e Web) | Task #436: quando archive.ubuntu.com/security.ubuntu.com non rispondono, l'`apt-get` della build fallisce. Valorizzata, i Dockerfile riscrivono `/etc/apt/sources.list.d/ubuntu.sources` (formato deb822 di noble): archive → `{valore}/packages`, security → `{valore}/security` (la struttura del mirror Hetzner, raggiungibile dai server Hetzner). Vuota = archivi di Ubuntu di sempre. In Coolify va fra le variabili come **build variable** (serve alla costruzione, non all'avvio); poi rilancia il deploy. |
 | `MAPPE_PORTA` | `8080` | no | porta del Web | Solo `docker-compose.locale.yml`. |
 
 ### Già nelle immagini (si cambiano con la stessa variabile)

@@ -62,6 +62,22 @@ public class ContenitoriTests
         Assert.Equal(atteso, coolify);
     }
 
+    /// <summary>Task #436: con gli archivi Ubuntu irraggiungibili la build usa il mirror (APT_MIRROR) prima di ogni apt-get.</summary>
+    [Theory]
+    [InlineData("Dockerfile.api")]
+    [InlineData("Dockerfile.web")]
+    public void Dockerfile_puo_usare_un_mirror_apt_prima_di_apt_get(string dockerfile)
+    {
+        var testo = File.ReadAllText(Path.Combine(Radice, dockerfile));
+        var esecuzione = testo[testo.LastIndexOf("\nFROM ", StringComparison.Ordinal)..];
+        var arg = esecuzione.IndexOf("ARG APT_MIRROR=", StringComparison.Ordinal);
+        Assert.True(arg > 0 && arg < esecuzione.IndexOf("apt-get update", StringComparison.Ordinal));
+        Assert.Contains("/etc/apt/sources.list.d/ubuntu.sources", esecuzione);
+        foreach (var compose in new[] { "docker-compose.yml", "docker-compose.coolify.yml" })
+            Assert.Equal(2, Regex.Matches(File.ReadAllText(Path.Combine(Radice, compose)),
+                @"args:\n\s+APT_MIRROR: \$\{MAPPE_APT_MIRROR:-\}").Count);
+    }
+
     [Fact]
     public void Ogni_variabile_del_compose_e_documentata()
     {

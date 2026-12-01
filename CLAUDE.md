@@ -518,8 +518,9 @@ uscita unica server + browser (`UscitaUnica`, Mappe `/accesso/uscita-retro|uscit
 `registro_accessi` (`RegistroAccessi`), «I tuoi servizi» `/perleuve/servizi` con `app.UtenteCategoria` (`AppEsternaOptions.Categorie`).
 Test `SingleSignOnTests`; i test del login di prima spengono `Accesso:AccessoUnico:Abilitato`.
 Cookie temporanei del login (task #431, errore 431): solo le navigazioni partono verso l'accesso unico (richieste in
-background → 401), cookie su `/accesso` puliti a ogni partenza, pagina di pulizia oltre 12 e Kestrel a 64 KB
-(`Web/Accesso/CookieTemporanei`, sezione dedicata in `docs/specifiche/sso/LEGGIMI.md`).
+background → 401), cookie su `/accesso` puliti a ogni partenza, pagina di pulizia oltre 12
+(`Web/Accesso/CookieTemporanei`, sezione dedicata in `docs/specifiche/sso/LEGGIMI.md`). Task #435: Kestrel del Web a 1 MB e
+intestazione Cookie oltre 32 KB → tutti i cookie cancellati (+ `Clear-Site-Data`) e si riprova una volta (`pulizia-cookie=1`).
 Utenti con migliaia di aziende (task #432, 502): `aziende`/`abilitazioni_azienda` **mai nell'id_token** (Mappe lo tiene nel
 cookie) né nel codice dell'authorize (`OidcPerleuve.Principal(…, conAziende: false)`); restano in access token e userinfo.
 «Entra» da `Accesso:AccessoUnico:RimandaSito` (accesso.4grapes.it) va su mappe.4grapes.it. Test `Task432_*`.

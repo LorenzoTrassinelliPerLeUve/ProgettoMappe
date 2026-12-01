@@ -10,8 +10,12 @@ using ProgettoMappe.Web.Options;
 using ProgettoMappe.Web.Services;
 
 var builder = WebApplication.CreateBuilder(args);
-// Spazio per i cookie (task #431): oltre il limite Kestrel risponde 431 prima che la pagina di pulizia possa intervenire.
-builder.WebHost.ConfigureKestrel(o => o.Limits.MaxRequestHeadersTotalSize = CookieTemporanei.LimiteIntestazioni);
+// Spazio per i cookie (task #431 e #435): oltre il limite Kestrel risponde 431 prima che la pagina di pulizia possa intervenire.
+builder.WebHost.ConfigureKestrel(o =>
+{
+    o.Limits.MaxRequestHeadersTotalSize = CookieTemporanei.LimiteIntestazioni;
+    o.Limits.Http2.MaxRequestHeaderFieldSize = CookieTemporanei.LimiteIntestazioni;
+});
 
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();

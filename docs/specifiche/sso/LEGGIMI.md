@@ -49,8 +49,17 @@ login e li accumulava sul ritorno fino al 431 di Kestrel (32 KB). Ora (`Web/Acce
   più di 4 (due login aperti in due schede restano validi);
 - oltre 12 cookie temporanei o 8 KB, prima dell'autenticazione, una pagina li cancella (su `/accesso` e `/accesso/ritorno`)
   e riprova: la stessa pagina, o «Entra» se era il ritorno;
-- Kestrel accetta 64 KB di intestazioni nel Web e nell'Api (Caddy e Traefik di Coolify: 1 MB, il predefinito di Go).
+- Kestrel accetta 64 KB di intestazioni nell'Api e **1 MB nel Web** (task #435; anche il singolo campo in HTTP/2), come
+  Caddy e Traefik di Coolify (1 MB, il predefinito di Go): più di quanto un browser possa mandare (Chrome: 180 cookie da 4 KB).
 Test `Task431_*` in `SingleSignOnTests`.
+
+**Cookie enormi** (task #435: chi aveva ancora i cookie di prima della #432, l'id_token con 2.332 aziende, vedeva il 431 di
+Kestrel prima di qualsiasi pulizia). Nel Web, prima di tutto (anche del proxy verso l'accesso unico): intestazione Cookie
+oltre 32 KB (`CookieTemporanei.SogliaCookieEnormi`, il vecchio limite di Kestrel) → pagina «Un momento» che cancella **tutti**
+i cookie arrivati (su `/`, `/accesso`, `/accesso/ritorno`) più `Clear-Site-Data: "cookies"` (anche `perleuve.accesso` sul
+dominio comune) e riprova dopo un secondo con `pulizia-cookie=1` (dal ritorno o da un POST: «Entra»). Bisogna rientrare.
+Se tornano con il segno già presente la pagina non riprova da sola e dice di cancellarli a mano: niente giro infinito.
+Test `Task435_*` (anche con un Kestrel vero e un cookie da 300 KB, che col limite di 64 KB dava 431).
 
 ## Utenti con migliaia di aziende (task #432, 502 dopo il login)
 Il proprietario è collegato a 2.332 aziende. L'id_token conteneva `aziende` e `abilitazioni_azienda` (~120 KB di JSON) e

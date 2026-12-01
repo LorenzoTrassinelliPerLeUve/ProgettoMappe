@@ -395,13 +395,93 @@ public sealed class SingleSignOnTests : IDisposable
     }
 
     [Fact]
-    public async Task Task431_Kestrel_accetta_64_KB_di_intestazioni_nel_Web_e_nell_Api()
+    public async Task Task431_Kestrel_accetta_64_KB_di_intestazioni_nell_Api_e_1_MB_nel_Web()
     {
         await using var api = Api(new Rinvio());
         await using var web = Web(new Rinvio());
-        foreach (var servizi in new[] { api.Services, web.Services })
-            Assert.Equal(64 * 1024, servizi.GetRequiredService<Microsoft.Extensions.Options.IOptions<
-                Microsoft.AspNetCore.Server.Kestrel.Core.KestrelServerOptions>>().Value.Limits.MaxRequestHeadersTotalSize);
+        static Microsoft.AspNetCore.Server.Kestrel.Core.KestrelServerLimits Limiti(IServiceProvider s) => s.GetRequiredService<
+            Microsoft.Extensions.Options.IOptions<Microsoft.AspNetCore.Server.Kestrel.Core.KestrelServerOptions>>().Value.Limits;
+        Assert.Equal(64 * 1024, Limiti(api.Services).MaxRequestHeadersTotalSize);
+        Assert.Equal(1024 * 1024, Limiti(web.Services).MaxRequestHeadersTotalSize);
+        Assert.Equal(1024 * 1024, Limiti(web.Services).Http2.MaxRequestHeaderFieldSize);
+    }
+
+    /// <summary>I cookie di prima della #432: il cookie di Mappe a pezzi con l'id_token di 2.332 aziende, ~300 KB.</summary>
+    private static List<string> CookieEnormi() =>
+        [.. Enumerable.Range(1, 75).Select(i => $"{SessioneScaduta.NomeCookieAccesso}C{i}={new string('a', 4000)}"),
+            SessioneScaduta.NomeCookieAccesso + "=chunks-75", "perleuve.accesso=xyz"];
+
+    [Theory]
+    [InlineData("/mappa?azienda=425", "/mappa?azienda=425&pulizia-cookie=1")]
+    [InlineData("/accesso/ritorno?code=abc&state=xyz", "/accesso/entra?pulizia-cookie=1")]
+    public async Task Task435_cookie_enormi_pagina_che_li_cancella_tutti_e_riprova(string indirizzo, string riprova)
+    {
+        await using var web = Web(new Rinvio());
+        var client = web.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false, BaseAddress = new Uri(Sito) });
+        using var richiesta = new HttpRequestMessage(HttpMethod.Get, indirizzo);
+        var cookie = CookieEnormi();
+        richiesta.Headers.TryAddWithoutValidation("Cookie", string.Join("; ", cookie));
+        Assert.True(richiesta.Headers.GetValues("Cookie").Sum(v => v.Length) > 300_000);
+
+        var risposta = await client.SendAsync(richiesta);
+        var testo = await risposta.Content.ReadAsStringAsync();
+
+        Assert.Equal(HttpStatusCode.OK, risposta.StatusCode);
+        Assert.Contains($"url={WebUtility.HtmlEncode(riprova)}\"", testo);
+        Assert.Equal("\"cookies\"", risposta.Headers.GetValues("Clear-Site-Data").Single());
+        var cancellati = risposta.Headers.GetValues("Set-Cookie").ToList();
+        foreach (var nome in cookie.Select(c => c[..c.IndexOf('=')]))
+            foreach (var percorso in new[] { "/", "/accesso", "/accesso/ritorno" })
+                Assert.Contains(cancellati, c => c.StartsWith(nome + "=;") && c.Contains($"path={percorso};"));
+    }
+
+    [Fact]
+    public async Task Task435_cookie_enormi_ancora_dopo_la_pulizia_niente_giro_infinito()
+    {
+        await using var web = Web(new Rinvio());
+        var client = web.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false, BaseAddress = new Uri(Sito) });
+        using var richiesta = new HttpRequestMessage(HttpMethod.Get, "/mappa?pulizia-cookie=1");
+        richiesta.Headers.TryAddWithoutValidation("Cookie", string.Join("; ", CookieEnormi()));
+
+        var testo = await (await client.SendAsync(richiesta)).Content.ReadAsStringAsync();
+
+        Assert.DoesNotContain("http-equiv=\"refresh\"", testo);
+        Assert.Contains("Cancella i cookie", testo);
+        Assert.Contains("href=\"/mappa?pulizia-cookie=1\"", testo);
+    }
+
+    [Fact]
+    public async Task Task435_cookie_normali_nessuna_pulizia()
+    {
+        await using var web = Web(new Rinvio());
+        var client = web.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false, BaseAddress = new Uri(Sito) });
+        using var richiesta = new HttpRequestMessage(HttpMethod.Get, "/mappa");
+        richiesta.Headers.TryAddWithoutValidation("Cookie", $"{SessioneScaduta.NomeCookieAccesso}={new string('a', 7000)}; altro=1");
+
+        var risposta = await client.SendAsync(richiesta);
+
+        Assert.False(risposta.Headers.Contains("Clear-Site-Data"));
+        Assert.DoesNotContain("Un momento", await risposta.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
+    public async Task Task435_con_Kestrel_vero_un_cookie_da_300_KB_arriva_alla_pagina_di_pulizia_non_al_431()
+    {
+        await using var web = Web(new Rinvio());
+        web.UseKestrel(0);
+        web.StartServer();
+        var indirizzo = web.Services.GetRequiredService<Microsoft.AspNetCore.Hosting.Server.IServer>().Features
+            .Get<Microsoft.AspNetCore.Hosting.Server.Features.IServerAddressesFeature>()!.Addresses.First();
+        using var client = new HttpClient(new SocketsHttpHandler { AllowAutoRedirect = false, UseProxy = false })
+            { BaseAddress = new Uri(indirizzo) };
+        using var richiesta = new HttpRequestMessage(HttpMethod.Get, "/mappa");
+        richiesta.Headers.TryAddWithoutValidation("Cookie", string.Join("; ", CookieEnormi()));
+
+        var risposta = await client.SendAsync(richiesta);
+
+        Assert.Equal(HttpStatusCode.OK, risposta.StatusCode);
+        Assert.True(risposta.Headers.Contains("Clear-Site-Data"));
+        Assert.Contains("Un momento", await risposta.Content.ReadAsStringAsync());
     }
 
     [Fact]

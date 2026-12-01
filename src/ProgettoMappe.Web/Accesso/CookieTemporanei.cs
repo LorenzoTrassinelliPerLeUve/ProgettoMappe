@@ -28,8 +28,21 @@ public static class CookieTemporanei
 
     public const int MassimiByte = 8 * 1024;
 
-    /// <summary>Intestazioni accettate da Kestrel (predefinito 32 KB): sopra c'è spazio perché la pagina di pulizia risponda.</summary>
-    public const int LimiteIntestazioni = 64 * 1024;
+    /// <summary>
+    /// Intestazioni accettate da Kestrel (predefinito 32 KB). 1 MB come Caddy e Traefik (il predefinito di Go) e più di
+    /// quanto un browser possa mandare (Chrome: 180 cookie da 4 KB): anche i cookie enormi di prima della #432 arrivano
+    /// alla pagina di pulizia invece del 431 (task #435).
+    /// </summary>
+    public const int LimiteIntestazioni = 1024 * 1024;
+
+    /// <summary>
+    /// Oltre questa intestazione Cookie (il vecchio limite di Kestrel, che nessun uso normale ha mai superato; dopo la #432
+    /// resta sotto 8 KB) i cookie sono rotti: si cancellano tutti, quelli di Mappe e dell'accesso unico (task #435).
+    /// </summary>
+    public const int SogliaCookieEnormi = 32 * 1024;
+
+    /// <summary>Segno sull'indirizzo di riprova dopo la pulizia dei cookie enormi: se tornano ancora, niente giro infinito.</summary>
+    public const string ParametroPulizia = "pulizia-cookie";
 
     public static bool Temporaneo(string nome) =>
         nome.StartsWith(PrefissoCorrelazione, StringComparison.Ordinal) || nome.StartsWith(PrefissoNonce, StringComparison.Ordinal);
@@ -71,6 +84,13 @@ public static class CookieTemporanei
     /// <summary>Middleware, prima dell'autenticazione: troppi cookie temporanei → pagina che li cancella e riprova.</summary>
     public static async Task ControllaAsync(HttpContext contesto, Func<Task> next)
     {
+        var lunghezza = contesto.Request.Headers.Cookie.Sum(v => v?.Length ?? 0);
+        if (lunghezza > SogliaCookieEnormi)
+        {
+            await PulisciTuttiAsync(contesto, lunghezza);
+            return;
+        }
+
         var presenti = Presenti(contesto.Request);
         if (presenti.Count <= MassimoInRichiesta
             && presenti.Sum(n => n.Length + (contesto.Request.Cookies[n]?.Length ?? 0)) <= MassimiByte)
@@ -82,16 +102,68 @@ public static class CookieTemporanei
         contesto.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger(typeof(CookieTemporanei))
             .LogWarning("Troppi cookie temporanei del login ({Numero}) su {Percorso}: cancellati", presenti.Count, contesto.Request.Path);
         Cancella(contesto, presenti);
+        await PaginaAsync(contesto, Riprova(contesto.Request), true,
+            "Il browser aveva tanti dati vecchi di accessi non conclusi: li abbiamo cancellati. Riproviamo.");
+    }
+
+    /// <summary>
+    /// Cookie enormi (task #435: l'id_token con 2.332 aziende di prima della #432, oltre 200 KB): si cancellano tutti
+    /// quelli arrivati, sui percorsi dove Mappe li mette, e con <c>Clear-Site-Data</c> anche quelli dell'accesso unico
+    /// sul dominio comune (Chrome, Edge, Firefox). Bisogna rientrare. Se tornano subito dopo (il browser non li ha
+    /// cancellati), la pagina non riprova da sola: dice di cancellarli a mano.
+    /// </summary>
+    private static async Task PulisciTuttiAsync(HttpContext contesto, int lunghezza)
+    {
+        var richiesta = contesto.Request;
+        var seconda = richiesta.Query.ContainsKey(ParametroPulizia);
+        contesto.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger(typeof(CookieTemporanei))
+            .LogWarning("Cookie enormi ({Byte} byte, {Numero} cookie) su {Percorso}: cancellati tutti{Ancora}",
+                lunghezza, richiesta.Cookies.Count, richiesta.Path, seconda ? " (ancora presenti dopo una pulizia)" : "");
+        foreach (var nome in richiesta.Cookies.Keys)
+            foreach (var percorso in new[] { "/", Percorso, PercorsoVecchio })
+                contesto.Response.Cookies.Delete(nome, new CookieOptions
+                {
+                    Path = richiesta.PathBase + percorso,
+                    Secure = richiesta.IsHttps,
+                    HttpOnly = true,
+                    SameSite = SameSiteMode.Lax,
+                });
+        contesto.Response.Headers["Clear-Site-Data"] = "\"cookies\"";
+
+        if (seconda)
+        {
+            await PaginaAsync(contesto, RiprovaDopoPulizia(richiesta), false,
+                "Il browser ha ancora dati di accesso troppo grandi e non siamo riusciti a cancellarli. Cancella i cookie di "
+                + "questo sito dalle impostazioni del browser (in Chrome: il lucchetto accanto all'indirizzo, poi «Cookie e "
+                + "dati dei siti») e riprova.");
+            return;
+        }
+        await PaginaAsync(contesto, RiprovaDopoPulizia(richiesta), true,
+            "Il browser aveva dati di accesso vecchi e troppo grandi: li abbiamo cancellati. Riproviamo: ti chiederemo di "
+            + "entrare di nuovo.");
+    }
+
+    private static async Task PaginaAsync(HttpContext contesto, string riprova, bool automatica, string messaggio)
+    {
         contesto.Response.StatusCode = StatusCodes.Status200OK;
         contesto.Response.Headers.CacheControl = "no-store";
         contesto.Response.ContentType = "text/html; charset=utf-8";
-        var dove = WebUtility.HtmlEncode(Riprova(contesto.Request));
+        var dove = WebUtility.HtmlEncode(riprova);
         await contesto.Response.WriteAsync(
             "<!doctype html><html lang=\"it\"><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width\">"
-            + $"<meta http-equiv=\"refresh\" content=\"1;url={dove}\"><title>Mappe</title>"
+            + (automatica ? $"<meta http-equiv=\"refresh\" content=\"1;url={dove}\">" : "") + "<title>Mappe</title>"
             + "<body style=\"font-family:system-ui;max-width:30rem;margin:3rem auto;padding:0 1rem\"><h1>Un momento</h1>"
-            + "<p>Il browser aveva tanti dati vecchi di accessi non conclusi: li abbiamo cancellati. Riproviamo.</p>"
-            + $"<p><a href=\"{dove}\">Continua</a></p></body></html>");
+            + $"<p>{WebUtility.HtmlEncode(messaggio)}</p>"
+            + $"<p><a href=\"{dove}\">{(automatica ? "Continua" : "Riprova")}</a></p></body></html>");
+    }
+
+    /// <summary>Come <see cref="Riprova"/>, con il segno <see cref="ParametroPulizia"/> (una volta sola).</summary>
+    public static string RiprovaDopoPulizia(HttpRequest richiesta)
+    {
+        var dove = Riprova(richiesta);
+        if (richiesta.Query.ContainsKey(ParametroPulizia) && dove != richiesta.PathBase + "/accesso/entra")
+            return dove;
+        return dove + (dove.Contains('?') ? "&" : "?") + ParametroPulizia + "=1";
     }
 
     /// <summary>

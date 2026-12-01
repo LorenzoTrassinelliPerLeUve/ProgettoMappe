@@ -73,7 +73,8 @@ public class OidcController : Controller
 
         // Sessione dell'accesso unico già aperta: l'app entra senza chiedere niente (task #403, anche con prompt=none).
         await _registro.AnnotaAsync("app", profilo.IdUtente, richiesta.ClientId, sessione, Ip);
-        return SignIn(OidcPerleuve.Principal(profilo, richiesta.ClientId!, richiesta.GetScopes(), sessione),
+        // Il codice senza aziende (task #432): le rimette il cambio del codice, che rilegge il profilo.
+        return SignIn(OidcPerleuve.Principal(profilo, richiesta.ClientId!, richiesta.GetScopes(), sessione, conAziende: false),
             OpenIddictServerAspNetCoreDefaults.AuthenticationScheme);
     }
 

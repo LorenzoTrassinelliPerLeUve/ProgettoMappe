@@ -39,7 +39,8 @@ public sealed class SingleSignOnTests : IDisposable
         Directory.Delete(_cartella, true);
     }
 
-    private sealed class Finto : IUtentiRepository, IPermessiRepository, IAccessoUnicoRepository, ICategorieUtentiRepository
+    /// <summary><paramref name="aziende"/> = quante aziende ha l'utente (task #432: il proprietario ne ha 2.332).</summary>
+    private sealed class Finto(int aziende = 1) : IUtentiRepository, IPermessiRepository, IAccessoUnicoRepository, ICategorieUtentiRepository
     {
         public Task<IReadOnlyList<CredenzialiUtente>> GetCredenzialiAsync(string loginName, CancellationToken ct = default) =>
             Task.FromResult<IReadOnlyList<CredenzialiUtente>>(string.Equals(loginName.Trim(), Email, StringComparison.OrdinalIgnoreCase)
@@ -53,10 +54,12 @@ public sealed class SingleSignOnTests : IDisposable
             Task.FromResult<AnagraficaUtente?>(new AnagraficaUtente(idUtente, Email, "Mario", "Rossi", true));
 
         public Task<IReadOnlyList<AziendaUtente>> GetAziendeAsync(int idUtente, CancellationToken ct = default) =>
-            Task.FromResult<IReadOnlyList<AziendaUtente>>([new AziendaUtente(425, "Cantina Uno", true, "Titolare")]);
+            Task.FromResult<IReadOnlyList<AziendaUtente>>(aziende == 1 ? [new AziendaUtente(425, "Cantina Uno", true, "Titolare")]
+                : [.. Enumerable.Range(1, aziende).Select(i => new AziendaUtente(1000 + i, $"Società agricola numero {i} srl", true, "Titolare"))]);
 
         public Task<IReadOnlyList<AbilitazionePersonale>> GetAbilitazioniPersonaliAsync(int idUtente, CancellationToken ct = default) =>
-            Task.FromResult<IReadOnlyList<AbilitazionePersonale>>([]);
+            Task.FromResult<IReadOnlyList<AbilitazionePersonale>>(aziende == 1 ? []
+                : [.. Enumerable.Range(1, aziende).Select(i => new AbilitazionePersonale(i, idUtente, "4SPRAYERS", 1000 + i, true, null, null))]);
 
         public Task<AbilitazionePersonale?> GetAbilitazionePersonaleAsync(int id, CancellationToken ct = default) =>
             Task.FromResult<AbilitazionePersonale?>(null);
@@ -87,7 +90,7 @@ public sealed class SingleSignOnTests : IDisposable
         }
     }
 
-    private WebApplicationFactory<AccessoUnicoOptions> Api(Rinvio versoWeb) =>
+    private WebApplicationFactory<AccessoUnicoOptions> Api(Rinvio versoWeb, int aziende = 1) =>
         new WebApplicationFactory<AccessoUnicoOptions>().WithWebHostBuilder(b =>
         {
             b.UseSetting("AccessoUnico:Database", Path.Combine(_cartella, "accesso.db"));
@@ -109,7 +112,7 @@ public sealed class SingleSignOnTests : IDisposable
             b.UseSetting("AccessoUnico:App:cantina:Nome", "Cantina");
             b.UseSetting("AccessoUnico:App:cantina:Indirizzo", "https://cantina.esempio/");
             b.UseSetting("AccessoUnico:App:cantina:Categorie:0", "consulenza");
-            var finto = new Finto();
+            var finto = new Finto(aziende);
             b.ConfigureTestServices(s =>
             {
                 s.AddSingleton<IUtentiRepository>(finto);
@@ -239,6 +242,54 @@ public sealed class SingleSignOnTests : IDisposable
         Assert.Contains("app:4sprayers", eventi);
         Assert.Contains(registro, r => r.Evento == "uscita" && r.IdUtente == 4242 && r.Dettaglio!.Contains("1"));
         Assert.DoesNotContain(registro, r => r.Dettaglio?.Contains(Password) == true);
+    }
+
+    [Fact]
+    public async Task Task432_utente_con_2500_aziende_cookie_sotto_8_KB_dopo_il_login_su_Mappe_e_sull_accesso_unico()
+    {
+        var versoWeb = new Rinvio();
+        var versoApi = new Rinvio();
+        await using var api = Api(versoWeb, aziende: 2500);
+        await using var web = Web(versoApi);
+        // Un barattolo solo, come il browser: Mappe e l'accesso unico qui stanno sullo stesso sito.
+        var barattolo = new CookieContainer();
+        var clientApi = api.CreateDefaultClient(new Uri(Sito), new Microsoft.AspNetCore.Mvc.Testing.Handlers.CookieContainerHandler(barattolo));
+        var clientWeb = web.CreateDefaultClient(new Uri(Sito), new Microsoft.AspNetCore.Mvc.Testing.Handlers.CookieContainerHandler(barattolo));
+        versoApi.Verso = api.Server.CreateHandler();
+        versoWeb.Verso = web.Server.CreateHandler();
+        var browser = new Browser(clientApi, clientWeb);
+
+        await browser.VaiAsync("/mappa");
+        var login = await browser.EntraAsync(Uri.UnescapeDataString(browser.Visitati[^1]["/perleuve/accesso?ritorno=".Length..]));
+        browser.Visitati.Clear();
+        var dentro = await browser.VaiAsync(login.Headers.Location!.OriginalString, passi: 3);
+        Assert.True(browser.Visitati[^1] == "/mappa", string.Join("\n", browser.Visitati.Select(v => v.Length > 120 ? v[..120] + $"… ({v.Length})" : v)));
+
+        // Il codice nell'indirizzo del ritorno non porta le aziende (Kestrel accetta righe fino a 8 KB).
+        Assert.All(browser.Visitati, v => Assert.True(v.Length < 4096, $"indirizzo di {v.Length} caratteri: {v[..Math.Min(80, v.Length)]}"));
+        foreach (var pagina in new[] { "/mappa", "/accesso/ritorno", "/connect/authorize", "/perleuve/servizi" })
+        {
+            var intestazione = barattolo.GetCookieHeader(new Uri(Sito + pagina));
+            Assert.True(intestazione.Length < 8 * 1024, $"Cookie su {pagina}: {intestazione.Length} caratteri");
+        }
+
+        // L'uscita usa ancora l'id_token come hint, e la pagina resta aperta con il cookie piccolo.
+        Assert.NotEqual("/accesso", (await clientWeb.GetAsync("/mappa")).Headers.Location?.AbsolutePath);
+        var esci = await EsciAsync(clientWeb);
+        Assert.Contains("id_token_hint=", esci.Headers.Location!.Query);
+        Assert.True(esci.Headers.Location.OriginalString.Length < 4096, $"logout di {esci.Headers.Location.OriginalString.Length} caratteri");
+    }
+
+    [Fact]
+    public async Task Task432_Entra_dall_host_dell_accesso_unico_rimanda_a_Mappe_senza_redirect_non_registrato()
+    {
+        await using var web = Web(new Rinvio()).WithWebHostBuilder(b =>
+            b.UseSetting("Accesso:AccessoUnico:RimandaSito:accesso.esempio", "https://mappe.esempio"));
+        var opzioni = new WebApplicationFactoryClientOptions { AllowAutoRedirect = false, BaseAddress = new Uri("https://accesso.esempio") };
+        var risposta = await web.CreateClient(opzioni).GetAsync("/accesso/entra?returnUrl=%2Fmappa");
+        Assert.Equal(HttpStatusCode.Redirect, risposta.StatusCode);
+        Assert.Equal("https://mappe.esempio/accesso/entra?returnUrl=%2Fmappa", risposta.Headers.Location!.OriginalString);
+        Assert.Empty(risposta.Headers.TryGetValues("Set-Cookie", out var c) ? c : []);
     }
 
     /// <summary>«Esci» di Mappe: il modulo con il token antiforgery della pagina (qui: preso da una pagina del Web).</summary>

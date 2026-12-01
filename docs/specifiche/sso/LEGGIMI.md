@@ -52,6 +52,22 @@ login e li accumulava sul ritorno fino al 431 di Kestrel (32 KB). Ora (`Web/Acce
 - Kestrel accetta 64 KB di intestazioni nel Web e nell'Api (Caddy e Traefik di Coolify: 1 MB, il predefinito di Go).
 Test `Task431_*` in `SingleSignOnTests`.
 
+## Utenti con migliaia di aziende (task #432, 502 dopo il login)
+Il proprietario è collegato a 2.332 aziende. L'id_token conteneva `aziende` e `abilitazioni_azienda` (~120 KB di JSON) e
+Mappe lo tiene nel suo cookie (serve come `id_token_hint` all'uscita): cookie di oltre 200 KB, Kestrel chiude, Caddy 502.
+Ora:
+- `aziende` e `abilitazioni_azienda` **mai nell'id_token** (`OidcPerleuve.Principal`, destinazioni): restano nell'access
+  token, in `/connect/userinfo` e nel token semplice `/api/accesso/token`. Ruoli, abilitazioni, `tutte_le_aziende` e
+  `permessi_ridotti` restano anche nell'id_token con lo scopo `perleuve`;
+- il **codice** dell'authorize non porta le aziende (`conAziende: false`): oltre ~250 KB OpenIddict lo rifiuta («authorization
+  code is invalid»); al cambio del codice il profilo si rilegge da 4Grapes e l'access token le ha come prima;
+- il cookie `perleuve.accesso` porta solo sub, nome, sid e inizio: non dipende dalle aziende;
+- «Entra» da un host di `Accesso:AccessoUnico:RimandaSito` (accesso.4grapes.it → https://mappe.4grapes.it) rimanda allo
+  stesso «Entra» su Mappe: da lì il redirect_uri `https://accesso.4grapes.it/accesso/ritorno` non è registrato (400).
+Ancora aperto: l'**access token** di chi ha migliaia di aziende resta enorme (centinaia di KB): un'app che lo manda come
+Bearer supera i limiti delle intestazioni. Mappe non lo usa. Test `Task432_*` in `SingleSignOnTests` (2.500 aziende:
+intestazione Cookie < 8 KB su Mappe e sull'accesso unico) e `OidcPerleuveTests`.
+
 ## Registro degli accessi
 Tabella `registro_accessi` nel database SQLite dell'accesso unico (`AccessoUnico:Database`): accesso, accesso
 negato/bloccato (con l'email scritta), app (entrato in un'app, con il sid), app negata, uscita, sessione scaduta. Mai password.

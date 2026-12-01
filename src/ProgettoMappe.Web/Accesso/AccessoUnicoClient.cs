@@ -32,6 +32,13 @@ public sealed class AccessoUnicoClientOptions
     /// </summary>
     public Dictionary<string, string> AutoritaPerSito { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>
+    /// Host da cui Mappe non può partire verso l'accesso unico (host → indirizzo di Mappe), task #432: accesso.4grapes.it
+    /// arriva allo stesso Web, ma il suo /accesso/ritorno non è un indirizzo di ritorno registrato (authorize → 400).
+    /// «Entra» da lì rimanda allo stesso «Entra» su mappe.4grapes.it.
+    /// </summary>
+    public Dictionary<string, string> RimandaSito { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+
     /// <summary>client_id di Mappe nell'accesso unico (<c>AccessoUnico:App:mappe</c> dell'Api).</summary>
     public string ClientId { get; set; } = "mappe";
 
@@ -211,6 +218,7 @@ public static class AccessoUnicoClient
         // Blazor) a sessione scaduta riceve 401 e non lascia cookie temporanei.
         app.MapGet("/accesso/entra", async (string? returnUrl, HttpContext contesto, Microsoft.Extensions.Options.IOptions<AccessoOptions> accesso) =>
             !CookieTemporanei.Navigazione(contesto.Request) ? Results.StatusCode(StatusCodes.Status401Unauthorized)
+            : SitoGiusto(accesso.Value.AccessoUnico, contesto.Request) is { } altrove ? Results.Redirect(altrove)
             : !await RaggiungibileAsync(contesto)
                 ? Results.Content(
                     "<!doctype html><html lang=\"it\"><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width\"><title>Mappe</title>"
@@ -258,6 +266,16 @@ public static class AccessoUnicoClient
             return Results.Ok();
         }).AllowAnonymous().DisableAntiforgery();
     }
+
+    /// <summary>
+    /// Se la richiesta arriva da un host di <see cref="AccessoUnicoClientOptions.RimandaSito"/>: lo stesso «Entra» (con il
+    /// suo returnUrl) sull'indirizzo di Mappe. Null = si parte da qui.
+    /// </summary>
+    public static string? SitoGiusto(AccessoUnicoClientOptions opzioni, HttpRequest richiesta) =>
+        opzioni.RimandaSito.GetValueOrDefault(richiesta.Host.Host) is { } sito && Uri.TryCreate(sito.Trim(), UriKind.Absolute, out var mappe)
+            && !string.Equals(mappe.Host, richiesta.Host.Host, StringComparison.OrdinalIgnoreCase)
+            ? mappe.GetLeftPart(UriPartial.Authority) + richiesta.PathBase + richiesta.Path + richiesta.QueryString
+            : null;
 
     /// <summary>
     /// Vero se la configurazione dell'accesso unico (discovery e chiavi) si legge. Senza (Api con l'accesso unico spento, per

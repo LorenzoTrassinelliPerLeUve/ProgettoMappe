@@ -150,7 +150,8 @@ solo Mappe, col suo cookie). Piè di pagina: `AccessoUnico:Privacy` e `AccessoUn
 proprietario (27/11): assistenza `support@4grapes.it`, privacy per ora nessuna, nome della suite «Suite 4Grapes». Le pagine «Password dimenticata» e
 «Nuova password» hanno la stessa cornice ma sono ancora solo in italiano.
 
-Scopi: `openid profile email` (chi è), `perleuve` (ruoli, abilitazioni, aziende anche nell'id_token), `offline_access`
+Scopi: `openid profile email` (chi è), `perleuve` (ruoli, abilitazioni, `tutte_le_aziende` anche nell'id_token; `aziende` e
+`abilitazioni_azienda` **mai nell'id_token** dal 01/12, task #432: solo access token e `userinfo`), `offline_access`
 (refresh token), `portale.irroratrici` e `portale.rilievi` (un'app senza segreto può chiamare le API delle irroratrici e dei
 rilievi delle app, [api-app.md](api-app.md)). Le claim sono quelle della tabella sopra (`sub`, `email`, `name`, `role`/`ruoli`, `abilitazioni`,
 `aziende` con `id`/`nome`/`gestione`/`ruolo`, `tutte_le_aziende`, `permessi_ridotti`); `aud` = client_id dell'app.

@@ -132,8 +132,13 @@ public static class OidcPerleuve
         return true;
     }
 
-    /// <summary>L'identità che finisce nei token di OpenID Connect: le stesse claim del token semplice.</summary>
-    public static ClaimsPrincipal Principal(ProfiloAccessoDto profilo, string clientId, IEnumerable<string> scopi, string? sessione = null)
+    /// <summary>
+    /// L'identità che finisce nei token di OpenID Connect: le stesse claim del token semplice. <paramref name="conAziende"/>
+    /// falso per il codice dell'authorize (task #432): il codice porta con sé tutte le claim, e con migliaia di aziende
+    /// superava i 250 KB che OpenIddict accetta («authorization code is invalid»); al cambio del codice il profilo si rilegge.
+    /// </summary>
+    public static ClaimsPrincipal Principal(ProfiloAccessoDto profilo, string clientId, IEnumerable<string> scopi, string? sessione = null,
+        bool conAziende = true)
     {
         var identita = new ClaimsIdentity(TokenValidationParameters.DefaultAuthenticationType, Claims.Name, Claims.Role);
         // sid = la sessione dell'accesso unico (task #403): l'app la usa per riconoscere l'uscita unica.
@@ -146,20 +151,25 @@ public static class OidcPerleuve
             .SetClaims(Claims.Role, [.. profilo.Ruoli])
             .SetClaims("ruoli", [.. profilo.Ruoli])
             .SetClaims("abilitazioni", [.. profilo.Abilitazioni]);
-        identita.AddClaim(new Claim("aziende", JsonSerializer.Serialize(TokenAccesso.Aziende(profilo)), JsonClaimValueTypes.JsonArray));
-        identita.AddClaim(new Claim("abilitazioni_azienda", JsonSerializer.Serialize(TokenAccesso.AbilitazioniAzienda(profilo)),
-            JsonClaimValueTypes.JsonArray));
+        if (conAziende)
+        {
+            identita.AddClaim(new Claim("aziende", JsonSerializer.Serialize(TokenAccesso.Aziende(profilo)), JsonClaimValueTypes.JsonArray));
+            identita.AddClaim(new Claim("abilitazioni_azienda", JsonSerializer.Serialize(TokenAccesso.AbilitazioniAzienda(profilo)),
+                JsonClaimValueTypes.JsonArray));
+        }
         identita.AddClaim(new Claim("tutte_le_aziende", profilo.TutteLeAziende ? "true" : "false", ClaimValueTypes.Boolean));
         identita.AddClaim(new Claim("permessi_ridotti", profilo.PermessiRidotti ? "true" : "false", ClaimValueTypes.Boolean));
         identita.SetScopes(scopi);
         identita.SetAudiences(clientId);
         identita.SetDestinations(static claim => claim.Type switch
         {
-            // Nell'id_token solo chi è; ruoli, abilitazioni e aziende anche lì se l'app chiede lo scopo «perleuve».
+            // Nell'id_token solo chi è; ruoli e abilitazioni anche lì se l'app chiede lo scopo «perleuve». Le aziende e le
+            // abilitazioni per azienda mai (task #432: con migliaia di aziende l'id_token, che le app tengono nel cookie per
+            // l'uscita, superava i 200 KB): restano nell'access token e in /connect/userinfo.
             Claims.Name or Claims.Email when claim.Subject!.HasScope(Scopes.Profile) || claim.Subject!.HasScope(Scopes.Email)
                 => [Destinations.AccessToken, Destinations.IdentityToken],
             SessioneAccesso.ClaimSessione or Claims.AuthenticationMethodReference => [Destinations.AccessToken, Destinations.IdentityToken],
-            Claims.Role or "ruoli" or "abilitazioni" or "aziende" or "tutte_le_aziende" or "permessi_ridotti" or "abilitazioni_azienda"
+            Claims.Role or "ruoli" or "abilitazioni" or "tutte_le_aziende" or "permessi_ridotti"
                 when claim.Subject!.HasScope(ScopoPerleuve) => [Destinations.AccessToken, Destinations.IdentityToken],
             _ => [Destinations.AccessToken],
         });

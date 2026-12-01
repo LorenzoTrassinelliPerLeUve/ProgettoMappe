@@ -124,6 +124,26 @@ public sealed class OidcPerleuveTests : IDisposable
     }
 
     [Fact]
+    public void Task432_aziende_mai_nell_id_token_e_mai_nel_codice()
+    {
+        var profilo = new ProgettoMappe.Contracts.ProfiloAccessoDto(7, "a@b.it", "A B", ["Utente"], ["SUITE"],
+            [new ProgettoMappe.Contracts.AziendaAccessoDto(425, "Cantina Uno", true)], false, false,
+            [new ProgettoMappe.Contracts.AbilitazioneAziendaDto("SUITE", 425)]);
+        var token = OidcPerleuve.Principal(profilo, "suite", ["openid", "profile", OidcPerleuve.ScopoPerleuve], "s1");
+        foreach (var tipo in new[] { "aziende", "abilitazioni_azienda" })
+        {
+            var claim = Assert.Single(token.Claims, c => c.Type == tipo);
+            Assert.Equal([OpenIddict.Abstractions.OpenIddictConstants.Destinations.AccessToken],
+                OpenIddict.Abstractions.OpenIddictExtensions.GetDestinations(claim).ToArray());
+        }
+        Assert.Contains(OpenIddict.Abstractions.OpenIddictConstants.Destinations.IdentityToken,
+            OpenIddict.Abstractions.OpenIddictExtensions.GetDestinations(token.Claims.Single(c => c.Type == "ruoli")));
+
+        var codice = OidcPerleuve.Principal(profilo, "suite", ["openid", OidcPerleuve.ScopoPerleuve], "s1", conAziende: false);
+        Assert.DoesNotContain(codice.Claims, c => c.Type is "aziende" or "abilitazioni_azienda");
+    }
+
+    [Fact]
     public async Task Giro_completo_codice_pkce_token_userinfo_e_rinnovo()
     {
         await using var api = Avvia();

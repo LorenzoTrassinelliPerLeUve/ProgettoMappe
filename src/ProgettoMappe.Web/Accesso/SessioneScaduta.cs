@@ -62,7 +62,8 @@ public static class SessioneScaduta
     /// <summary>Rimando al login della pagina protetta: se il cookie era scaduto, l'accesso lo dice.</summary>
     public static Task RimandoAlLogin(RedirectContext<CookieAuthenticationOptions> contesto)
     {
-        if (contesto.Request.Headers.XRequestedWith == "XMLHttpRequest")
+        // Richieste in background (fetch, riconnessione di Blazor): 401, mai il giro del login (task #431).
+        if (contesto.Request.Headers.XRequestedWith == "XMLHttpRequest" || !CookieTemporanei.Navigazione(contesto.Request))
         {
             contesto.Response.StatusCode = StatusCodes.Status401Unauthorized;
             return Task.CompletedTask;

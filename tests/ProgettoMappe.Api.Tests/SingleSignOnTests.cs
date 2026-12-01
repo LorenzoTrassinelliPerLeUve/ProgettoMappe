@@ -256,6 +256,103 @@ public sealed class SingleSignOnTests : IDisposable
         }));
     }
 
+    /// <summary>Un browser con i cookie (percorsi e scadenze veri) che segue i rimandi dentro Mappe, fino all'accesso unico.</summary>
+    private static async Task<HttpResponseMessage> NelWebAsync(HttpClient web, string indirizzo, string modo)
+    {
+        for (var i = 0; ; i++)
+        {
+            using var richiesta = new HttpRequestMessage(HttpMethod.Get, indirizzo);
+            richiesta.Headers.TryAddWithoutValidation("Sec-Fetch-Mode", modo);
+            var risposta = await web.SendAsync(richiesta);
+            var dove = risposta.Headers.Location;
+            if (i == 10 || risposta.StatusCode != HttpStatusCode.Redirect || dove is null
+                || (dove.IsAbsoluteUri ? dove.AbsolutePath : dove.OriginalString).StartsWith("/connect/"))
+                return risposta;
+            indirizzo = dove.OriginalString;
+        }
+    }
+
+    private static int CookieTemporanei(CookieContainer barattolo) =>
+        barattolo.GetCookies(new Uri(Sito + ProgettoMappe.Web.Accesso.AccessoUnicoClient.PercorsoRitorno)).Count(c =>
+            ProgettoMappe.Web.Accesso.CookieTemporanei.Temporaneo(c.Name));
+
+    [Fact]
+    public async Task Task431_a_sessione_scaduta_le_richieste_in_background_rispondono_401_senza_cookie_del_login()
+    {
+        var versoApi = new Rinvio();
+        await using var api = Api(new Rinvio());
+        await using var web = Web(versoApi);
+        versoApi.Verso = api.Server.CreateHandler();
+        var barattolo = new CookieContainer();
+        var client = web.CreateDefaultClient(new Uri(Sito), new Microsoft.AspNetCore.Mvc.Testing.Handlers.CookieContainerHandler(barattolo));
+
+        // La riconnessione di Blazor ritenta da sola: prima ogni tentativo passava da /accesso/entra e lasciava due cookie.
+        for (var i = 0; i < 30; i++)
+            Assert.Equal(HttpStatusCode.Unauthorized, (await NelWebAsync(client, "/_blazor/negotiate?negotiateVersion=1", "cors")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await NelWebAsync(client, "/accesso/entra", "cors")).StatusCode);
+        Assert.Equal(0, CookieTemporanei(barattolo));
+
+        // Una navigazione invece parte verso l'accesso unico, come prima.
+        var pagina = await NelWebAsync(client, "/mappa", "navigate");
+        Assert.StartsWith("/connect/authorize", pagina.Headers.Location!.AbsolutePath);
+        Assert.Equal(2, CookieTemporanei(barattolo));
+    }
+
+    [Fact]
+    public async Task Task431_login_ripetuti_senza_ritorno_non_accumulano_cookie()
+    {
+        var versoApi = new Rinvio();
+        await using var api = Api(new Rinvio());
+        await using var web = Web(versoApi);
+        versoApi.Verso = api.Server.CreateHandler();
+        var barattolo = new CookieContainer();
+        var client = web.CreateDefaultClient(new Uri(Sito), new Microsoft.AspNetCore.Mvc.Testing.Handlers.CookieContainerHandler(barattolo));
+
+        // 60 partenze verso l'accesso unico senza mai tornare: prima 120 cookie (~25 KB), poi il 431.
+        for (var i = 0; i < 60; i++)
+        {
+            var risposta = await NelWebAsync(client, "/accesso/entra?returnUrl=%2Fmappa", "navigate");
+            Assert.StartsWith("/connect/authorize", risposta.Headers.Location!.AbsolutePath);
+            Assert.InRange(CookieTemporanei(barattolo), 2, ProgettoMappe.Web.Accesso.CookieTemporanei.MassimoNormale + 2);
+        }
+        // I cookie stanno su /accesso: le altre pagine non li ricevono.
+        Assert.DoesNotContain(barattolo.GetCookies(new Uri(Sito + "/mappa")),
+            c => ProgettoMappe.Web.Accesso.CookieTemporanei.Temporaneo(c.Name));
+    }
+
+    [Theory]
+    [InlineData("/accesso/ritorno?code=abc&state=xyz", "/accesso/entra")]
+    [InlineData("/mappa?azienda=425", "/mappa?azienda=425")]
+    public async Task Task431_troppi_cookie_temporanei_pagina_che_li_cancella_e_riprova(string indirizzo, string riprova)
+    {
+        await using var web = Web(new Rinvio());
+        var client = web.Server.CreateClient();
+        using var richiesta = new HttpRequestMessage(HttpMethod.Get, indirizzo);
+        var vecchi = Enumerable.Range(0, 40).Select(i =>
+            (i % 2 == 0 ? ".AspNetCore.Correlation." : ".AspNetCore.OpenIdConnect.Nonce.") + new string('x', 150) + i + "=N").ToList();
+        richiesta.Headers.TryAddWithoutValidation("Cookie", string.Join("; ", vecchi.Append("altro=1")));
+
+        var risposta = await client.SendAsync(richiesta);
+        var testo = await risposta.Content.ReadAsStringAsync();
+
+        Assert.Equal(HttpStatusCode.OK, risposta.StatusCode);
+        Assert.Contains($"url={WebUtility.HtmlEncode(riprova)}\"", testo);
+        var cancellati = risposta.Headers.GetValues("Set-Cookie").ToList();
+        Assert.All(vecchi, v => Assert.Contains(cancellati, c => c.StartsWith(v[..v.IndexOf('=')] + "=;") && c.Contains("path=/accesso;")));
+        Assert.All(vecchi, v => Assert.Contains(cancellati, c => c.StartsWith(v[..v.IndexOf('=')] + "=;") && c.Contains("path=/accesso/ritorno;")));
+        Assert.DoesNotContain(cancellati, c => c.StartsWith("altro="));
+    }
+
+    [Fact]
+    public async Task Task431_Kestrel_accetta_64_KB_di_intestazioni_nel_Web_e_nell_Api()
+    {
+        await using var api = Api(new Rinvio());
+        await using var web = Web(new Rinvio());
+        foreach (var servizi in new[] { api.Services, web.Services })
+            Assert.Equal(64 * 1024, servizi.GetRequiredService<Microsoft.Extensions.Options.IOptions<
+                Microsoft.AspNetCore.Server.Kestrel.Core.KestrelServerOptions>>().Value.Limits.MaxRequestHeadersTotalSize);
+    }
+
     [Fact]
     public async Task In_http_diretto_sulla_macchina_la_pagina_risponde_200_come_prima_per_i_controlli()
     {

@@ -13,6 +13,8 @@ using ProgettoMappe.Infrastructure.Repositories.Ndvi;
 using ProgettoMappe.Infrastructure.Repositories.ReportFineStagione;
 
 var builder = WebApplication.CreateBuilder(args);
+// Come il Web (task #431): le pagine dell'accesso unico arrivano col Cookie del browser, inoltrato dal Web (64 KB).
+builder.WebHost.ConfigureKestrel(o => o.Limits.MaxRequestHeadersTotalSize = 64 * 1024);
 
 const string webAppCorsPolicy = "WebApp";
 

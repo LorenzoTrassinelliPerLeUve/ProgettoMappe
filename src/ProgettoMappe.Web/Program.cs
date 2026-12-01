@@ -10,6 +10,8 @@ using ProgettoMappe.Web.Options;
 using ProgettoMappe.Web.Services;
 
 var builder = WebApplication.CreateBuilder(args);
+// Spazio per i cookie (task #431): oltre il limite Kestrel risponde 431 prima che la pagina di pulizia possa intervenire.
+builder.WebHost.ConfigureKestrel(o => o.Limits.MaxRequestHeadersTotalSize = CookieTemporanei.LimiteIntestazioni);
 
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
@@ -97,6 +99,8 @@ if (problemaChiavi is not null)
 
 // Prima di tutto il resto: schema e IP del client vengono da Caddy (vedi ProxyInverso).
 app.UseForwardedHeaders();
+// Troppi cookie temporanei del login: pagina che li cancella e riprova, non il 431 (task #431).
+app.Use(CookieTemporanei.ControllaAsync);
 
 if (!app.Environment.IsDevelopment())
 {

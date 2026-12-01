@@ -517,6 +517,9 @@ sessione dell'accesso unico 10 h + 60 min di inattività (`SessioneAccesso`), co
 uscita unica server + browser (`UscitaUnica`, Mappe `/accesso/uscita-retro|uscita-frontale`, `SessioniChiuse`), registro
 `registro_accessi` (`RegistroAccessi`), «I tuoi servizi» `/perleuve/servizi` con `app.UtenteCategoria` (`AppEsternaOptions.Categorie`).
 Test `SingleSignOnTests`; i test del login di prima spengono `Accesso:AccessoUnico:Abilitato`.
+Cookie temporanei del login (task #431, errore 431): solo le navigazioni partono verso l'accesso unico (richieste in
+background → 401), cookie su `/accesso` puliti a ogni partenza, pagina di pulizia oltre 12 e Kestrel a 64 KB
+(`Web/Accesso/CookieTemporanei`, sezione dedicata in `docs/specifiche/sso/LEGGIMI.md`).
 Pagine di accesso (task #400): `/accesso` del Web (layout `LayoutAccesso`, senza menù) e `/perleuve/accesso` dell'Api
 (`OidcController.Pagina`) neutre, IT/EN con i testi comuni di `Contracts/Accesso/TestiAccesso`, «Stai entrando in» solo da
 app e redirect_uri registrati, piè `Privacy`/`Assistenza` da configurazione; test `PaginaAccessoTests`, `OidcPerleuveTests`.

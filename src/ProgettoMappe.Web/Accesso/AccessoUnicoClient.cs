@@ -96,6 +96,19 @@ public static class AccessoUnicoClient
             o.NonceCookie.SameSite = SameSiteMode.Lax;
             o.CorrelationCookie.SecurePolicy = CookieSecurePolicy.Always;
             o.NonceCookie.SecurePolicy = CookieSecurePolicy.Always;
+            // Task #431: su /accesso (non solo sul ritorno) così «Entra» vede i vecchi e li cancella prima di crearne altri.
+            o.CorrelationCookie.Path = CookieTemporanei.Percorso;
+            o.NonceCookie.Path = CookieTemporanei.Percorso;
+            o.Events.OnRedirectToIdentityProvider = contesto =>
+            {
+                CookieTemporanei.PulisciSeTroppi(contesto.HttpContext);
+                return Task.CompletedTask;
+            };
+            o.Events.OnTicketReceived = contesto =>
+            {
+                CookieTemporanei.PulisciSeTroppi(contesto.HttpContext);
+                return Task.CompletedTask;
+            };
             o.Events.OnAuthorizationCodeReceived = contesto =>
             {
                 if (Segreto(opzioni) is { } segreto)
@@ -194,8 +207,11 @@ public static class AccessoUnicoClient
     /// <summary>Le rotte dell'accesso unico nel Web: entra, esci, uscita (canale browser e server), accesso negato.</summary>
     public static void Mappa(WebApplication app)
     {
+        // Solo una navigazione parte verso l'accesso unico (task #431): una richiesta in background (fetch, riconnessione di
+        // Blazor) a sessione scaduta riceve 401 e non lascia cookie temporanei.
         app.MapGet("/accesso/entra", async (string? returnUrl, HttpContext contesto, Microsoft.Extensions.Options.IOptions<AccessoOptions> accesso) =>
-            !await RaggiungibileAsync(contesto)
+            !CookieTemporanei.Navigazione(contesto.Request) ? Results.StatusCode(StatusCodes.Status401Unauthorized)
+            : !await RaggiungibileAsync(contesto)
                 ? Results.Content(
                     "<!doctype html><html lang=\"it\"><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width\"><title>Mappe</title>"
                     + "<body style=\"font-family:system-ui;max-width:30rem;margin:3rem auto;padding:0 1rem\"><h1>Accesso non disponibile</h1>"

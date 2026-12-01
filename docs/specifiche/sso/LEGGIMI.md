@@ -39,6 +39,19 @@ percorso «/…» vale sullo stesso sito dell'accesso):
 Mappe ricorda i sid chiusi (`SessioniChiuse`, in memoria 24 h) e non accetta più quei cookie.
 Le app di Jan possono aggiungere i loro indirizzi d'uscita quando vogliono: chi non li ha esce alla scadenza del token.
 
+## Cookie temporanei del login (task #431, errore 431)
+Ogni partenza verso l'accesso unico lascia due cookie (`.AspNetCore.Correlation.*`, `.AspNetCore.OpenIdConnect.Nonce.*`,
+~400 byte, 15 minuti). A sessione scaduta la riconnessione di Blazor (`/_blazor/negotiate`) ripartiva da sola verso il
+login e li accumulava sul ritorno fino al 431 di Kestrel (32 KB). Ora (`Web/Accesso/CookieTemporanei`):
+- solo le **navigazioni** partono verso l'accesso unico (`Sec-Fetch-Mode: navigate`, o navigazione «enhanced» di Blazor,
+  o intestazione assente); le richieste in background ricevono 401 (`SessioneScaduta.RimandoAlLogin`, `/accesso/entra`);
+- i cookie stanno su `/accesso` (non più su `/accesso/ritorno`): «Entra» e il ritorno riuscito cancellano i vecchi se sono
+  più di 4 (due login aperti in due schede restano validi);
+- oltre 12 cookie temporanei o 8 KB, prima dell'autenticazione, una pagina li cancella (su `/accesso` e `/accesso/ritorno`)
+  e riprova: la stessa pagina, o «Entra» se era il ritorno;
+- Kestrel accetta 64 KB di intestazioni nel Web e nell'Api (Caddy e Traefik di Coolify: 1 MB, il predefinito di Go).
+Test `Task431_*` in `SingleSignOnTests`.
+
 ## Registro degli accessi
 Tabella `registro_accessi` nel database SQLite dell'accesso unico (`AccessoUnico:Database`): accesso, accesso
 negato/bloccato (con l'email scritta), app (entrato in un'app, con il sid), app negata, uscita, sessione scaduta. Mai password.

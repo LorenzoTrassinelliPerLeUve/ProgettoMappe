@@ -21,6 +21,7 @@ services:
       ChiaveApi__Valore: ${MAPPE_CHIAVE_API:?scrivi MAPPE_CHIAVE_API}
       ProxyInverso__Reti: ${MAPPE_RETI_PROXY:-}
       AccessoUnico__Indirizzo: ${MAPPE_ACCESSO_INDIRIZZO:-}
+      AccessoUnico__IndirizzoRecupero: ${MAPPE_ACCESSO_RECUPERO:-}
       AccessoUnico__PermettiLocalhost: ${MAPPE_ACCESSO_LOCALHOST:-false}
       Avvisi__IndirizzoMappa: ${MAPPE_INDIRIZZO:-http://localhost:8080}
       Posta__Modo: ${MAPPE_POSTA:-prova}

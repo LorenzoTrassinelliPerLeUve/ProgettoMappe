@@ -1,0 +1,23 @@
+# Servizio di SISTEMA (root lo installa in /etc/systemd/system). Task #437: rilascio su Coolify.
+# Al posto di /opt/mappe-rilascio/rilascia.py va cervello/rilascia_coolify.py (copiato, non collegato).
+# Il token di Coolify sta in /etc/mappe-rilascio/coolify-token (root, 600): systemd lo passa al servizio.
+[Unit]
+Description=mappe: rilascio in produzione (Coolify) di un commit approvato
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=mappe
+Group=mappe
+ExecStart=/usr/bin/python3 /opt/mappe-rilascio/rilascia.py
+# Test sul cervello + build di Coolify + eventuale ritorno alla versione di prima.
+TimeoutStartSec=120min
+UMask=0022
+Environment=PYTHONDONTWRITEBYTECODE=1
+LoadCredential=coolify-token:/etc/mappe-rilascio/coolify-token
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ReadWritePaths=/var/lib/mappe /srv/mappe-approvati /srv/mappe-esiti

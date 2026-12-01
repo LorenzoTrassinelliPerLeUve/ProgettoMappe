@@ -14,6 +14,7 @@ publish/
 tests/
 ndvi/
 notifiche-avvisi/
+cervello/
 docker-compose*.yml
 .env
 .env.*

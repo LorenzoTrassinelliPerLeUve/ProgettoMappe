@@ -33,7 +33,7 @@ from zoneinfo import ZoneInfo
 
 FILE = Path("/srv/mappe-avvisi/avvisi.json")
 STATO = Path.home() / "progetti/mappe/avvisi-notifica-stato.json"
-INDIRIZZO = "https://mappe.37-27-212-47.sslip.io/"   # se i link del file sono relativi
+INDIRIZZO = "https://mappe.4grapes.it/"   # se i link del file sono relativi
 CARTELLA_TASK = Path.home() / "progetti/task"
 AZIENDE_MAX = 15        # aziende elencate nel messaggio Telegram, poi «e altre N»
 ETICHETTA = "mappe-avvisi"

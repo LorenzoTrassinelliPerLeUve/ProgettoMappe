@@ -6,8 +6,11 @@ Coolify, DNS); l'agente di Mappe prepara il repository e controlla.
 
 - **Oggi**: cervello 37.27.212.47, servizi `mappe-api`/`mappe-web` (utente `mappe`), Caddy, dati in `/var/lib/mappe`;
   domini `mappe.4grapes.it`, `accesso.4grapes.it` e `mappe.37-27-212-47.sslip.io` puntano qui.
-- **Domani**: server 77.42.19.27 con Coolify, progetto «Perleuve», una risorsa **Docker Compose** dal repository
-  (`docker-compose.coolify.yml`, ramo `produzione`), dati in `/home/agente/mappe-dati` montata su `/dati`.
+- **Dal 01/12/2026 ~15:50** (cambio fatto): server 77.42.19.27 con Coolify, progetto «Perleuve», risorsa **Docker
+  Compose** `mappe-nuovo` (uuid `plne5tambc1xnaab9rlxbua9`, `docker-compose.coolify.yml`, ramo `main` con il commit
+  fissato: vedi §4.2), dati in `/home/agente/mappe-dati` montata su `/dati`, `MAPPE_SCRITTURE=vere`, `MAPPE_POSTA=prova`,
+  `MAPPE_APT_MIRROR` Hetzner. Sul cervello `mappe-web`/`mappe-api` fermi e disabilitati, `mappe-rilascio.path` spento,
+  Caddy rimanda `mappe.37-27-212-47.sslip.io` (308) a `mappe.4grapes.it`.
 
 ## 0. Prima di cominciare
 
@@ -52,8 +55,8 @@ Coolify, DNS); l'agente di Mappe prepara il repository e controlla.
 
 ## 2. Preparare il cambio
 
-1. Ramo `produzione` su GitHub = il commit provato; Coolify passa a quel ramo (deploy automatico spento: si rilascia solo
-   dopo il ✅, punto 5).
+1. Deploy automatico spento in Coolify: si rilascia solo dopo il ✅ (§4.2). (Il ramo `produzione` previsto qui è stato
+   sostituito dal commit fissato nella risorsa, task #437.)
 2. In Coolify, dominio del servizio web: `https://mappe.4grapes.it,https://accesso.4grapes.it,https://mappe-nuovo.77-42-19-27.sslip.io`.
    Traefik chiede i certificati quando il DNS punta al server nuovo (fino ad allora resta senza: normale).
 3. Variabili definitive: `MAPPE_SCRITTURE` e `MAPPE_POSTA` come oggi (punto 0.2), `MAPPE_INDIRIZZO=https://mappe.4grapes.it`.
@@ -85,23 +88,35 @@ Coolify, DNS); l'agente di Mappe prepara il repository e controlla.
 
 ## 4. Dopo il cambio
 
-1. Timer sul cervello (Mappe li prepara, li installa il boss): `mappe-copia-produzione` con anche `ndvi.db`;
-   nuovo `mappe-copia-da-produzione` (5:00 i backup di `api/` e `accesso/`, 6:50 `api/avvisi.json` in `/srv/mappe-avvisi/`
-   per `mappe-avvisi-notifica` e per il boss); `mappe-controllo` e `notifiche-avvisi` con l'indirizzo `https://mappe.4grapes.it`.
-2. Rilasci: l'esecutore, dopo il ✅ sul bot, fa i test sul cervello, sposta il ramo `produzione` sul commit e chiama il
-   deploy di Coolify (API `/api/v1/deploy?uuid=…`, token con scrittura in `~/segreti` del boss). L'esito lo scrive come
-   oggi in `/srv/mappe-esiti/` (con lo stato del deploy letto da Coolify). `rilascia.py` resta per tornare indietro.
+Sorgenti e installazione in `cervello/LEGGIMI.md` (task #437): li prepara Mappe, li installa il boss.
+
+1. Timer sul cervello: `mappe-copia-produzione` (3:40) con anche `ndvi.db`; nuovo `mappe-copia-da-produzione` (5:00 e
+   6:50: `api/avvisi.json` in `/srv/mappe-avvisi/` per `mappe-avvisi-notifica` e per il boss, backup di `api/` e
+   `accesso/` in `~/mappe-backup-produzione`, 14 giorni); `mappe-controllo` su `https://mappe.4grapes.it` e
+   `https://accesso.4grapes.it` (avvisa anche se cambia la chiave di firma); `notifiche-avvisi` con i collegamenti a
+   `https://mappe.4grapes.it`. Tutto in `cervello/copie_produzione.py` e `cervello/controllo_produzione.py`.
+2. Rilasci: stesso flusso (richiesta → ✅ sul bot → `/srv/mappe-approvati` → `mappe-rilascio`), ma `rilascia.py` è
+   `cervello/rilascia_coolify.py`: test sul cervello, commit fissato nella risorsa (`git_commit_sha` via API, token
+   dedicato con `write` + `deploy` in `/etc/mappe-rilascio/coolify-token`), deploy, controllo dei due domini, ritorno al
+   commit di prima se non risponde; esito in `/srv/mappe-esiti/` come prima (con `"dove": "coolify"`). Deploy automatico
+   spento: anche un «Redeploy» a mano costruisce il commit fissato. **Finché non è installato un ✅ sul bot non arriva in
+   produzione** (`mappe-rilascio.path` spento): il deploy lo fa il boss a mano dal pannello.
 3. Anteprima: resta sul cervello (`prova-mappe.37-27-212-47.sslip.io`, utente `agente`), invariata.
 4. Indirizzo sslip di produzione `mappe.37-27-212-47.sslip.io`: punta per forza al cervello. Per chi lo usa ancora (app di
    Jan non passate ad accesso.4grapes.it, segnalibri) Caddy sul cervello lo rimanda con un 308 a `https://mappe.4grapes.it`
-   (pagine) — per le chiamate OIDC/token delle app il rimando non basta: queste vanno passate ad `accesso.4grapes.it`
-   **prima** del cambio (punto 0.3).
-5. Dopo due settimane senza problemi: si cancellano `/var/lib/mappe/versioni`, i servizi vecchi e `mappe-dati` di prova;
+   (pagine) — per le chiamate OIDC/token delle app il rimando non basta: queste vanno passate ad `accesso.4grapes.it`.
+5. Recupero password dell'accesso unico: spento finché `AccessoUnico:Indirizzo` è vuoto. Si accende con
+   `MAPPE_ACCESSO_RECUPERO=https://accesso.4grapes.it` (task #437: solo i collegamenti delle email, **non** fissa
+   l'issuer, quindi non disturba le app ancora su sslip) **e** `MAPPE_POSTA=vere` (con `prova` la pagina dice «inviata»
+   ma l'email non parte; `vere` manda davvero anche bollettini e notifiche). `MAPPE_ACCESSO_INDIRIZZO` (issuer fisso) solo
+   quando nessuna app chiede più token a `mappe.37-27-212-47.sslip.io` (log di Caddy del cervello: richieste a
+   `/connect/`, `/api/accesso/`, `/.well-known/` su quel nome).
+6. Dopo due settimane senza problemi: si cancellano `/var/lib/mappe/versioni`, i servizi vecchi e `mappe-dati` di prova;
    la cartella `/var/lib/mappe/dati` resta come copia ferma finché il proprietario non dice di toglierla.
 
 ## Tornare indietro
 
-Possibile finché i servizi del cervello non sono cancellati (punto 4.5). I dati del cervello restano **com'erano al
+Possibile finché i servizi del cervello non sono cancellati (punto 4.6). I dati del cervello restano **com'erano al
 momento del cambio**: quello che si è scritto dopo sul server nuovo va riportato indietro.
 
 1. In Coolify: Stop della risorsa (nessuno scrive più sul nuovo).

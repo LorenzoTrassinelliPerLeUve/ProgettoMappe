@@ -32,8 +32,14 @@ public sealed class AccessoUnicoOptions
     public string? Indirizzo { get; set; }
 
     /// <summary>
+    /// Indirizzo pubblico dei collegamenti del recupero password (task #437), es. https://accesso.4grapes.it; vuoto =
+    /// <see cref="Indirizzo"/>. Separato dall'issuer: si accende il recupero senza fissare l'issuer delle app.
+    /// </summary>
+    public string? IndirizzoRecupero { get; set; }
+
+    /// <summary>
     /// Pagina esterna per recuperare la password (il portale 4Grapes), usata solo se il recupero di Mappe è spento
-    /// (<see cref="RecuperoPassword"/> false o <see cref="Indirizzo"/> vuoto).
+    /// (<see cref="RecuperoPassword"/> false o nessun indirizzo, vedi <see cref="IndirizzoPubblico"/>).
     /// </summary>
     public string? PasswordDimenticata { get; set; } = "https://portale.4grapes.it";
 
@@ -44,12 +50,15 @@ public sealed class AccessoUnicoOptions
     /// </summary>
     public bool RecuperoPassword { get; set; } = true;
 
-    /// <summary>Il recupero di Mappe è acceso: <see cref="RecuperoPassword"/> e un <see cref="Indirizzo"/> assoluto.</summary>
+    /// <summary>Il recupero di Mappe è acceso: <see cref="RecuperoPassword"/> e un indirizzo assoluto (<see cref="IndirizzoPubblico"/>).</summary>
     public bool RecuperoAttivo() => RecuperoPassword && IndirizzoPubblico() is not null;
 
-    /// <summary><see cref="Indirizzo"/> senza la barra finale, se è un indirizzo http(s) assoluto.</summary>
+    /// <summary>
+    /// Indirizzo dei collegamenti del recupero: <see cref="IndirizzoRecupero"/>, se manca <see cref="Indirizzo"/>; senza la
+    /// barra finale, solo se è un indirizzo http(s) assoluto.
+    /// </summary>
     public string? IndirizzoPubblico() =>
-        Uri.TryCreate(Indirizzo?.Trim(), UriKind.Absolute, out var u) && (u.Scheme == Uri.UriSchemeHttps || u.Scheme == Uri.UriSchemeHttp)
+        Uri.TryCreate((string.IsNullOrWhiteSpace(IndirizzoRecupero) ? Indirizzo : IndirizzoRecupero)?.Trim(), UriKind.Absolute, out var u) && (u.Scheme == Uri.UriSchemeHttps || u.Scheme == Uri.UriSchemeHttp)
             ? u.GetLeftPart(UriPartial.Path).TrimEnd('/')
             : null;
 

@@ -1,0 +1,9 @@
+[Unit]
+Description=Mappe: copia verso la produzione alle 3:40 (dopo NDVI 2:30, Indice Bigot 2:40, snapshot del dba 3:10)
+
+[Timer]
+OnCalendar=*-*-* 03:40:00 Europe/Rome
+Persistent=true
+
+[Install]
+WantedBy=timers.target

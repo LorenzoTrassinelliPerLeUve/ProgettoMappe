@@ -1,0 +1,10 @@
+[Unit]
+Description=Mappe: copia dalla produzione alle 5:00 e alle 6:50 (prima delle notifiche degli avvisi delle 7:00)
+
+[Timer]
+OnCalendar=*-*-* 05:00:00 Europe/Rome
+OnCalendar=*-*-* 06:50:00 Europe/Rome
+Persistent=true
+
+[Install]
+WantedBy=timers.target

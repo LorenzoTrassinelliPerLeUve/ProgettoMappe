@@ -103,6 +103,7 @@ Tutti i valori qui sotto sono **esempi**. I segreti si scrivono solo nelle varia
 | `MAPPE_RETI_PROXY` | `10.0.0.0/8;172.16.0.0/12` | sì su Coolify | `ProxyInverso__Reti` (Api e Web) | Reti da cui si accettano `X-Forwarded-Proto/For/Host`: il Web da Traefik, l'Api dal Web. Senza, rimandi del login in http e issuer OIDC sbagliato (`http://api:8080`). Il loopback vale sempre. |
 | `MAPPE_ACCESSO` | `true` | no (`true`) | `Accesso__Abilitato` (Web) | Login. `false` solo in locale. |
 | `MAPPE_ACCESSO_INDIRIZZO` | `https://accesso.4grapes.it` | no (vuota) | `AccessoUnico__Indirizzo` (Api) | Issuer fisso. Vuoto = quello del dominio da cui arriva la richiesta (come oggi: le app su sslip e su accesso.4grapes.it funzionano insieme). Si fissa quando tutte le app di Jan usano accesso.4grapes.it. |
+| `MAPPE_ACCESSO_RECUPERO` | `https://accesso.4grapes.it` | no (vuota) | `AccessoUnico__IndirizzoRecupero` (Api) | Task #437: dominio dei collegamenti di «Password dimenticata» (`/perleuve/password-dimenticata`, `/perleuve/reimposta`). Vuota = `MAPPE_ACCESSO_INDIRIZZO`; vuote tutte e due = recupero spento («Password dimenticata?» porta al portale 4Grapes). Non tocca l'issuer, quindi si accende anche con le app ancora su sslip. Le email partono davvero solo con `MAPPE_POSTA=vere` e scritture `vere`: con `prova` la pagina dice «inviata» ma la mail non parte. |
 | `MAPPE_ACCESSO_LOCALHOST` | `false` | no (`false`) | `AccessoUnico__PermettiLocalhost` | Registra gli indirizzi `localhost` di prova delle app. In produzione `false`. |
 | `MAPPE_INDIRIZZO` | `https://mappe.4grapes.it` | sì in produzione | `Avvisi__IndirizzoMappa` | Indirizzo pubblico, nei collegamenti degli avvisi. |
 | `MAPPE_POSTA` | `vere` | no (`prova`) | `Posta__Modo` | Posta Perleuve (bollettini, notifiche email). `vere` solo con `segreti/m365-invio.json` e scritture `vere`; nella prova in parallelo `prova`. |
@@ -179,11 +180,11 @@ AutoritaPerSito` del Web (mappe.4grapes.it → accesso.4grapes.it), `Perimetro:G
 | `mappe-ndvi.timer` (2:30) | cervello, credenziali Copernicus | resta sul cervello; `ndvi.db` entra nella copia notturna. |
 | `mappe-snapshot-indice.timer` (2:40) | cervello, legge 4Grapes | resta sul cervello. |
 | `mappe-snapshot-rfs.timer` (3:10) | cervello, script del dba | resta sul cervello. |
-| `mappe-copia-produzione.timer` (3:40) | rsync verso `/home/agente/mappe-dati` | resta; aggiungere `ndvi.db` (dopo il trasloco anche verso `/dati` via la stessa cartella). |
-| `mappe-avvisi-notifica.timer` (7:00) | legge `/srv/mappe-avvisi/avvisi.json` | resta sul cervello; prima (6:50) un rsync **da** produzione di `api/avvisi.json` (timer nuovo `mappe-copia-da-produzione`). |
-| Salvataggio dei dati che esistono solo in produzione | (sul cervello sono già lì) | timer nuovo `mappe-copia-da-produzione` (5:00): rsync da produzione di `api/` e `accesso/` in una cartella di backup sul cervello (filari, reportistica, bilancio, chiavi, segreti delle app). |
-| `mappe-controllo.timer` (5 min) | controlla `mappe.37-27-212-47.sslip.io` | cambiare l'indirizzo in quello nuovo. |
-| `mappe-rilascio.path` + `rilascia.py` | pubblica in `/var/lib/mappe/versioni` | sostituito dal deploy di Coolify (vedi trasloco). |
+| `mappe-copia-produzione.timer` (3:40) | rsync verso `/home/agente/mappe-dati` | resta, con anche `ndvi.db` (`cervello/copie_produzione.py verso`, task #437). |
+| `mappe-avvisi-notifica.timer` (7:00) | legge `/srv/mappe-avvisi/avvisi.json` | resta sul cervello; prima (6:50) la copia **da** produzione di `api/avvisi.json` (timer nuovo `mappe-copia-da-produzione`, `cervello/copie_produzione.py da`). |
+| Salvataggio dei dati che esistono solo in produzione | (sul cervello sono già lì) | timer nuovo `mappe-copia-da-produzione` (5:00 e 6:50): `api/` e `accesso/` in `~/mappe-backup-produzione/AAAA-MM-GG` (14 giorni, `.db` copiati con il backup di SQLite). |
+| `mappe-controllo.timer` (5 min) | controlla `mappe.37-27-212-47.sslip.io` | `cervello/controllo_produzione.py`: `mappe.4grapes.it`, `accesso.4grapes.it`, issuer e `kid` della chiave di firma. |
+| `mappe-rilascio.path` + `rilascia.py` | pubblica in `/var/lib/mappe/versioni` | stesso servizio, script `cervello/rilascia_coolify.py`: commit fissato nella risorsa e deploy via API di Coolify (trasloco §4.2). |
 
 Le **scheduled task di Coolify non servono**: i lavori che toccano solo i dati dell'app sono già servizi ospitati
 nell'Api (girano finché gira il contenitore, ora italiana da `TZ`); quelli che leggono 4Grapes con altri programmi o

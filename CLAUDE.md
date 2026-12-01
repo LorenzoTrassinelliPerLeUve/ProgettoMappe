@@ -870,6 +870,10 @@ sbloccarlo, chiedere all'utente le colonne dell'anagrafica coinvolta, come fatto
   **Coolify usa `docker-compose.coolify.yml`** (task #430): Coolify non sostituisce le variabili nei volumi, quindi lì
   `/home/agente/mappe-dati:/dati` è scritto per esteso; per il resto è uguale al compose normale (test in `ContenitoriTests`).
   Accesso unico che non risponde: «Entra» dà 503 con un messaggio, «Esci» esce solo da Mappe (`AccessoUnicoClient.RaggiungibileAsync`).
+  **Dopo il trasloco** (01/12/2026, task #437): sorgenti dei lavori del cervello in `cervello/` (`LEGGIMI.md`, li installa il
+  boss): rilascio = commit fissato nella risorsa di Coolify + deploy via API (`rilascia_coolify.py`, stesso flusso del ✅),
+  copie notturne verso/da produzione e backup (`copie_produzione.py`), controllo dei domini e del `kid` (`controllo_produzione.py`).
+  Recupero password con `AccessoUnico:IndirizzoRecupero` (`MAPPE_ACCESSO_RECUPERO`), separato dall'issuer.
 
 ## Convenzioni
 

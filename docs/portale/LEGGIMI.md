@@ -495,7 +495,8 @@ ReadOnly non legge `CodiceSicurezza`, `CodiceCambioPassword`, `NuovaPassword`. N
 
 Configurazione: `AccessoUnico:RecuperoPassword` (predefinito true) e **`AccessoUnico:Indirizzo`** = indirizzo pubblico di Mappe: il
 collegamento nella mail si costruisce solo da lì, mai dalla richiesta. Indirizzo vuoto = recupero spento, «Password dimenticata?»
-rimanda a `AccessoUnico:PasswordDimenticata` (il portale 4Grapes), come prima. Le pagine `/perleuve/password-dimenticata` e
+rimanda a `AccessoUnico:PasswordDimenticata` (il portale 4Grapes), come prima. Task #437: `AccessoUnico:IndirizzoRecupero`
+(`MAPPE_ACCESSO_RECUPERO`), se c'è, vale al posto di `Indirizzo` solo per il recupero: si accende senza fissare l'issuer. Le pagine `/perleuve/password-dimenticata` e
 `/perleuve/reimposta` funzionano anche senza OpenID Connect. Test `PortaleAccountTests`.
 
 

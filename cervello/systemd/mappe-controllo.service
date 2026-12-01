@@ -1,0 +1,10 @@
+# Servizio dell'UTENTE agente. Task #437: il timer mappe-controllo (5 minuti) resta com'è, cambia il programma.
+[Unit]
+Description=Mappe: controllo della produzione (mappe.4grapes.it, accesso.4grapes.it)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 %h/progetti/mappe/codice/cervello/controllo_produzione.py
+TimeoutStartSec=3min

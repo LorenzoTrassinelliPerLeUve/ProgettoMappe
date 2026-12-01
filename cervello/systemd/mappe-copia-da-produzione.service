@@ -1,0 +1,10 @@
+# Servizio dell'UTENTE agente. Task #437: avvisi.json e backup di api/ e accesso/ dalla produzione.
+[Unit]
+Description=Mappe: avvisi.json e backup dei dati che esistono solo in produzione (Coolify → cervello)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 %h/progetti/mappe/codice/cervello/copie_produzione.py da
+TimeoutStartSec=30min

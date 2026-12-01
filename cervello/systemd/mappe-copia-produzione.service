@@ -1,0 +1,10 @@
+# Servizio dell'UTENTE agente. Task #437: snapshot e NDVI del cervello → /dati di produzione.
+[Unit]
+Description=Mappe: copia notturna di rfs.sqlite, indice-bigot.db e ndvi.db verso la produzione (Coolify)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 %h/progetti/mappe/codice/cervello/copie_produzione.py verso
+TimeoutStartSec=30min

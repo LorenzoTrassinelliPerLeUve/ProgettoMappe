@@ -4,6 +4,7 @@ using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using ProgettoMappe.Api.AccessoUnico;
 using ProgettoMappe.Api.Controllers;
 using ProgettoMappe.Api.Posta;
@@ -49,13 +50,14 @@ public class PortaleAccountTests
     }
 
     private static (WebApplicationFactory<ProgettoMappe.Api.Servizi.ChiaveApiOptions> Api, DbFinto Db, PostaFinta Posta) Avvia(
-        string indirizzo = "https://mappe.esempio.it/")
+        string indirizzo = "https://mappe.esempio.it/", string recupero = "")
     {
         var db = new DbFinto();
         var posta = new PostaFinta(true);
         var api = new WebApplicationFactory<ProgettoMappe.Api.Servizi.ChiaveApiOptions>().WithWebHostBuilder(b =>
         {
             b.UseSetting("AccessoUnico:Indirizzo", indirizzo);
+            b.UseSetting("AccessoUnico:IndirizzoRecupero", recupero);
             b.ConfigureTestServices(s =>
             {
                 s.AddSingleton<IPermessiRepository, PermessiFinti>();
@@ -182,6 +184,24 @@ public class PortaleAccountTests
 
         Assert.Equal(["modificato", "inviato", "modificato"], db.LogOp.Select(l => l.Operazione));
         SenzaSegreti(db);
+    }
+
+    [Fact]
+    public async Task PasswordDimenticata_IndirizzoRecupero_SenzaIssuerFisso()
+    {
+        // Task #437: issuer vuoto (le app vecchie restano sul loro dominio), recupero acceso sul dominio dell'accesso unico.
+        var (api, _, posta) = Avvia(indirizzo: "", recupero: "https://accesso.esempio.it/");
+        await using var _a = api;
+        var client = api.CreateClient();
+
+        Assert.Equal(HttpStatusCode.OK, (await client.PostAsync("/perleuve/password-dimenticata", Modulo(("email", Email)))).StatusCode);
+        var mail = Assert.Single(posta.Mandate);
+        var collegamento = WebUtility.HtmlDecode(Regex.Match(mail.Html, "href=\"([^\"]+)\"").Groups[1].Value);
+        Assert.StartsWith("https://accesso.esempio.it/perleuve/reimposta?codice=", collegamento);
+
+        var opzioni = api.Services.GetRequiredService<IOptions<AccessoUnicoOptions>>().Value;
+        Assert.True(string.IsNullOrEmpty(opzioni.Indirizzo));
+        Assert.Equal("https://accesso.esempio.it/perleuve/password-dimenticata", opzioni.LinkPasswordDimenticata());
     }
 
     [Fact]

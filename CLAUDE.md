@@ -237,7 +237,10 @@ luglio** (`CensimentiEsca`: rilievi tipo 9 di luglio dalle tabelle RS_ via `repo
 per pianta; ripiego = collezione per anno). Vigoria (21, 23), SFE/produzione (25), stato idrico per vigna (27) in `SlideCampo2`;
 sanità (39 quadro, 40-41 peronospora/oidio per settimana, 43 grappoli da agosto, 45 scottature, 46 voli) in `SlideSanita2`;
 stato idrico negli anni (28), stima/vendemmia (29), q/ha (30), componenti IB (32), fallanze (37), esca per vigna (52) in
-`SlideProduzione2`; giornaliero (14, riferimento predefinito = annata precedente con più gradi giorno) in `SlideGiornaliero2`.
+`SlideProduzione2`; giornaliero (14, riferimento predefinito = annata precedente con più gradi giorno) in `SlideGiornaliero2`;
+ripartiti (24) ed esca per tipo (51) in `SlideAltre2`. Il report vero sta a `/report-fine-stagione-2/{azienda}/{annata}/Report fine
+stagione AAAA.html` (`/report` rimanda lì): il tasto E del kit salva le correzioni con il **percorso** come chiave, quindi uno per
+azienda e annata.
 Difesa e rame (54, 55, 57) **non** fatti: i trattamenti non sono nello snapshot e il titolo del rame non è concesso (dba, in
 `mappatura.md`).
 Test `ReportFineStagione2Tests`; prova contro i report di Marco in `prova-esempi.md` (i report d'esempio sono dati dei clienti:

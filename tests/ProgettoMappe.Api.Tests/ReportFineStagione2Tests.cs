@@ -399,6 +399,29 @@ public class ReportFineStagione2Tests
         Assert.Contains("[analisi delle uve: dal consulente]", maturazione.Html);
     }
 
+    [Fact]
+    public void Ripartiti_EEscaPerTipo()
+    {
+        var campo = Campo() with
+        {
+            Vigoria =
+            [
+                new VigoriaDto(1, 2024, null, null, null, null, 2.0), new VigoriaDto(1, 2026, null, null, null, null, 4.5),
+                new VigoriaDto(2, 2024, null, null, null, null, 5.0), new VigoriaDto(2, 2026, null, null, null, null, 5.2),
+            ],
+            Rilievi = [Rilievo(1, new DateTime(2026, 7, 14), SlideAutomatiche2.TipoEsca) with { NrOrgani = 200 }],
+            Collezione = [new CollezioneEscaDto(1, 2026, 100, 4), new CollezioneEscaDto(1, 2026, 50, 6), new CollezioneEscaDto(1, 2026, 0, 190)],
+        };
+        var ripartiti = Json(SlideAutomatiche2.VignetiRipartiti(campo, 2026)!.Dati["vigoriaVigneti"]);
+        Assert.Contains("\"nome\":\"Vigneto 1\",\"valori\":[2,4.5]", ripartiti);
+        Assert.DoesNotContain("Vigneto 2", ripartiti); // cresciuto meno di un punto
+        var esca = SlideAutomatiche2.EscaSintomi(campo, 2026)!;
+        var json = Json(esca.Dati["escaSintomi"]);
+        Assert.Contains("\"base\":[200]", json);
+        Assert.Contains("\"valori\":[[4,6]]", json);
+        Assert.Contains("Colpo apoplettico", json);
+    }
+
     private static string Json(object o) => System.Text.Json.JsonSerializer.Serialize(o);
 
     [Theory]

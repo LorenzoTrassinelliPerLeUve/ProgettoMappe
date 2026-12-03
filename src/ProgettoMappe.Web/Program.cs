@@ -369,12 +369,28 @@ app.MapGet("/report-fine-stagione/{formato:regex(^(powerpoint|pdf)$)}", async (s
 });
 
 // Report fine stagione 2.0 (task #444): l'HTML del kit di Marco Broggi riempito da Mappe. slide=1,5,8 sceglie le slide
-// (assente = la proposta). Caratteri e immagini del kit sotto lo stesso indirizzo (il modello li cerca in font/ e img/).
-app.MapGet("/report-fine-stagione-2/report", async (int azienda, int annata, string? slide, bool? scarica,
+// (assente = la proposta). Il report si apre a un indirizzo suo per azienda e annata, «/report-fine-stagione-2/{azienda}/{annata}/
+// {nome}.html»: il tasto E del kit salva le correzioni nel browser con il percorso come chiave (con un percorso comune la correzione
+// di un'azienda ricomparirebbe in un'altra, sui testi d'esempio uguali) e Ctrl+S usa l'ultimo pezzo come nome del file. Caratteri e
+// immagini del kit accanto al report (il modello li cerca in font/ e img/).
+app.MapGet("/report-fine-stagione-2/report", (int azienda, int annata, string? slide, bool? scarica) =>
+    Results.Redirect($"/report-fine-stagione-2/{azienda}/{annata}/{Uri.EscapeDataString(ProgettoMappe.Web.ReportFineStagione2.ReportFineStagione2.NomePagina(annata))}" +
+        (string.IsNullOrWhiteSpace(slide) && scarica != true ? "" : "?" + string.Join("&", new[]
+        {
+            string.IsNullOrWhiteSpace(slide) ? null : "slide=" + Uri.EscapeDataString(slide),
+            scarica == true ? "scarica=true" : null,
+        }.OfType<string>()))));
+app.MapGet("/report-fine-stagione-2/{azienda:int}/{annata:int}/{cartella:regex(^(font|img)$)}/{nome}", (string cartella, string nome) =>
+    ProgettoMappe.Web.ReportFineStagione2.ModelloKit.FileKit(cartella, nome) is { } file
+        ? Results.File(file.Contenuto, file.Tipo)
+        : Results.NotFound());
+app.MapGet("/report-fine-stagione-2/{azienda:int}/{annata:int}/{pagina}", async (int azienda, int annata, string pagina, string? slide, bool? scarica,
     VignetiApiClient api, AziendeApiClient aziende, ReportisticaApiClient reportistica, ILogger<Program> logger, CancellationToken ct) =>
 {
     try
     {
+        if (!pagina.EndsWith(".html", StringComparison.OrdinalIgnoreCase) || annata is < 2000 or > 2100)
+            return Results.NotFound();
         if ((await aziende.GetAziendeAsync(ct)).FirstOrDefault(a => a.Id == azienda) is not { } scelta)
             return Results.NotFound("Azienda non disponibile.");
         var meteo = await api.GetMeteoReportFineStagioneAsync(azienda, ct);

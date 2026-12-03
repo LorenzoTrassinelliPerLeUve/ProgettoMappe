@@ -25,9 +25,10 @@ skill report-fine-stagione, versione 03/12/2026). Richiesta e tappe: `~/progetti
 - Meteo, giorno per giorno: vigneto scelto → vigneti con serie storica → altri vigneti dell'azienda (`ClimaReport2.Giorni`).
 
 ## Indirizzi (Web)
-- `/report-fine-stagione-2/report?azienda=ID&annata=AAAA` il report; `&slide=1,5,8,10` sceglie le slide; `&scarica=true`
-  scarica il file «AAAAMMGG - Azienda - Report fine stagione AAAA.html».
-- `/report-fine-stagione-2/font/…` e `/img/…`: caratteri e immagini del kit (il modello li cerca accanto a sé).
+- `/report-fine-stagione-2/report?azienda=ID&annata=AAAA` rimanda a `/report-fine-stagione-2/ID/AAAA/Report fine stagione AAAA.html`,
+  il report vero; `&slide=1,5,8,10` sceglie le slide; `&scarica=true` scarica il file «AAAAMMGG - Azienda - Report fine stagione
+  AAAA.html». Un indirizzo per azienda e annata perché il tasto E del kit salva le correzioni nel browser con il percorso come chiave.
+- `/report-fine-stagione-2/ID/AAAA/font/…` e `/img/…`: caratteri e immagini del kit (il modello li cerca accanto a sé).
 - Nel report funzionano i tasti del kit: frecce, F, N (note), E (modifica dei testi, Ctrl+S scarica il file corretto),
   `?stampa` + Ctrl+P per il PDF.
 

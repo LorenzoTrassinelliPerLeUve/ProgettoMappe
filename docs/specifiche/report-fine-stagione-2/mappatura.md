@@ -87,6 +87,8 @@ Nel codice la stessa classificazione è in `src/ProgettoMappe.Web/ReportFineStag
 - **AUTO** oggi: 1, 5, 8, 9, 10, 11, 12, 13, 16, 81 (giro 1), 18, 31, 49, 50 (giro 2), 21, 23, 25, 27 (giro 4): 18 slide.
   Esca 49-50 dal censimento di luglio (tabelle RS_ dello snapshot), come Marco. Giro 5: sanità 39, 40, 41, 43, 45, 46 (24 slide). Giro 6: 14 (giornaliero contro l'annata precedente più calda),
   28, 29, 30, 32, 37, 52, 26 (SFE per varietà), 33 (invaiatura e vendemmia; acidità e pH dal consulente): 33 slide.
+  Giro 7: 24 (vigneti ripartiti) e 51 (esca per tipo di sintomo, dalla collezione dell'anno): 35 slide. La **22** (legno di
+  potatura in grammi per vite) non si può fare: in Mappe il legno di potatura è un punteggio, non un peso.
 - **Difesa e rame (54, 55, 57)**, risposta del dba del 03/12 notte: i trattamenti con le dosi ci sono (`Trattamento`,
   `TrattamentoAvversita.Dosaggio`, già concessi) ma **non** nello snapshot; ettari trattati = superficie dei vigneti trattati
   (regola di Mappe già decisa: `SuperficieFourGrapes`); l'**unità della dose** non è in nessuna colonna (solo per le righe con

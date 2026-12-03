@@ -29,6 +29,8 @@ public static class ReportFineStagione2
             SlideAutomatiche2.EquilibrioSfe(dati.Campo, dati.Annata),
             SlideAutomatiche2.StatoIdrico(dati.Campo, dati.Annata),
             SlideAutomatiche2.SfeVarieta(dati.Campo, dati.Annata),
+            SlideAutomatiche2.VignetiRipartiti(dati.Campo, dati.Annata),
+            SlideAutomatiche2.EscaSintomi(dati.Campo, dati.Annata),
             SlideAutomatiche2.MaturazioneNumeri(dati.Campo, dati.Annata),
             SlideAutomatiche2.StatoIdricoAnni(dati.Campo, dati.Annata),
             SlideAutomatiche2.StimaVendemmia(dati.Campo, dati.Annata),
@@ -106,6 +108,12 @@ public static class ReportFineStagione2
             return ImpostazioniReport2.Predefinite;
         }
     }
+
+    /// <summary>
+    /// L'ultimo pezzo dell'indirizzo del report, «Report fine stagione AAAA.html»: senza data, così la chiave delle correzioni del
+    /// tasto E (il percorso intero, con azienda e annata) resta la stessa da un giorno all'altro.
+    /// </summary>
+    public static string NomePagina(int annata) => $"Report fine stagione {annata}.html";
 
     /// <summary>Nome del file come la regola Perleuve: «AAAAMMGG - Azienda - Report fine stagione AAAA.html».</summary>
     public static string NomeFile(string azienda, int annata, DateTimeOffset adesso)

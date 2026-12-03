@@ -234,7 +234,10 @@ Scelte del consulente (decisioni del 03/12) con le fondamenta R2, report `rfs2` 
 per annata mostra/nascondi `rfs2.slide.N`. Meteo giorno per giorno: vigneto scelto → storici → altri vigneti (ripiego scritto
 nella fonte). Slide 8 conta **tutti** i tipi da `Sanita.Conteggi` (come l'export di Marco). Esca 49-50 dal **censimento di
 luglio** (`CensimentiEsca`: rilievi tipo 9 di luglio dalle tabelle RS_ via `report-settimanale/rilievi`, una riga di collezione
-per pianta; ripiego = collezione per anno). Vigoria (21, 23), SFE/produzione (25), stato idrico per vigna (27) in `SlideCampo2`.
+per pianta; ripiego = collezione per anno). Vigoria (21, 23), SFE/produzione (25), stato idrico per vigna (27) in `SlideCampo2`;
+sanità (39 quadro, 40-41 peronospora/oidio per settimana, 43 grappoli da agosto, 45 scottature, 46 voli) in `SlideSanita2`.
+Difesa e rame (54, 55, 57) **non** fatti: i trattamenti non sono nello snapshot e il titolo del rame non è concesso (dba, in
+`mappatura.md`).
 Test `ReportFineStagione2Tests`; prova contro i report di Marco in `prova-esempi.md` (i report d'esempio sono dati dei clienti:
 **mai** copiarli nel repo; `ReportFineStagione2EsempiTests` li legge dove sono, con `MAPPE_RFS_SNAPSHOT`).
 

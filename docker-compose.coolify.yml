@@ -26,6 +26,8 @@ services:
       Avvisi__IndirizzoMappa: ${MAPPE_INDIRIZZO:-http://localhost:8080}
       Posta__Modo: ${MAPPE_POSTA:-prova}
       Disegni__CartellaProposte: ${MAPPE_CARTELLA_PROPOSTE:-}
+      AccessoUnico__App__4sprayers__RilieviSenzaPersona: ${MAPPE_RILIEVI_SENZA_PERSONA_4SPRAYERS:-false}
+      AccessoUnico__App__potatura__RilieviSenzaPersona: ${MAPPE_RILIEVI_SENZA_PERSONA_POTATURA:-false}
     volumes:
       - /home/agente/mappe-dati:/dati
     mem_limit: ${MAPPE_MEMORIA_API:-1g}

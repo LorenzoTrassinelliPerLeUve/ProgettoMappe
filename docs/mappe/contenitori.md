@@ -109,6 +109,8 @@ Tutti i valori qui sotto sono **esempi**. I segreti si scrivono solo nelle varia
 | `MAPPE_POSTA` | `vere` | no (`prova`) | `Posta__Modo` | Posta Perleuve (bollettini, notifiche email). `vere` solo con `segreti/m365-invio.json` e scritture `vere`; nella prova in parallelo `prova`. |
 | `MAPPE_PORTALE_VIGNETO` | `https://portale.esempio.it/vigneti/{id}` | no | `PortaleFourGrapes__IndirizzoVigneto` | «Apri in 4Grapes». Vuoto = nascosto (oggi vuoto). |
 | `MAPPE_CARTELLA_PROPOSTE` | `/dati/proposte` | no | `Disegni__CartellaProposte` | «Carica in 4Grapes» dei filari. Vuota = spento (oggi spento). |
+| `MAPPE_RILIEVI_SENZA_PERSONA_4SPRAYERS` | `true` | no (`false`) | `AccessoUnico__App__4sprayers__RilieviSenzaPersona` (Api) | Task #442 (seguito della #275): 4Sprayers invia le prove irroratrice **senza il token della persona**, con chiave e segreto dell'app e `idUtenteAutore` nel corpo (`docs/api-app.md`). `false` = 401 come prima. In anteprima è acceso. |
+| `MAPPE_RILIEVI_SENZA_PERSONA_POTATURA` | `true` | no (`false`) | `AccessoUnico__App__potatura__RilieviSenzaPersona` (Api) | Come sopra, per i riassunti della potatura dell'app Potatura. |
 | `MAPPE_DATI` | `/home/agente/mappe-dati` | no | volume `/dati` | Solo per `docker-compose.yml` in locale: cartella del server o nome di un volume Docker (predefinito `dati`). Coolify la ignora: usa `docker-compose.coolify.yml`. |
 | `MAPPE_UTENTE` | `1000` | no (`1654`) | `user:` dei due servizi | UID con cui girano: quello padrone di `MAPPE_DATI`. |
 | `MAPPE_MEMORIA_API` | `1g` | no (`1g`) | `mem_limit` | Limite di memoria dell'Api. |

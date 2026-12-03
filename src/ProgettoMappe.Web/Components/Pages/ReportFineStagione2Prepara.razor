@@ -189,8 +189,9 @@
                 .ThenBy(v => v.Nome).ToList();
             await LeggiImpostazioniAsync(id);
             var nome = _aziende?.FirstOrDefault(a => a.Id == id)?.Nome ?? $"Azienda {id}";
-            _automaticheConDati = ReportFineStagione2.Automatiche(new DatiFineStagione(nome, AnnataScelta, meteo, campo, indice), _impostazioni)
-                .Keys.ToHashSet();
+            var censimenti = await CensimentiEsca.LeggiAsync(VignetiApiClient, id, AnnataScelta, CancellationToken.None);
+            _automaticheConDati = ReportFineStagione2.Automatiche(new DatiFineStagione(nome, AnnataScelta, meteo, campo, indice), _impostazioni,
+                censimenti).Keys.ToHashSet();
             Aggiorna();
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)

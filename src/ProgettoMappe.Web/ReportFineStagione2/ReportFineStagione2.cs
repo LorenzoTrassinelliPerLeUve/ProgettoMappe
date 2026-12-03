@@ -12,7 +12,8 @@ namespace ProgettoMappe.Web.ReportFineStagione2;
 public static class ReportFineStagione2
 {
     /// <summary>Le slide automatiche dell'azienda e dell'annata che hanno i dati, per numero.</summary>
-    public static IReadOnlyDictionary<int, SlidePronta> Automatiche(DatiFineStagione dati, ImpostazioniReport2? impostazioni = null)
+    public static IReadOnlyDictionary<int, SlidePronta> Automatiche(DatiFineStagione dati, ImpostazioniReport2? impostazioni = null,
+        IReadOnlyList<CensimentoEsca>? censimenti = null)
     {
         var clima = SlideAutomatiche2.LeggiClima(dati.Meteo, dati.Annata, impostazioni);
         var pronte = new List<SlidePronta?>
@@ -23,8 +24,12 @@ public static class ReportFineStagione2
             SlideAutomatiche2.PassaggioAnnata(clima, dati.Annata),
             SlideAutomatiche2.Fenologia(dati.Campo, dati.Annata),
             SlideAutomatiche2.IndiceBigot(dati.Indice, dati.Annata),
-            SlideAutomatiche2.EscaStorico(dati.Campo, dati.Annata),
-            SlideAutomatiche2.EscaVigneti(dati.Campo, dati.Annata),
+            SlideAutomatiche2.VigoriaClassi(dati.Campo, dati.Annata),
+            SlideAutomatiche2.VigoriaAnni(dati.Campo, dati.Annata),
+            SlideAutomatiche2.EquilibrioSfe(dati.Campo, dati.Annata),
+            SlideAutomatiche2.StatoIdrico(dati.Campo, dati.Annata),
+            SlideAutomatiche2.EscaStorico(dati.Campo, dati.Annata, censimenti),
+            SlideAutomatiche2.EscaVigneti(dati.Campo, dati.Annata, censimenti),
         };
         if (clima is not null)
             pronte.AddRange([SlideAutomatiche2.AnnataInNumeri(clima), SlideAutomatiche2.AnnateABolle(clima), SlideAutomatiche2.GradiGiorno(clima),
@@ -44,10 +49,10 @@ public static class ReportFineStagione2
     /// non c'è anche se scelta; una del modello che non esiste si ignora.
     /// </summary>
     public static string Crea(DatiFineStagione dati, IEnumerable<int>? scelte, string luogo, DateTimeOffset adesso, ModelloKit? modello = null,
-        ImpostazioniReport2? impostazioni = null)
+        ImpostazioniReport2? impostazioni = null, IReadOnlyList<CensimentoEsca>? censimenti = null)
     {
         modello ??= ModelloKit.Kit;
-        var automatiche = Automatiche(dati, impostazioni);
+        var automatiche = Automatiche(dati, impostazioni, censimenti);
         var proposta = Proposta(automatiche);
         var elenco = (scelte ?? impostazioni?.Elenco(proposta) ?? proposta).Distinct().OrderBy(CatalogoSlide2.Ordine).ToList();
         var html = new List<string>();

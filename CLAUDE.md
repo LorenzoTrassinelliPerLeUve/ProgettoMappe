@@ -232,7 +232,9 @@ dei giorni, ≥ 5 annate precedenti); fenologia, Indice Bigot ed esca in `SlideV
 Scelte del consulente (decisioni del 03/12) con le fondamenta R2, report `rfs2` (`ImpostazioniReport2`, pagina
 `/report-fine-stagione-2/prepara`): per azienda (edizione `tutti`) periodo del clima, prima annata, vigneto stazione e nome;
 per annata mostra/nascondi `rfs2.slide.N`. Meteo giorno per giorno: vigneto scelto → storici → altri vigneti (ripiego scritto
-nella fonte). Slide 8 conta **tutti** i tipi da `Sanita.Conteggi` (come l'export di Marco).
+nella fonte). Slide 8 conta **tutti** i tipi da `Sanita.Conteggi` (come l'export di Marco). Esca 49-50 dal **censimento di
+luglio** (`CensimentiEsca`: rilievi tipo 9 di luglio dalle tabelle RS_ via `report-settimanale/rilievi`, una riga di collezione
+per pianta; ripiego = collezione per anno). Vigoria (21, 23), SFE/produzione (25), stato idrico per vigna (27) in `SlideCampo2`.
 Test `ReportFineStagione2Tests`; prova contro i report di Marco in `prova-esempi.md` (i report d'esempio sono dati dei clienti:
 **mai** copiarli nel repo; `ReportFineStagione2EsempiTests` li legge dove sono, con `MAPPE_RFS_SNAPSHOT`).
 

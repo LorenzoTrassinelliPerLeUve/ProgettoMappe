@@ -41,7 +41,11 @@ solo le differenze, descritte a parole.
 - **Esca:** Mappe metteva 0% negli anni con piante contate ma senza collezione: **corretto**, quegli anni restano fuori. La
   percentuale del 2026 è più alta di quella di Marco: Marco usa solo il **censimento di luglio**, mentre la collezione dello
   snapshot è sommata per anno, senza la data del rilievo. Per fare come Marco serve la collezione per rilievo (con la data):
-  c'è nelle tabelle `RS_` dello snapshot del settimanale, da collegare (prossimo giro).
+  c'è nelle tabelle `RS_` dello snapshot del settimanale. **Fatto** (giro 4, decisione del proprietario 03/12 22:52):
+  `CensimentiEsca`, rilievi del tipo 9 di luglio e una riga di collezione per pianta; senza censimento di luglio nell'annata
+  resta il conteggio di prima, scritto nella fonte. Il test di confronto stampa i censimenti per anno.
+- **Prova del giro 3** (`prova-numeri-2.log`): rilievi di Zamò uguali a Marco per numero e tipi; Soldera quasi uguali; meteo
+  2026 di Soldera vicino ma non uguale (Marco usa la stazione aziendale con la serie corretta).
 - **Anagrafica (slide 5):** vigneti, ettari, vigne e varietà tornano con i numeri di Marco.
 
 ## Decisioni del proprietario (03/12, 21:30)

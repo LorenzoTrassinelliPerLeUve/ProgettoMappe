@@ -116,12 +116,28 @@ public static partial class SlideAutomatiche2
             .ToDictionary(c => c.Key, c => (c.Value, sintomi.GetValueOrDefault(c.Key)));
     }
 
+    /// <summary>
+    /// Le piante per vigneto e anno: dal censimento di luglio (<see cref="CensimentiEsca"/>) se c'è per l'annata, altrimenti dalla
+    /// collezione sommata per anno. <c>Luglio</c> dice quale; <c>Date</c> = giorni del censimento dell'annata («14-15 luglio»).
+    /// </summary>
+    private static (Dictionary<(int Vigneto, int Anno), (double Controllate, double Sintomi)> Dati, bool Luglio, string? Date) EscaScelta(
+        CampoReportFineStagioneDto campo, IReadOnlyList<CensimentoEsca>? censimenti, int annata)
+    {
+        var dell = (censimenti ?? []).Where(c => c.Anno == annata).ToList();
+        if (dell.Count == 0)
+            return (Esca(campo), false, null);
+        var primo = dell.Min(c => c.Primo);
+        var ultimo = dell.Max(c => c.Ultimo);
+        var date = primo == ultimo ? $"{primo.Day} luglio" : $"{primo.Day}-{ultimo.Day} luglio";
+        return (censimenti!.ToDictionary(c => (c.IdVigneto, c.Anno), c => (c.Piante, c.Sintomi)), true, date);
+    }
+
     /// <summary>Slide 49: % aziendale di piante con sintomi per anno. Null senza censimento nell'annata.</summary>
-    public static SlidePronta? EscaStorico(CampoReportFineStagioneDto? campo, int annata)
+    public static SlidePronta? EscaStorico(CampoReportFineStagioneDto? campo, int annata, IReadOnlyList<CensimentoEsca>? censimenti = null)
     {
         if (campo is null)
             return null;
-        var esca = Esca(campo);
+        var (esca, luglio, date) = EscaScelta(campo, censimenti, annata);
         var anni = esca.Keys.Select(k => k.Anno).Where(a => a <= annata).Distinct().Order().ToList();
         if (!anni.Contains(annata))
             return null;
@@ -143,24 +159,27 @@ public static partial class SlideAutomatiche2
         };
         var corpo = "  <div class=\"sezione\">Osservare · il mal dell'esca</div>\n" + $"  <h1>Piante con sintomi dal {anni[0]} al {annata}</h1>\n" +
             "  <div class=\"corpo\" style=\"gap:40px\">\n" +
-            "    <div class=\"grafico\" style=\"flex:1.4\"><h3>Piante con sintomi di mal dell'esca, % delle piante osservate</h3><div class=\"g\" data-grafico=\"escaStorico\"></div></div>\n" +
+            $"    <div class=\"grafico\" style=\"flex:1.4\"><h3>Piante con sintomi di mal dell'esca{(luglio ? ", censimento di luglio" : "")}, % delle piante osservate</h3><div class=\"g\" data-grafico=\"escaStorico\"></div></div>\n" +
             "    <div class=\"kpi-griglia\" style=\"grid-template-columns:1fr;flex:.6;gap:16px\">\n" +
             Kpi(N(Perc(annata), 2), "%", $"piante con sintomi nel {annata}", $"{N(corrente.Sum(e => e.Value.Sintomi))} su {N(corrente.Sum(e => e.Value.Controllate))} piante osservate") + "\n" +
             Kpi(N(corrente.Count), "", "vigneti censiti", $"su {N(campo.Vigneti.Count)} vigneti dell'azienda") +
             "\n    </div>\n  </div>";
-        var fonte = $"Censimenti del mal dell'esca in 4Grapes, {anni[0]}-{annata}: piante con sintomi (tutti i valori della collezione sopra 0) sulle piante osservate. Elaborazione Perleuve con Mappe";
+        var fonte = luglio
+            ? $"Censimenti di luglio del mal dell'esca in 4Grapes, {anni[0]}-{annata} ({annata}: {date}): piante con sintomi sulle piante osservate. Elaborazione Perleuve con Mappe"
+            : $"Censimenti del mal dell'esca in 4Grapes, {anni[0]}-{annata}, tutti i rilievi dell'anno: piante con sintomi (tutti i valori della collezione sopra 0) sulle piante osservate. Elaborazione Perleuve con Mappe";
         return new(49, Sezione(49, "slide", corpo, fonte,
             "Percentuale aziendale di piante con sintomi per anno, dai censimenti di 4Grapes (somma delle piante con sintomi sulla somma delle piante osservate). Gli anni in cui si sono censiti vigneti diversi non sono del tutto confrontabili: il consulente lo dice. Le piante con esca si sommano alle fallanze nella superficie improduttiva."),
             dati, fonte);
     }
 
     /// <summary>Slide 50: i vigneti con più piante sintomatiche nell'annata (i primi 10, gli altri in media).</summary>
-    public static SlidePronta? EscaVigneti(CampoReportFineStagioneDto? campo, int annata)
+    public static SlidePronta? EscaVigneti(CampoReportFineStagioneDto? campo, int annata, IReadOnlyList<CensimentoEsca>? censimenti = null)
     {
         if (campo is null)
             return null;
         var nomi = campo.Vigneti.ToDictionary(v => v.IdVigneto, v => v.Nome);
-        var perVigneto = Esca(campo).Where(e => e.Key.Anno == annata)
+        var (esca, luglio, date) = EscaScelta(campo, censimenti, annata);
+        var perVigneto = esca.Where(e => e.Key.Anno == annata)
             .Select(e => (Nome: nomi.GetValueOrDefault(e.Key.Vigneto, $"Vigneto {e.Key.Vigneto}"), e.Value.Controllate, e.Value.Sintomi,
                 Perc: e.Value.Sintomi / e.Value.Controllate * 100))
             .OrderByDescending(x => x.Perc).ThenBy(x => x.Nome).ToList();
@@ -185,8 +204,8 @@ public static partial class SlideAutomatiche2
         };
         var corpo = "  <div class=\"sezione\">Osservare · il mal dell'esca</div>\n  <h1>I vigneti con più piante sintomatiche</h1>\n" +
             "  <div class=\"corpo\" style=\"gap:40px\">\n" +
-            $"    <div class=\"grafico\" style=\"flex:1\"><h3>Piante con sintomi per vigneto, {annata}</h3><div class=\"g\" data-grafico=\"escaVigneti\"></div></div>\n  </div>";
-        var fonte = $"Censimento del mal dell'esca in 4Grapes, {annata}: {N(perVigneto.Count)} vigneti, {N(perVigneto.Sum(x => x.Controllate))} piante osservate. Elaborazione Perleuve con Mappe";
+            $"    <div class=\"grafico\" style=\"flex:1\"><h3>Piante con sintomi per vigneto, {(luglio ? $"censimento del {date} {annata}" : annata.ToString(CultureInfo.InvariantCulture))}</h3><div class=\"g\" data-grafico=\"escaVigneti\"></div></div>\n  </div>";
+        var fonte = $"Censimento {(luglio ? $"di luglio ({date}) " : "")}del mal dell'esca in 4Grapes, {annata}: {N(perVigneto.Count)} vigneti, {N(perVigneto.Sum(x => x.Controllate))} piante osservate. Elaborazione Perleuve con Mappe";
         return new(50, Sezione(50, "slide", corpo, fonte,
             "Percentuale di piante con sintomi per vigneto. In verde scuro i tre più colpiti: sono quelli da cui partire con rimpiazzi e potatura rispettosa. Il consulente sceglie se mostrare tutti i vigneti o solo i più colpiti."),
             dati, fonte);

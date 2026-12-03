@@ -255,6 +255,60 @@ public class ReportFineStagione2Tests
         Assert.Contains("\"categorie\":[\"2026\"]", Json(SlideAutomatiche2.EscaStorico(campo, 2026)!.Dati["escaStorico"]));
     }
 
+    [Fact]
+    public void Esca_CensimentoDiLuglio()
+    {
+        // Luglio: 100 piante, 2 sintomatiche (una riga per pianta); il rilievo di settembre non conta.
+        var lettura = new RilieviSettimanaDto(
+            [new RilievoSettimanaDto(1, new DateTime(2026, 7, 14), 9, null, NrOrgani: 100, IdRilievo: "a"),
+             new RilievoSettimanaDto(2, new DateTime(2026, 7, 15), 9, null, NrOrgani: 50, IdRilievo: "b"),
+             new RilievoSettimanaDto(1, new DateTime(2026, 9, 1), 9, null, NrOrgani: 300, IdRilievo: "c")],
+            new Dictionary<int, string>(), "snapshot", null)
+        {
+            Esca = [new EscaSettimanaDto("a", 100), new EscaSettimanaDto("a", 50), new EscaSettimanaDto("a", 0), new EscaSettimanaDto("c", 50)],
+        };
+        var censimenti = CensimentiEsca.DaSettimanale([lettura]);
+        Assert.Equal(2, censimenti.Count);
+        Assert.Equal((100.0, 2.0), (censimenti[0].Piante, censimenti[0].Sintomi));
+        var slide = SlideAutomatiche2.EscaStorico(Campo(), 2026, censimenti)!;
+        Assert.Contains("\"valori\":[1.33]", Json(slide.Dati["escaStorico"]));
+        Assert.Contains("censimento di luglio", slide.Html);
+        Assert.Contains("14-15 luglio", slide.Fonte);
+    }
+
+    [Fact]
+    public void Vigneto_VigoriaSfeStatoIdrico()
+    {
+        var campo = Campo() with
+        {
+            Vigoria =
+            [
+                new VigoriaDto(1, 2026, null, null, null, null, 2.0), new VigoriaDto(2, 2026, null, null, null, null, 5.0),
+                new VigoriaDto(1, 2025, null, null, null, null, 5.0), new VigoriaDto(2, 2025, null, null, null, null, 5.0),
+            ],
+            Parametri =
+            [
+                new ParametroIndiceFineStagioneDto(1, 2026, "SFE", 2.0), new ParametroIndiceFineStagioneDto(1, 2026, "PRODUZIONE", 1.5),
+                new ParametroIndiceFineStagioneDto(2, 2026, "SFE", 1.0), new ParametroIndiceFineStagioneDto(2, 2026, "PRODUZIONE", 2.5),
+            ],
+            Rilievi =
+            [
+                Rilievo(1, new DateTime(2026, 7, 6), 146) with { StatoIdrico = 1 }, Rilievo(1, new DateTime(2026, 7, 20), 146) with { StatoIdrico = 3 },
+                Rilievo(2, new DateTime(2026, 7, 21), 146) with { StatoIdrico = 2 },
+            ],
+        };
+        var vigoria = SlideAutomatiche2.VigoriaClassi(campo, 2026)!;
+        Assert.Contains("vigneti a vigoria bassa o molto bassa", vigoria.Html);
+        // 2,0 = molto bassa (≥ 1, < 2,3), 5,0 = media (≥ 4,9): classi di Qlik.
+        Assert.Contains("\"valori\":[1,0,0,1,0,0,0,0]", Json(vigoria.Dati["vigoriaClassi"]));
+        Assert.Contains("\"valori\":[0,50]", Json(SlideAutomatiche2.VigoriaAnni(campo, 2026)!.Dati["vigoriaBassaAnni"]));
+        var sfe = SlideAutomatiche2.EquilibrioSfe(campo, 2026)!;
+        Assert.Contains("<div class=\"n\">1</div><div class=\"l\">vigneti con troppa uva", sfe.Html);
+        var idrico = Json(SlideAutomatiche2.StatoIdrico(campo, 2026)!.Dati["statoIdricoVigneti"]);
+        Assert.Contains("\"categorie\":[\"6/07\",\"20/07\"]", idrico);
+        Assert.Contains("\"valori\":[1,2.5]", idrico); // una vigna sola: media delle due del 20/07 (3 e 2)
+    }
+
     private static string Json(object o) => System.Text.Json.JsonSerializer.Serialize(o);
 
     [Theory]

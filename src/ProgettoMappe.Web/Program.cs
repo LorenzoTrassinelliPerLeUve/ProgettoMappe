@@ -387,7 +387,8 @@ app.MapGet("/report-fine-stagione-2/report", async (int azienda, int annata, str
         var adesso = DateTimeOffset.UtcNow;
         // Le scelte del consulente (slide, periodo, stazione) dalla pagina «Prepara»; slide= nell'indirizzo le scavalca.
         var impostazioni = await ProgettoMappe.Web.ReportFineStagione2.ReportFineStagione2.ImpostazioniAsync(reportistica, azienda, annata, logger, ct);
-        var html = ProgettoMappe.Web.ReportFineStagione2.ReportFineStagione2.Crea(dati, scelte, "", adesso, null, impostazioni);
+        var censimenti = await ProgettoMappe.Web.ReportFineStagione2.CensimentiEsca.LeggiAsync(api, azienda, annata, ct);
+        var html = ProgettoMappe.Web.ReportFineStagione2.ReportFineStagione2.Crea(dati, scelte, "", adesso, null, impostazioni, censimenti);
         if (scarica == true)
             return Results.File(System.Text.Encoding.UTF8.GetBytes(html), "text/html; charset=utf-8",
                 ProgettoMappe.Web.ReportFineStagione2.ReportFineStagione2.NomeFile(scelta.Nome, annata, adesso));

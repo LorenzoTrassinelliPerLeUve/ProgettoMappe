@@ -74,7 +74,14 @@ public class ReportFineStagione2EsempiTests(ITestOutputHelper uscita)
                     uscita.WriteLine($"   {a.Anno}: GG {a.GradiGiorno:0} pioggia {a.Pioggia:0} Tmed {a.TMedia:0.00} >30 {a.Giorni30} >=35 lug-ago {a.Giorni35LugAgo} notti>=20 {a.Notti20LugAgo} TmaxAgo {a.TMaxAgosto:0.0} pioggia lug-ago {a.PioggiaLugAgo:0}");
                 uscita.WriteLine($"   annate complete: {ClimaReport2.Annate(giorni).Count} (prima {ClimaReport2.Annate(giorni).FirstOrDefault()?.Anno}), vigneti usati {n}");
             }
-            foreach (var s in ReportFineStagione2.Automatiche(dati).Values.OrderBy(s => s.Numero))
+            // Il censimento di luglio dell'esca dalle tabelle RS_ (come la rotta del report).
+            var letture = new List<RilieviSettimanaDto>();
+            for (var anno = 2016; anno <= 2026; anno++)
+                if (await snapshot.LeggiRilieviAsync(id, new DateOnly(anno, 7, 1), new DateOnly(anno, 7, 31)) is { } l)
+                    letture.Add(ProgettoMappe.Api.Controllers.ReportSettimanaleController.Dto(l));
+            var censimenti = CensimentiEsca.DaSettimanale(letture);
+            uscita.WriteLine($"   censimenti di luglio: {string.Join("; ", censimenti.GroupBy(c => c.Anno).Select(g => $"{g.Key}: {g.Count()} vigneti, {g.Sum(c => c.Sintomi)}/{g.Sum(c => c.Piante)} piante"))}");
+            foreach (var s in ReportFineStagione2.Automatiche(dati, null, censimenti).Values.OrderBy(s => s.Numero))
             {
                 foreach (Match m in Regex.Matches(s.Html, "<div class=\"kpi\"><div class=\"n\">(.*?)</div><div class=\"l\">(.*?)</div><div class=\"c\">(.*?)</div>"))
                     uscita.WriteLine($"   [{s.Numero}] {Testo(m.Groups[1].Value)} | {Testo(m.Groups[2].Value)} | {Testo(m.Groups[3].Value)}");

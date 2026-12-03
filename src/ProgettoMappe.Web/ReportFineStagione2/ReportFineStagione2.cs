@@ -28,6 +28,8 @@ public static class ReportFineStagione2
             SlideAutomatiche2.VigoriaAnni(dati.Campo, dati.Annata),
             SlideAutomatiche2.EquilibrioSfe(dati.Campo, dati.Annata),
             SlideAutomatiche2.StatoIdrico(dati.Campo, dati.Annata),
+            SlideAutomatiche2.SfeVarieta(dati.Campo, dati.Annata),
+            SlideAutomatiche2.MaturazioneNumeri(dati.Campo, dati.Annata),
             SlideAutomatiche2.StatoIdricoAnni(dati.Campo, dati.Annata),
             SlideAutomatiche2.StimaVendemmia(dati.Campo, dati.Annata),
             SlideAutomatiche2.ProduzioneEttaro(dati.Campo, dati.Annata),

@@ -379,6 +379,26 @@ public class ReportFineStagione2Tests
         Assert.Contains("<span class=\"forte\">169 nel 2026</span>, 169 nel 2022", slide.Html); // dal 15/03 al 30/08: 169 giorni
     }
 
+    [Fact]
+    public void Varieta_EMaturazione()
+    {
+        var campo = Campo() with
+        {
+            Parametri =
+            [
+                new ParametroIndiceFineStagioneDto(1, 2026, "SFE", 2.0), new ParametroIndiceFineStagioneDto(1, 2026, "PRODUZIONE", 1.5),
+                new ParametroIndiceFineStagioneDto(2, 2026, "SFE", 1.0), new ParametroIndiceFineStagioneDto(2, 2026, "PRODUZIONE", 2.5),
+            ],
+            Sanita = new SanitaFineStagioneDto([], new Dictionary<int, string>(), new Dictionary<int, int>(),
+                [new FaseFenologicaDto(1, 2026, 3, 210), new FaseFenologicaDto(1, 2025, 3, 215), new FaseFenologicaDto(1, 2026, 4, 250)]),
+        };
+        var varieta = SlideAutomatiche2.SfeVarieta(campo, 2026)!;
+        Assert.Contains("Friulano", varieta.Html); // troppa uva: SFE 1,0 sotto 2,5 kg
+        var maturazione = SlideAutomatiche2.MaturazioneNumeri(campo, 2026)!;
+        Assert.Contains("5 giorni prima della media dei 10 anni", maturazione.Html);
+        Assert.Contains("[analisi delle uve: dal consulente]", maturazione.Html);
+    }
+
     private static string Json(object o) => System.Text.Json.JsonSerializer.Serialize(o);
 
     [Theory]

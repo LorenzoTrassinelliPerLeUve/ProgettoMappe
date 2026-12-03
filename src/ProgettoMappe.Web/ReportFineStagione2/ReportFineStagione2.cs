@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging;
 using ProgettoMappe.Web.ReportFineStagione;
 
 namespace ProgettoMappe.Web.ReportFineStagione2;
@@ -11,9 +12,9 @@ namespace ProgettoMappe.Web.ReportFineStagione2;
 public static class ReportFineStagione2
 {
     /// <summary>Le slide automatiche dell'azienda e dell'annata che hanno i dati, per numero.</summary>
-    public static IReadOnlyDictionary<int, SlidePronta> Automatiche(DatiFineStagione dati)
+    public static IReadOnlyDictionary<int, SlidePronta> Automatiche(DatiFineStagione dati, ImpostazioniReport2? impostazioni = null)
     {
-        var clima = SlideAutomatiche2.LeggiClima(dati.Meteo, dati.Annata);
+        var clima = SlideAutomatiche2.LeggiClima(dati.Meteo, dati.Annata, impostazioni);
         var pronte = new List<SlidePronta?>
         {
             SlideAutomatiche2.Copertina(dati.Annata),
@@ -42,11 +43,13 @@ public static class ReportFineStagione2
     /// Il report HTML con le slide scelte (null = la proposta), nell'ordine del catalogo. Una slide automatica senza dati
     /// non c'è anche se scelta; una del modello che non esiste si ignora.
     /// </summary>
-    public static string Crea(DatiFineStagione dati, IEnumerable<int>? scelte, string luogo, DateTimeOffset adesso, ModelloKit? modello = null)
+    public static string Crea(DatiFineStagione dati, IEnumerable<int>? scelte, string luogo, DateTimeOffset adesso, ModelloKit? modello = null,
+        ImpostazioniReport2? impostazioni = null)
     {
         modello ??= ModelloKit.Kit;
-        var automatiche = Automatiche(dati);
-        var elenco = (scelte ?? Proposta(automatiche)).Distinct().OrderBy(CatalogoSlide2.Ordine).ToList();
+        var automatiche = Automatiche(dati, impostazioni);
+        var proposta = Proposta(automatiche);
+        var elenco = (scelte ?? impostazioni?.Elenco(proposta) ?? proposta).Distinct().OrderBy(CatalogoSlide2.Ordine).ToList();
         var html = new List<string>();
         var grafici = new Dictionary<string, object>();
         foreach (var n in elenco)
@@ -65,6 +68,24 @@ public static class ReportFineStagione2
         }
         var mese = adesso.ToString("MMMM yyyy", System.Globalization.CultureInfo.GetCultureInfo("it-IT"));
         return modello.Componi(html, new IntestazioneReport($"Report fine stagione {dati.Annata}", dati.Azienda, luogo, mese), grafici);
+    }
+
+    /// <summary>Le impostazioni salvate (azienda e annata) dalla reportistica; non leggibili = predefinite, il report esce lo stesso.</summary>
+    public static async Task<ImpostazioniReport2> ImpostazioniAsync(ProgettoMappe.Web.Services.ReportisticaApiClient reportistica, int azienda, int annata,
+        ILogger logger, CancellationToken ct)
+    {
+        try
+        {
+            var perAzienda = await reportistica.GetEdizioneAsync(ImpostazioniReport2.Report, azienda, ImpostazioniReport2.EdizioneAzienda, ct);
+            var perAnnata = await reportistica.GetEdizioneAsync(ImpostazioniReport2.Report, azienda,
+                annata.ToString(System.Globalization.CultureInfo.InvariantCulture), ct);
+            return ImpostazioniReport2.Da(perAzienda, perAnnata);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException && !ct.IsCancellationRequested)
+        {
+            logger.LogWarning("Report 2.0: impostazioni dell'azienda {Azienda} non lette ({Messaggio})", azienda, ex.Message);
+            return ImpostazioniReport2.Predefinite;
+        }
     }
 
     /// <summary>Nome del file come la regola Perleuve: «AAAAMMGG - Azienda - Report fine stagione AAAA.html».</summary>

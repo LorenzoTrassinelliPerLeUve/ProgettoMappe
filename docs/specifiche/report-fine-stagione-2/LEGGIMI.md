@@ -17,6 +17,13 @@ skill report-fine-stagione, versione 03/12/2026). Richiesta e tappe: `~/progetti
 - Le slide del consulente restano quelle del modello con l'etichetta ESEMPIO (in stampa «DATI DI ESEMPIO DA SOSTITUIRE»).
 - Scaletta proposta (`CatalogoSlide2.Proposta`): tutte le base, delle automatiche solo quelle con i dati.
 
+## Scelte del consulente (backend, fondamenta R2, report `rfs2`)
+- Pagina `/report-fine-stagione-2/prepara?azienda=&annata=` (voce «Fine stagione 2.0 (prova)» fra i report da preparare).
+- Per azienda (edizione `tutti`, commenti in italiano): periodo del clima `rfs2.impostazioni.periodo` («1/04-30/08»), prima
+  annata, vigneto 4Grapes usato come stazione, nome della stazione per la fonte (`ImpostazioniReport2`).
+- Per annata (o per tutte le annate): mostra/nascondi di ogni slide `rfs2.slide.N`; senza scelta vale la proposta.
+- Meteo, giorno per giorno: vigneto scelto → vigneti con serie storica → altri vigneti dell'azienda (`ClimaReport2.Giorni`).
+
 ## Indirizzi (Web)
 - `/report-fine-stagione-2/report?azienda=ID&annata=AAAA` il report; `&slide=1,5,8,10` sceglie le slide; `&scarica=true`
   scarica il file «AAAAMMGG - Azienda - Report fine stagione AAAA.html».

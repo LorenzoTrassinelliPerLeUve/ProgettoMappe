@@ -101,22 +101,35 @@ public static partial class SlideAutomatiche2
             dati, fonte);
     }
 
-    /// <summary>Slide 8: i rilievi 4Grapes dell'annata (quelli dei tipi che Mappe legge per il report), per tipo.</summary>
+    /// <summary>
+    /// Slide 8: i rilievi 4Grapes dell'annata, contati come l'export di Marco: <b>tutti</b> i tipi, un rilievo = un
+    /// <c>IdRilievo</c> (conteggi dello snapshot, <c>SanitaFineStagioneDto.Conteggi</c>). Giornate e date dai rilievi dei tipi
+    /// che Mappe legge in dettaglio. Senza conteggi (snapshot vecchio) conta quei rilievi (vigneto, giorno, tipo).
+    /// </summary>
     public static SlidePronta? Rilievi(CampoReportFineStagioneDto? campo, int annata)
     {
-        var rilievi = campo?.Rilievi?.Where(r => r.Anno == annata).ToList();
-        if (rilievi is null || rilievi.Count == 0)
+        var rilievi = campo?.Rilievi?.Where(r => r.Anno == annata).ToList() ?? [];
+        var conteggi = campo?.Sanita?.Conteggi.Where(c => c.Anno == annata && c.Rilievi > 0).ToList() ?? [];
+        if (campo is null || (rilievi.Count == 0 && conteggi.Count == 0))
             return null;
         var distinti = rilievi.Select(r => (r.IdVigneto, r.Data, r.TipoRilievo)).Distinct().ToList();
-        var vigneti = distinti.Select(r => r.IdVigneto).Distinct().ToHashSet();
-        var ettari = campo!.Vigneti.Where(v => vigneti.Contains(v.IdVigneto)).Sum(v => v.Superficie is > 0 and var s ? s / 10_000 : 0);
         var nomi = campo.Sanita?.NomiTipi ?? new Dictionary<int, string>();
-        string Nome(int tipo) => nomi.TryGetValue(tipo, out var n) && TematismiRilievi.TipoBreve(n) is { } b ? b : $"Tipo {tipo}";
-        var perTipo = distinti.GroupBy(r => r.TipoRilievo).Select(g => (Nome: Nome(g.Key), Numero: g.Count()))
-            .OrderByDescending(x => x.Numero).ThenBy(x => x.Nome).ToList();
+        var brevi = nomi.ToDictionary(n => n.Key, n => TematismiRilievi.TipoBreve(n.Value) ?? n.Value);
+        var doppi = brevi.Values.GroupBy(b => b).Where(g => g.Count() > 1).Select(g => g.Key).ToHashSet();
+        // Due tipi con lo stesso nome corto (es. i voli di due tignole): il nome intero, con la sola iniziale maiuscola.
+        string Nome(int tipo) => brevi.TryGetValue(tipo, out var b)
+            ? doppi.Contains(b) ? char.ToUpper(nomi[tipo][0], It) + nomi[tipo][1..].ToLower(It) : b
+            : $"Tipo {tipo}";
+        var perTipoNumeri = conteggi.Count > 0
+            ? conteggi.GroupBy(c => c.TipoRilievo).Select(g => (Tipo: g.Key, Numero: g.Sum(c => c.Rilievi))).ToList()
+            : distinti.GroupBy(r => r.TipoRilievo).Select(g => (Tipo: g.Key, Numero: g.Count())).ToList();
+        var perTipo = perTipoNumeri.Select(x => (Nome: Nome(x.Tipo), x.Numero)).OrderByDescending(x => x.Numero).ThenBy(x => x.Nome).ToList();
+        var totale = perTipo.Sum(x => x.Numero);
+        var vigneti = (conteggi.Count > 0 ? conteggi.Select(c => c.IdVigneto ?? 0).Where(v => v > 0) : distinti.Select(r => r.IdVigneto)).ToHashSet();
+        var ettari = campo.Vigneti.Where(v => vigneti.Contains(v.IdVigneto)).Sum(v => v.Superficie is > 0 and var s ? s / 10_000 : 0);
         var giornate = distinti.Select(r => r.Data.Date).Distinct().Count();
-        var primo = distinti.Min(r => r.Data);
-        var ultimo = distinti.Max(r => r.Data);
+        var primo = distinti.Count > 0 ? distinti.Min(r => r.Data) : new DateTime(annata, 1, 1);
+        var ultimo = distinti.Count > 0 ? distinti.Max(r => r.Data) : new DateTime(annata, 12, 31);
         var periodo = primo.Month == ultimo.Month ? $"{MesiInteri[primo.Month - 1]} {annata}" : $"{MesiInteri[primo.Month - 1]}-{MesiInteri[ultimo.Month - 1]} {annata}";
 
         var mostrati = perTipo.Take(20).ToList();
@@ -129,17 +142,19 @@ public static partial class SlideAutomatiche2
             },
         };
         var kpi = string.Join("\n",
-            Kpi(N(distinti.Count), "", "rilievi georeferenziati con 4Grapes", periodo),
+            Kpi(N(totale), "", "rilievi georeferenziati con 4Grapes", periodo),
             Kpi(N(vigneti.Count), "", $"vigneti rilevati, {N(ettari, 1)} ettari", $"su {N(campo.Vigneti.Count)} vigneti dell'azienda"),
             Kpi(N(perTipo.Count), "", perTipo.Count == 1 ? "tipo di rilievo" : "tipi di rilievo", H(string.Join(", ", perTipo.Take(3).Select(x => x.Nome.ToLower(It))))),
-            Kpi(N(giornate), "", "giornate di rilievo", $"dal {primo:d/MM} al {ultimo:d/MM}"));
+            giornate > 0
+                ? Kpi(N(giornate), "", "giornate di rilievo", $"dal {primo:d/MM} al {ultimo:d/MM}, rilievi di sanità, fenologia e campo")
+                : Kpi("n.d.", "", "giornate di rilievo", "[il consulente sceglie il quarto riquadro]"));
         var corpo = "  <div class=\"sezione\">Il punto di partenza · i rilievi</div>\n" + $"  <h1>I rilievi del {annata}</h1>\n" +
             "  <div class=\"corpo\" style=\"gap:40px\">\n    <div class=\"kpi-griglia\" style=\"grid-template-columns:1fr 1fr;flex:.95;gap:16px\">\n" + kpi +
             "\n    </div>\n" +
             $"    <div class=\"grafico\" style=\"flex:1.3\"><h3>Rilievi per tipo, {H(periodo)}{(perTipo.Count > mostrati.Count ? $" (i {mostrati.Count} più frequenti)" : "")}</h3><div class=\"g\" data-grafico=\"rilieviTipo\"></div></div>\n  </div>";
-        var fonte = $"Rilievi 4Grapes dell'azienda, {H(periodo)}: {N(distinti.Count)} rilievi (vigneto, giorno e tipo), copia dei dati di Mappe. Elaborazione Perleuve con Mappe";
+        var fonte = $"Rilievi 4Grapes dell'azienda, {H(periodo)}: {N(totale)} rilievi di {N(perTipo.Count)} tipi, copia dei dati di Mappe. Elaborazione Perleuve con Mappe";
         return new(8, Sezione(8, "slide", corpo, fonte,
-            "Dà la misura del lavoro di osservazione. Un rilievo = un vigneto, un giorno, un tipo di rilievo. Contano i tipi che Mappe legge per il report di fine stagione (sanità, fenologia, chioma, produzione, stato idrico, fallanze, esca e gli altri dei fogli): i tipi che Mappe non legge non ci sono. Il quarto riquadro del kit (per esempio i grappoli controllati per un rilievo) lo sceglie il consulente."),
+            "Dà la misura del lavoro di osservazione. Un rilievo = una scheda registrata in 4Grapes, di qualsiasi tipo, come l'export dei rilievi. Le giornate e le date contano solo i rilievi di sanità, fenologia e campo che Mappe legge in dettaglio. Le ore di rilievo non sono nei dati di Mappe: se servono le scrive il consulente."),
             dati, fonte);
     }
 
@@ -147,28 +162,41 @@ public static partial class SlideAutomatiche2
 
     /// <summary>Tutto il clima che serve alle slide 9-16, letto una volta.</summary>
     public sealed record Clima(int Annata, AnnataClima Corrente, IReadOnlyList<AnnataClima> Precedenti, IReadOnlyList<AnnataClima> Tutte,
-        IReadOnlyList<MeseClima> Mesi, int Vigneti, DateTimeOffset? Snapshot)
+        IReadOnlyList<MeseClima> Mesi, int Vigneti, DateTimeOffset? Snapshot, PeriodoClima Periodo, string? NomeStazione = null)
     {
         public string Serie => Precedenti.Count == 0 ? "" : $"{Precedenti[0].Anno}-{Precedenti[^1].Anno}";
 
-        public string Fonte => $"Meteo 4Grapes: media giornaliera dei {N(Vigneti)} {(Vigneti == 1 ? "vigneto" : "vigneti")} dell'azienda con serie storica, " +
-            $"annate {Tutte[0].Anno}-{Tutte[^1].Anno}, dal 1 aprile al 30 agosto{(Snapshot is { } s ? $" (dati al {s:dd/MM/yyyy})" : "")}. Elaborazione Perleuve con Mappe";
+        /// <summary>«dal 1 aprile al 30 agosto».</summary>
+        public string PeriodoTesto => Periodo.Testo;
+
+        private string Ripiego => Tutte.Where(a => a.GiorniRipiego > 0).Select(a => a.Anno).ToList() is { Count: > 0 } anni
+            ? $"; per {(anni.Count == 1 ? $"il {anni[0]}" : $"gli anni {string.Join(", ", anni)}")} in parte media degli altri vigneti dell'azienda, che hanno i dati"
+            : "";
+
+        public string Fonte => (NomeStazione is { Length: > 0 } nome ? $"Stazione {H(nome)} (meteo 4Grapes)" :
+                $"Meteo 4Grapes: media giornaliera dei {N(Vigneti)} {(Vigneti == 1 ? "vigneto" : "vigneti")} dell'azienda usati") +
+            $", annate {Tutte[0].Anno}-{Tutte[^1].Anno}, {PeriodoTesto}{Ripiego}{(Snapshot is { } s ? $" (dati al {s:dd/MM/yyyy})" : "")}. Elaborazione Perleuve con Mappe";
     }
 
-    /// <summary>Il clima dell'annata e delle precedenti; null se l'annata non è completa o le precedenti sono meno di 5.</summary>
-    public static Clima? LeggiClima(MeteoReportFineStagioneDto? meteo, int annata)
+    /// <summary>
+    /// Il clima dell'annata e delle precedenti con le scelte del consulente (periodo, prima annata, vigneto stazione); null se
+    /// l'annata non è completa o le precedenti sono meno di 5.
+    /// </summary>
+    public static Clima? LeggiClima(MeteoReportFineStagioneDto? meteo, int annata, ImpostazioniReport2? impostazioni = null)
     {
         if (meteo is null || meteo.Giorni.Count == 0)
             return null;
-        var giorni = ClimaReport2.Giorni(meteo, out var vigneti);
-        var annate = ClimaReport2.Annate(giorni);
+        var scelte = impostazioni ?? ImpostazioniReport2.Predefinite;
+        var giorni = ClimaReport2.Giorni(meteo, out var vigneti, scelte.VignetoMeteo);
+        var annate = ClimaReport2.Annate(giorni, scelte.Periodo).Where(a => scelte.PrimaAnnata is not { } p || a.Anno >= p).ToList();
         if (annate.FirstOrDefault(a => a.Anno == annata) is not { } corrente)
             return null;
         var precedenti = annate.Where(a => a.Anno < annata).ToList();
         if (precedenti.Count < AnnateMinime)
             return null;
-        return new Clima(annata, corrente, precedenti, annate.Where(a => a.Anno <= annata).ToList(),
-            ClimaReport2.Mesi(giorni, 3, 9), vigneti, meteo.Snapshot);
+        var mesi = ClimaReport2.Mesi(giorni, 3, 9).Where(m => scelte.PrimaAnnata is not { } p || m.Anno >= p).ToList();
+        return new Clima(annata, corrente, precedenti, annate.Where(a => a.Anno <= annata).ToList(), mesi, vigneti, meteo.Snapshot,
+            scelte.Periodo, scelte.NomeStazione);
     }
 
     public static SlidePronta PassaggioAnnata(Clima? clima, int annata) => new(9, Sezione(9, "slide racconto passaggio",
@@ -202,11 +230,11 @@ public static partial class SlideAutomatiche2
             a.TMaxAgosto is { } ago
                 ? Kpi(N(ago, 1), "°C", "massima media di agosto", agosti.Count > 0 ? $"media {N(agosti.Average(), 1)}&nbsp;°C" : "")
                 : Kpi("n.d.", "", "massima media di agosto", "agosto senza dati"),
-            Kpi(N(a.Pioggia), "mm", "di pioggia dal 1 aprile al 30 agosto", $"media {N(M(x => x.Pioggia))} mm" + Posizione(c.Tutte, x => x.Pioggia, a, "la più alta", "la più bassa")),
+            Kpi(N(a.Pioggia), "mm", $"di pioggia {c.PeriodoTesto}", $"media {N(M(x => x.Pioggia))} mm" + Posizione(c.Tutte, x => x.Pioggia, a, "la più alta", "la più bassa")),
             Kpi(N(a.PioggiaLugAgo), "mm", "di pioggia in luglio e agosto", $"media {N(M(x => x.PioggiaLugAgo))} mm"),
         };
         var corpo = "  <div class=\"sezione\">Osservare · il clima</div>\n" + $"  <h1>L'annata {c.Annata} in numeri</h1>\n" +
-            $"  <p class=\"sotto\">Meteo dei vigneti dell'azienda, dal 1 aprile al 30 agosto: il {c.Annata} contro la media {c.Serie}.</p>\n" +
+            $"  <p class=\"sotto\">{(c.NomeStazione is { Length: > 0 } st ? $"Stazione {H(st)}" : "Meteo dei vigneti dell'azienda")}, {c.PeriodoTesto}: il {c.Annata} contro la media {c.Serie}.</p>\n" +
             "  <div class=\"corpo\" style=\"margin-top:24px\">\n    <div class=\"kpi-griglia\" style=\"grid-template-columns:repeat(3,1fr)\">\n" +
             string.Join("\n", kpi) + "\n    </div>\n  </div>";
         return new(10, Sezione(10, "slide", corpo, c.Fonte,
@@ -225,13 +253,13 @@ public static partial class SlideAutomatiche2
             ["bolleAnnate"] = new
             {
                 tipo = "bolle", w = 1000, h = 540, evidenzia = c.Annata.ToString(CultureInfo.InvariantCulture), medie = true,
-                x = new { unita = "Pioggia dal 1 aprile al 30 agosto (mm)", min = 0, max = Math.Ceiling(maxX / 50) * 50 + 50, passo = 50 },
+                x = new { unita = $"Pioggia {c.PeriodoTesto} (mm)", min = 0, max = Math.Ceiling(maxX / 50) * 50 + 50, passo = 50 },
                 y = new { unita = "Temperatura media (°C)", min = Math.Floor(minY * 2) / 2 - 0.5, max = Math.Ceiling(maxY * 2) / 2 + 0.5, passo = 1 },
                 punti = c.Tutte.Select(a => new { nome = a.Anno.ToString(CultureInfo.InvariantCulture), x = R(a.Pioggia), y = R(a.TMedia, 2), r = a.Giorni30 }).ToArray(),
             },
         };
         var corpo = "  <div class=\"sezione\">Osservare · il clima</div>\n" + $"  <h1>Il {c.Annata} a confronto con le annate {c.Serie}</h1>\n" +
-            "  <div class=\"corpo\" style=\"margin-top:10px\">\n    <div class=\"grafico\" style=\"flex:1\"><h3>Pioggia e temperatura media dal 1 aprile al 30 agosto; la grandezza del punto: giornate con massima di almeno 30 °C</h3><div class=\"g\" data-grafico=\"bolleAnnate\"></div></div>\n  </div>";
+            "  <div class=\"corpo\" style=\"margin-top:10px\">\n    <div class=\"grafico\" style=\"flex:1\"><h3>Pioggia e temperatura media " + c.PeriodoTesto + "; la grandezza del punto: giornate con massima di almeno 30 °C</h3><div class=\"g\" data-grafico=\"bolleAnnate\"></div></div>\n  </div>";
         return new(11, Sezione(11, "slide", corpo, c.Fonte,
             "Ogni punto è un'annata: a destra le più piovose, in alto le più calde, più grande se ha avuto più giornate sopra 30 °C. Le linee tratteggiate sono le medie delle annate precedenti. Le etichette che si sovrappongono si spostano con DATI.bolleAnnate.posizioni."),
             dati, c.Fonte);
@@ -279,7 +307,7 @@ public static partial class SlideAutomatiche2
         };
         var corpo = "  <div class=\"sezione\">Osservare · il clima</div>\n  <h1>Gradi giorno e temperature massime</h1>\n" +
             "  <div class=\"corpo\" style=\"gap:44px;margin-top:22px\">\n" +
-            $"    <div class=\"grafico\" style=\"flex:1.35\"><h3>Gradi giorno dal 1 aprile al 30 agosto, {c.Tutte[0].Anno}-{c.Annata}</h3><div class=\"g\" data-grafico=\"gradiGiorno\"></div></div>\n" +
+            $"    <div class=\"grafico\" style=\"flex:1.35\"><h3>Gradi giorno {c.PeriodoTesto}, {c.Tutte[0].Anno}-{c.Annata}</h3><div class=\"g\" data-grafico=\"gradiGiorno\"></div></div>\n" +
             "    <div class=\"grafico\" style=\"flex:1\"><h3>Massima media mensile</h3><div class=\"g\" data-grafico=\"tmaxMese\"></div></div>\n  </div>";
         return new(12, Sezione(12, "slide", corpo, c.Fonte,
             "Somma termica di ogni annata con la media tratteggiata (gradi giorno base 10 °C, stesso periodo per tutte le annate) e massime mese per mese contro la media delle annate precedenti complete."),

@@ -162,6 +162,99 @@ public class ReportFineStagione2Tests
         Assert.Null(SlideAutomatiche2.Fenologia(Campo(), 2026));
     }
 
+    [Theory]
+    [InlineData("1/04-30/08", 4, 1, 8, 30)]
+    [InlineData("01/03 - 30/09", 3, 1, 9, 30)]
+    [InlineData("31/02-30/08", 0, 0, 0, 0)]
+    [InlineData("1/08-10/08", 0, 0, 0, 0)]
+    [InlineData("aprile", 0, 0, 0, 0)]
+    public void Periodo_SiLeggeOppureNo(string testo, int meseDa, int giornoDa, int meseA, int giornoA)
+    {
+        var p = PeriodoClima.Leggi(testo);
+        if (meseDa == 0)
+            Assert.Null(p);
+        else
+            Assert.Equal(new PeriodoClima(meseDa, giornoDa, meseA, giornoA), p);
+    }
+
+    [Fact]
+    public void Clima_SenzaIlVignetoStorico_GliAltriVigneti()
+    {
+        // Come Soldera: il vigneto storico (1) si ferma al 2025, il 2026 c'è solo sul vigneto 2.
+        var storico = Meteo(2018, 2025);
+        var altri = Meteo(2026, 2026).Giorni.Select(g => g with { IdVigneto = 2, TemperaturaMed = 27m }).ToList();
+        var meteo = storico with
+        {
+            Vigneti = [.. storico.Vigneti, new VignetoMeteoReportDto(2, "Vigneto 2", 1, "Vigna", false)],
+            Giorni = [.. storico.Giorni, .. altri],
+        };
+        var clima = SlideAutomatiche2.LeggiClima(meteo, 2026)!;
+        Assert.Equal(17 * 152, clima.Corrente.GradiGiorno, 6);
+        Assert.Equal(152, clima.Corrente.GiorniRipiego);
+        Assert.Contains("per il 2026 in parte media degli altri vigneti", clima.Fonte);
+        // Il periodo e la prima annata del consulente.
+        var scelte = ImpostazioniReport2.Predefinite with { Periodo = new PeriodoClima(3, 1, 9, 30), PrimaAnnata = 2020, NomeStazione = "Case <Basse>" };
+        var conScelte = SlideAutomatiche2.LeggiClima(meteo, 2026, scelte)!;
+        Assert.Equal(2020, conScelte.Tutte[0].Anno);
+        Assert.Contains("dal 1 marzo al 30 settembre", conScelte.Fonte);
+        Assert.Contains("Stazione Case &lt;Basse&gt;", conScelte.Fonte);
+    }
+
+    [Fact]
+    public void Impostazioni_DalleScelteEDaiCommenti()
+    {
+        var ora = Adesso;
+        var azienda = new EdizioneReportDto("rfs2", 1, "tutti", "bozza", null, null, [],
+            [new CommentoReportDto(ImpostazioniReport2.IdPeriodo, "it", "1/03-30/09", 1, "m", ora),
+             new CommentoReportDto(ImpostazioniReport2.IdPrimaAnnata, "it", "2007", 1, "m", ora),
+             new CommentoReportDto(ImpostazioniReport2.IdVignetoMeteo, "it", "", 1, "m", ora)], [], false);
+        var annata = new EdizioneReportDto("rfs2", 1, "2026", "bozza", null, null,
+            [new SceltaReportDto(ImpostazioniReport2.IdSlide(66), false, true, 1, "m", ora),
+             new SceltaReportDto(ImpostazioniReport2.IdSlide(17), true, true, 1, "m", ora),
+             new SceltaReportDto(ImpostazioniReport2.IdSlide(17), false, false, 2, "m", ora)], [], [], false);
+        var imp = ImpostazioniReport2.Da(azienda, annata);
+        Assert.Equal(new PeriodoClima(3, 1, 9, 30), imp.Periodo);
+        Assert.Equal(2007, imp.PrimaAnnata);
+        Assert.Null(imp.VignetoMeteo);
+        // 66 nascosta per tutte le annate; 17 mostrata per tutte ma nascosta in quest'annata: vince l'annata.
+        var elenco = imp.Elenco([1, 66, 81]);
+        Assert.Equal([1, 81], elenco);
+        Assert.Equal(ImpostazioniReport2.Predefinite.Periodo, ImpostazioniReport2.Da(null, null).Periodo);
+    }
+
+    [Fact]
+    public void Rilievi_TuttiITipiDaiConteggi()
+    {
+        var campo = Campo() with
+        {
+            Sanita = new SanitaFineStagioneDto(
+                [new ConteggioRilieviDto(2026, 147, 30, 0, 1), new ConteggioRilieviDto(2026, 999, 5, 0, 2), new ConteggioRilieviDto(2025, 147, 7, 0, 1)],
+                new Dictionary<int, string> { [147] = "PERONOSPORA - Plasmopara viticola", [999] = "PERONOSPORA - Plasmopara viticola, grappolo" },
+                new Dictionary<int, int>(), []),
+        };
+        var slide = SlideAutomatiche2.Rilievi(campo, 2026)!;
+        Assert.Contains("<div class=\"n\">35</div>", slide.Html);
+        var json = Json(slide.Dati["rilieviTipo"]);
+        // Due tipi con lo stesso nome corto restano distinti nel grafico.
+        Assert.True(json.Contains("\"Peronospora - plasmopara viticola\""), json);
+        Assert.Contains("\"Peronospora - plasmopara viticola, grappolo\"", json);
+    }
+
+    [Fact]
+    public void Esca_AnnoSenzaCollezioneFuori()
+    {
+        var campo = Campo() with
+        {
+            Rilievi =
+            [
+                Rilievo(1, new DateTime(2026, 7, 14), SlideAutomatiche2.TipoEsca) with { NrOrgani = 100 },
+                Rilievo(1, new DateTime(2019, 7, 14), SlideAutomatiche2.TipoEsca) with { NrOrgani = 100 },
+            ],
+            Collezione = [new CollezioneEscaDto(1, 2026, 50, 3)],
+        };
+        Assert.Contains("\"categorie\":[\"2026\"]", Json(SlideAutomatiche2.EscaStorico(campo, 2026)!.Dati["escaStorico"]));
+    }
+
     private static string Json(object o) => System.Text.Json.JsonSerializer.Serialize(o);
 
     [Theory]

@@ -110,7 +110,9 @@ public static partial class SlideAutomatiche2
             .GroupBy(r => (r.IdVigneto, r.Anno)).ToDictionary(g => g.Key, g => g.Sum(r => r.NrOrgani ?? 0));
         var sintomi = (campo.Collezione ?? []).Where(c => c.Valore > 0)
             .GroupBy(c => (c.IdVigneto, c.Anno)).ToDictionary(g => g.Key, g => g.Sum(c => c.NumOrgani));
-        return controllate.Where(c => c.Value > 0)
+        // Un anno senza nessuna collezione non ha un censimento leggibile (piante contate ma valori non registrati): fuori, non 0%.
+        var anniConCollezione = (campo.Collezione ?? []).Select(c => c.Anno).ToHashSet();
+        return controllate.Where(c => c.Value > 0 && anniConCollezione.Contains(c.Key.Anno))
             .ToDictionary(c => c.Key, c => (c.Value, sintomi.GetValueOrDefault(c.Key)));
     }
 

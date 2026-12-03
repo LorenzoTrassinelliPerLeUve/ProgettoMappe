@@ -29,7 +29,24 @@ solo le differenze, descritte a parole.
 | 49-50 esca | testo a destra del grafico (che cosa funziona, dove insistere) | solo il grafico e i KPI | Il testo è del consulente (tappa 3). |
 | tutte | fonte con la data dell'export | fonte con la data della copia dei dati di Mappe | Normale. |
 
-## Da decidere con il proprietario (e con Marco)
-1. Meteo: base 4Grapes con la stazione scelta dal consulente, oppure stazioni regionali in Mappe.
-2. Periodo del clima e prima annata della serie: scelta del consulente per azienda (backend).
-3. Rilievi: contare tutti i tipi e la durata (domanda al dba).
+## Prova dei numeri (lanciata dal boss il 03/12 alle 21:35, fuori dal recinto)
+- **Soldera, clima:** i gradi giorno delle annate di Mappe coincidono con quelli di Marco per tutte le annate dal 2018 al
+  2024 (il vigneto con serie storica in 4Grapes ha la stessa serie corretta della relazione sul clima); il 2025 è più basso
+  in Mappe. Il 2026 mancava perché solo quel vigneto era usato e lì il 2026 non c'è: **corretto** (giro 3), nei giorni
+  senza il vigneto storico Mappe usa la media degli altri vigneti dell'azienda e lo scrive nella fonte.
+- **Zamò, clima:** Marco usa la stazione regionale, Mappe il meteo 4Grapes: numeri diversi, come previsto.
+- **Rilievi:** Mappe contava solo i tipi letti per il report (circa i due terzi dei rilievi e metà dei tipi di Marco).
+  **Corretto** (giro 3): ora conta tutti i tipi dai conteggi dello snapshot (rilievi distinti, come l'export). Vigneti
+  rilevati: uguali a Marco. Le ore di rilievo non ci sono.
+- **Esca:** Mappe metteva 0% negli anni con piante contate ma senza collezione: **corretto**, quegli anni restano fuori. La
+  percentuale del 2026 è più alta di quella di Marco: Marco usa solo il **censimento di luglio**, mentre la collezione dello
+  snapshot è sommata per anno, senza la data del rilievo. Per fare come Marco serve la collezione per rilievo (con la data):
+  c'è nelle tabelle `RS_` dello snapshot del settimanale, da collegare (prossimo giro).
+- **Anagrafica (slide 5):** vigneti, ettari, vigne e varietà tornano con i numeri di Marco.
+
+## Decisioni del proprietario (03/12, 21:30)
+1. Meteo: base 4Grapes; il consulente può scegliere una stazione diversa per azienda. Fatto: pagina «Prepara», vigneto
+   4Grapes da usare come stazione e nome della stazione per la fonte. Una stazione regionale (ARPA) non è nei dati di Mappe:
+   per ora i suoi numeri si scrivono nel report con il tasto E.
+2. Periodo del clima scelto dal consulente per azienda, con un predefinito (1 aprile - 30 agosto). Fatto, con la prima
+   annata della serie.

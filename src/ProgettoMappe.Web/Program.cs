@@ -371,7 +371,7 @@ app.MapGet("/report-fine-stagione/{formato:regex(^(powerpoint|pdf)$)}", async (s
 // Report fine stagione 2.0 (task #444): l'HTML del kit di Marco Broggi riempito da Mappe. slide=1,5,8 sceglie le slide
 // (assente = la proposta). Caratteri e immagini del kit sotto lo stesso indirizzo (il modello li cerca in font/ e img/).
 app.MapGet("/report-fine-stagione-2/report", async (int azienda, int annata, string? slide, bool? scarica,
-    VignetiApiClient api, AziendeApiClient aziende, ILogger<Program> logger, CancellationToken ct) =>
+    VignetiApiClient api, AziendeApiClient aziende, ReportisticaApiClient reportistica, ILogger<Program> logger, CancellationToken ct) =>
 {
     try
     {
@@ -385,7 +385,9 @@ app.MapGet("/report-fine-stagione-2/report", async (int azienda, int annata, str
             : slide.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
                 .Select(s => int.TryParse(s, out var n) ? n : 0).Where(n => n is >= 1 and <= 83).ToList();
         var adesso = DateTimeOffset.UtcNow;
-        var html = ProgettoMappe.Web.ReportFineStagione2.ReportFineStagione2.Crea(dati, scelte, "", adesso);
+        // Le scelte del consulente (slide, periodo, stazione) dalla pagina «Prepara»; slide= nell'indirizzo le scavalca.
+        var impostazioni = await ProgettoMappe.Web.ReportFineStagione2.ReportFineStagione2.ImpostazioniAsync(reportistica, azienda, annata, logger, ct);
+        var html = ProgettoMappe.Web.ReportFineStagione2.ReportFineStagione2.Crea(dati, scelte, "", adesso, null, impostazioni);
         if (scarica == true)
             return Results.File(System.Text.Encoding.UTF8.GetBytes(html), "text/html; charset=utf-8",
                 ProgettoMappe.Web.ReportFineStagione2.ReportFineStagione2.NomeFile(scelta.Nome, annata, adesso));

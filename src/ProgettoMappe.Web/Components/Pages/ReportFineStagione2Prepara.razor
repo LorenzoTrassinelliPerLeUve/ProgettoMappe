@@ -1,0 +1,275 @@
+@page "/report-fine-stagione-2/prepara"
+@using System.Globalization
+@using System.Security.Claims
+@using Microsoft.Extensions.Logging
+@using ProgettoMappe.Contracts
+@using ProgettoMappe.Web.Portale
+@using ProgettoMappe.Web.ReportFineStagione
+@using ProgettoMappe.Web.ReportFineStagione2
+@inject AziendeApiClient AziendeApiClient
+@inject VignetiApiClient VignetiApiClient
+@inject ReportisticaApiClient Reportistica
+@inject NavigationManager Navigation
+@inject ILogger<ReportFineStagione2Prepara> Logger
+
+<PageTitle>Prepara il report fine stagione 2.0</PageTitle>
+
+<div class="pagina-report">
+    <h1>Report fine stagione 2.0: prepara</h1>
+    <p class="nota">Il report a slide del kit di Marco Broggi. Mappe riempie da sola le slide con i dati; qui scegli le slide, il
+        periodo del clima e la stazione. I testi si correggono nel report con il tasto E.</p>
+
+    <div class="filtri-report">
+        <label>Azienda
+            <select value="@Azienda" @onchange="e => Vai(int.TryParse(e.Value?.ToString(), out var a) ? a : null, AnnataScelta)">
+                <option value="">Scegli…</option>
+                @foreach (var a in _aziende ?? [])
+                {
+                    <option value="@a.Id">@a.Nome</option>
+                }
+            </select>
+        </label>
+        <label>Annata
+            <select value="@AnnataScelta" @onchange="e => Vai(Azienda, int.Parse(e.Value!.ToString()!, CultureInfo.InvariantCulture))">
+                @for (var a = AnnoCorrente; a >= AnnoCorrente - 5; a--)
+                {
+                    <option value="@a">@a</option>
+                }
+            </select>
+        </label>
+        @if (Azienda is { } id)
+        {
+            <a class="pulsante" href="@($"/report-fine-stagione-2/report?azienda={id}&annata={AnnataScelta}")" target="_blank">Apri il report</a>
+            <a class="pulsante secondario" href="@($"/report-fine-stagione-2/report?azienda={id}&annata={AnnataScelta}&scarica=true")">Scarica il file HTML</a>
+        }
+    </div>
+
+    @if (_errore is not null)
+    {
+        <p class="avviso">@_errore</p>
+    }
+    @if (_messaggio is not null)
+    {
+        <p class="nota">@_messaggio</p>
+    }
+
+    @if (Azienda is not null && _impostazioni is { } imp)
+    {
+        <section class="riquadro-report">
+            <h2>Clima, per questa azienda</h2>
+            <p class="nota">Valgono per tutte le annate dell'azienda. Base: il meteo 4Grapes dei vigneti con serie storica (nei giorni senza
+                dati, gli altri vigneti dell'azienda).</p>
+            <label>Periodo di confronto (gg/mm-gg/mm)
+                <input @bind="_bozzaPeriodo" placeholder="@PeriodoClima.Predefinito.Codice" />
+            </label>
+            <label>Prima annata della serie
+                <input @bind="_bozzaPrimaAnnata" placeholder="tutte" inputmode="numeric" />
+            </label>
+            <label>Stazione: vigneto 4Grapes da usare
+                <select @bind="_bozzaVigneto">
+                    <option value="">Meteo 4Grapes dell'azienda (predefinito)</option>
+                    @foreach (var v in _vignetiMeteo)
+                    {
+                        <option value="@v.Id">@v.Nome@(v.DatiMeteoStorico ? " (serie storica)" : "")</option>
+                    }
+                </select>
+            </label>
+            <label>Nome della stazione da scrivere nella fonte (facoltativo)
+                <input @bind="_bozzaStazione" placeholder="per esempio Stazione aziendale di Case Basse" />
+            </label>
+            <button class="pulsante" disabled="@(_occupato || _autore is null)" @onclick="SalvaClimaAsync">Salva il clima</button>
+            <p class="nota">Oggi: @imp.Periodo.Testo@(imp.PrimaAnnata is { } p ? $", dal {p}" : ""). Una stazione regionale (ARPA) non è
+                ancora nei dati di Mappe: per ora i suoi numeri si scrivono nel report con il tasto E.</p>
+        </section>
+
+        <section class="riquadro-report">
+            <h2>Le slide del @AnnataScelta</h2>
+            <label class="casella"><input type="checkbox" @bind="_perTutteLeAnnate" /> Le scelte valgono per tutte le annate dell'azienda</label>
+            <table class="tabella-report">
+                <thead><tr><th>N</th><th>Slide</th><th>B/O</th><th>Dati</th><th>Nel report</th><th></th></tr></thead>
+                <tbody>
+                    @foreach (var v in CatalogoSlide2.Voci.OrderBy(v => CatalogoSlide2.Ordine(v.Numero)))
+                    {
+                        var dentro = _elenco.Contains(v.Numero);
+                        var scelta = imp.Slide.TryGetValue(v.Numero, out var s) ? (bool?)s : null;
+                        <tr class="@(dentro ? "" : "spenta")">
+                            <td>@v.Numero</td>
+                            <td>@v.Titolo</td>
+                            <td>@(v.Base ? "B" : "O")</td>
+                            <td>@Fonte(v)</td>
+                            <td>@(dentro ? "sì" : "no")@(scelta is null ? " (proposta)" : "")</td>
+                            <td>
+                                @if (dentro)
+                                {
+                                    <button class="pulsante piccolo" disabled="@(_occupato || _autore is null)" @onclick="() => SlideAsync(v.Numero, false)">Togli</button>
+                                }
+                                else
+                                {
+                                    <button class="pulsante piccolo" disabled="@(_occupato || _autore is null)" @onclick="() => SlideAsync(v.Numero, true)">Metti</button>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </section>
+    }
+</div>
+
+@code {
+    [SupplyParameterFromQuery(Name = "azienda")] public int? Azienda { get; set; }
+    [SupplyParameterFromQuery(Name = "annata")] public int? Annata { get; set; }
+    [CascadingParameter] private Task<AuthenticationState>? StatoAccesso { get; set; }
+
+    private sealed record VoceAzienda(int Id, string Nome);
+
+    private List<VoceAzienda>? _aziende;
+    private ImpostazioniReport2? _impostazioni;
+    private IReadOnlyList<VignetoMeteoReportDto> _vignetiMeteo = [];
+    private HashSet<int> _automaticheConDati = [];
+    private List<int> _elenco = [];
+    private (int?, int)? _caricati;
+    private string? _autore;
+    private int? _idUtente;
+    private string? _errore;
+    private string? _messaggio;
+    private bool _occupato;
+    private bool _perTutteLeAnnate;
+    private string? _bozzaPeriodo;
+    private string? _bozzaPrimaAnnata;
+    private string? _bozzaVigneto;
+    private string? _bozzaStazione;
+
+    private static int AnnoCorrente => DateTime.Today.Year;
+    private int AnnataScelta => Annata is { } a && a <= AnnoCorrente && a >= AnnoCorrente - 5 ? a : AnnoCorrente;
+    private string Edizione => AnnataScelta.ToString(CultureInfo.InvariantCulture);
+
+    private string Fonte(VoceCatalogo2 v) => v.Fonte switch
+    {
+        FonteSlide.Automatica => _automaticheConDati.Contains(v.Numero) ? "Mappe" : "Mappe, senza dati",
+        FonteSlide.Fissa => "testo del kit",
+        FonteSlide.Parziale => "consulente (dati in arrivo)",
+        _ => "consulente",
+    };
+
+    private void Vai(int? azienda, int annata) =>
+        Navigation.NavigateTo(Navigation.GetUriWithQueryParameters(new Dictionary<string, object?> { ["azienda"] = azienda, ["annata"] = annata }));
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (StatoAccesso is not null && (await StatoAccesso).User is { Identity.IsAuthenticated: true } utente)
+        {
+            _autore = utente.FindFirstValue(ClaimTypes.NameIdentifier);
+            _idUtente = UtentePortale.IdUtente(utente);
+        }
+        try
+        {
+            _aziende = (await AziendeApiClient.GetAziendeAsync()).Select(a => new VoceAzienda(a.Id, a.Nome)).OrderBy(a => a.Nome).ToList();
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            Logger.LogWarning("Prepara report 2.0: aziende non lette ({Messaggio})", ex.Message);
+            _errore = "L'elenco delle aziende non è disponibile ora.";
+        }
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (Azienda is not { } id || _caricati == (Azienda, AnnataScelta))
+            return;
+        _caricati = (Azienda, AnnataScelta);
+        _errore = null;
+        _messaggio = null;
+        try
+        {
+            var meteo = await VignetiApiClient.GetMeteoReportFineStagioneAsync(id);
+            var campo = await VignetiApiClient.GetCampoReportFineStagioneAsync(id);
+            var indice = await VignetiApiClient.GetIndiceBigotReportAsync(id);
+            _vignetiMeteo = (meteo?.Vigneti ?? []).Where(v => meteo!.Giorni.Any(g => g.IdVigneto == v.Id)).OrderByDescending(v => v.DatiMeteoStorico)
+                .ThenBy(v => v.Nome).ToList();
+            await LeggiImpostazioniAsync(id);
+            var nome = _aziende?.FirstOrDefault(a => a.Id == id)?.Nome ?? $"Azienda {id}";
+            _automaticheConDati = ReportFineStagione2.Automatiche(new DatiFineStagione(nome, AnnataScelta, meteo, campo, indice), _impostazioni)
+                .Keys.ToHashSet();
+            Aggiorna();
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            Logger.LogWarning("Prepara report 2.0: dati dell'azienda {Azienda} non letti ({Messaggio})", id, ex.Message);
+            _errore = "I dati dell'azienda non sono disponibili ora. Riprova fra poco.";
+        }
+    }
+
+    private async Task LeggiImpostazioniAsync(int id)
+    {
+        _impostazioni = await ReportFineStagione2.ImpostazioniAsync(Reportistica, id, AnnataScelta, Logger, CancellationToken.None);
+        _bozzaPeriodo = _impostazioni.Periodo.Codice;
+        _bozzaPrimaAnnata = _impostazioni.PrimaAnnata?.ToString(CultureInfo.InvariantCulture);
+        _bozzaVigneto = _impostazioni.VignetoMeteo?.ToString(CultureInfo.InvariantCulture) ?? "";
+        _bozzaStazione = _impostazioni.NomeStazione;
+    }
+
+    private void Aggiorna() =>
+        _elenco = _impostazioni!.Elenco(CatalogoSlide2.Proposta(_automaticheConDati)).ToList();
+
+    private async Task SalvaClimaAsync()
+    {
+        if (PeriodoClima.Leggi(_bozzaPeriodo) is null)
+        {
+            _messaggio = "Periodo non valido: scrivilo come 1/04-30/08 (almeno 30 giorni, nello stesso anno).";
+            return;
+        }
+        if (!string.IsNullOrWhiteSpace(_bozzaPrimaAnnata) && !(int.TryParse(_bozzaPrimaAnnata, out var p) && p >= 1950 && p <= AnnoCorrente))
+        {
+            _messaggio = "Prima annata non valida: un anno dal 1950 a oggi, o vuoto per tutte.";
+            return;
+        }
+        var voci = new (string Id, string Testo)[]
+        {
+            (ImpostazioniReport2.IdPeriodo, PeriodoClima.Leggi(_bozzaPeriodo)!.Codice),
+            (ImpostazioniReport2.IdPrimaAnnata, _bozzaPrimaAnnata?.Trim() ?? ""),
+            (ImpostazioniReport2.IdVignetoMeteo, _bozzaVigneto ?? ""),
+            (ImpostazioniReport2.IdStazione, _bozzaStazione?.Trim() ?? ""),
+        };
+        await EseguiAsync(async () =>
+        {
+            foreach (var (idVoce, testo) in voci)
+            {
+                var esito = await Reportistica.SalvaCommentoAsync(ImpostazioniReport2.Report, Azienda!.Value, ImpostazioniReport2.EdizioneAzienda,
+                    new SalvaCommentoReportDto(idVoce, "it", testo, _autore), _idUtente);
+                if (esito.Valore is null)
+                    return esito.Errore ?? "Non salvato.";
+            }
+            return null;
+        }, "Clima salvato.");
+    }
+
+    private Task SlideAsync(int numero, bool visibile) =>
+        EseguiAsync(async () =>
+        {
+            var esito = await Reportistica.SalvaSceltaAsync(ImpostazioniReport2.Report, Azienda!.Value, Edizione,
+                new SalvaSceltaReportDto(ImpostazioniReport2.IdSlide(numero), visibile, _perTutteLeAnnate, _autore), _idUtente);
+            return esito.Valore is null ? esito.Errore ?? "Non salvato." : null;
+        }, visibile ? $"Slide {numero} messa nel report." : $"Slide {numero} tolta dal report.");
+
+    private async Task EseguiAsync(Func<Task<string?>> azione, string fatto)
+    {
+        _occupato = true;
+        _messaggio = null;
+        try
+        {
+            _messaggio = await azione() ?? fatto;
+            await LeggiImpostazioniAsync(Azienda!.Value);
+            Aggiorna();
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            Logger.LogWarning("Prepara report 2.0: scrittura non riuscita ({Messaggio})", ex.Message);
+            _messaggio = "Non sono riuscito a salvare: riprova fra poco.";
+        }
+        finally
+        {
+            _occupato = false;
+        }
+    }
+}

@@ -227,8 +227,10 @@ documentate in `decisioni.md` del lavoro (test `CauseVolute_DocumentateInDecisio
 `Web/ReportFineStagione2/Kit/` (risorse `rfs2.*`; aggiornare il kit = sostituire il file); `ModelloKit` sceglie le slide
 (`data-scheda`, ordine di `CatalogoSlide2`, esca dopo la 37) e scrive `REPORT` e `DATI` con **solo** i grafici di Mappe (mai i
 numeri d'esempio del modello). Slide automatiche in `SlideAutomatiche2` (clima in `ClimaReport2`: 1/04-30/08, base 10 °C, ≥ 95%
-dei giorni, ≥ 5 annate precedenti); le altre restano del modello con l'etichetta ESEMPIO. Rotta `/report-fine-stagione-2/report`.
-Test `ReportFineStagione2Tests`.
+dei giorni, ≥ 5 annate precedenti); fenologia, Indice Bigot ed esca in `SlideVigneto2` (sui calcoli del fine stagione e di
+`CalcoloIndiceBigot`); le altre restano del modello con l'etichetta ESEMPIO. Rotta `/report-fine-stagione-2/report`.
+Test `ReportFineStagione2Tests`; prova contro i report di Marco in `prova-esempi.md` (i report d'esempio sono dati dei clienti:
+**mai** copiarli nel repo; `ReportFineStagione2EsempiTests` li legge dove sono, con `MAPPE_RFS_SNAPSHOT`).
 
 **Report settimanale** (task #213, a tappe; rifà l'app Qlik «REPORT SETTIMANALE» IT/ENG, lavoro in
 `~/progetti/lavori/2026-11-13-report-settimanale/`; **specifica nel repository** in `docs/specifiche/report-settimanale/`:

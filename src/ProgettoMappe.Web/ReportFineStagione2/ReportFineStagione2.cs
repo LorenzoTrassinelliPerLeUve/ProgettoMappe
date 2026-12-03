@@ -20,6 +20,10 @@ public static class ReportFineStagione2
             SlideAutomatiche2.AziendaInSintesi(dati.Campo, dati.Annata),
             SlideAutomatiche2.Rilievi(dati.Campo, dati.Annata),
             SlideAutomatiche2.PassaggioAnnata(clima, dati.Annata),
+            SlideAutomatiche2.Fenologia(dati.Campo, dati.Annata),
+            SlideAutomatiche2.IndiceBigot(dati.Indice, dati.Annata),
+            SlideAutomatiche2.EscaStorico(dati.Campo, dati.Annata),
+            SlideAutomatiche2.EscaVigneti(dati.Campo, dati.Annata),
         };
         if (clima is not null)
             pronte.AddRange([SlideAutomatiche2.AnnataInNumeri(clima), SlideAutomatiche2.AnnateABolle(clima), SlideAutomatiche2.GradiGiorno(clima),

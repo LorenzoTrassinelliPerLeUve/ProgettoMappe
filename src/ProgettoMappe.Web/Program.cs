@@ -379,7 +379,8 @@ app.MapGet("/report-fine-stagione-2/report", async (int azienda, int annata, str
             return Results.NotFound("Azienda non disponibile.");
         var meteo = await api.GetMeteoReportFineStagioneAsync(azienda, ct);
         var campo = await api.GetCampoReportFineStagioneAsync(azienda, ct);
-        var dati = new ProgettoMappe.Web.ReportFineStagione.DatiFineStagione(scelta.Nome, annata, meteo, campo, null);
+        var indice = await api.GetIndiceBigotReportAsync(azienda, ct);
+        var dati = new ProgettoMappe.Web.ReportFineStagione.DatiFineStagione(scelta.Nome, annata, meteo, campo, indice);
         IEnumerable<int>? scelte = string.IsNullOrWhiteSpace(slide) ? null
             : slide.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
                 .Select(s => int.TryParse(s, out var n) ? n : 0).Where(n => n is >= 1 and <= 83).ToList();

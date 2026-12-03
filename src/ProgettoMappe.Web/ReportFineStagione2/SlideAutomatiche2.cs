@@ -14,7 +14,7 @@ public sealed record SlidePronta(int Numero, string Html, IReadOnlyDictionary<st
 /// Marco. Ogni metodo restituisce null quando i dati non bastano (la slide si toglie, come «Si toglie se» del catalogo).
 /// Testi con le regole del kit: niente trattini lunghi, accenti giusti, numeri all'italiana, fonte nel piè di pagina.
 /// </summary>
-public static class SlideAutomatiche2
+public static partial class SlideAutomatiche2
 {
     // Colori del kit (costanti di DATI nel modello).
     public const string V = "#5E9130", L = "#8CC63E", G = "#BBBBBB", S = "#6B6B6B";
@@ -31,12 +31,12 @@ public static class SlideAutomatiche2
     public static string H(string s) => WebUtility.HtmlEncode(s);
     private static double R(double v, int d = 0) => Math.Round(v, d, MidpointRounding.AwayFromZero);
 
-    private static string Sezione(int numero, string classi, string corpo, string fonte, string nota, bool appendice = false) =>
+    internal static string Sezione(int numero, string classi, string corpo, string fonte, string nota, bool appendice = false) =>
         $"<section class=\"{classi}\" data-scheda=\"{numero}\"{(appendice ? " data-appendice" : "")}>\n{corpo}\n" +
         $"  <div class=\"piede\"><span class=\"fonte\">{fonte}</span><span class=\"num\"></span></div>\n" +
         $"  <div class=\"nota\">{nota}</div>\n</section>";
 
-    private static string Kpi(string numero, string unita, string etichetta, string commento) =>
+    internal static string Kpi(string numero, string unita, string etichetta, string commento) =>
         $"      <div class=\"kpi\"><div class=\"n\">{numero}{(unita.Length > 0 ? $"<small>{unita}</small>" : "")}</div>" +
         $"<div class=\"l\">{etichetta}</div><div class=\"c\">{commento}</div></div>";
 

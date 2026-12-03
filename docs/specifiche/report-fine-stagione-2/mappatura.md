@@ -84,7 +84,7 @@ Nel codice la stessa classificazione è in `src/ProgettoMappe.Web/ReportFineStag
 | 83 | Come sono stati fatti i rilievi | O | CONS | protocolli di rilievo |
 
 ## In numeri
-- **AUTO** oggi: 1, 5, 8, 9, 10, 11, 12, 13, 16, 81 (10 slide).
+- **AUTO** oggi: 1, 5, 8, 9, 10, 11, 12, 13, 16, 81 (giro 1) e 18, 31, 49, 50 (giro 2): 14 slide.
 - **DATI** (prossime tappe, nessun permesso nuovo): circa 40 slide, dalla 14 alla 58.
 - **DB?**: maturazione (33-34), linfa (35), titolo in rame dei prodotti (55). Domande per il dba.
 - **CONS**: circa 30 slide (contesto, prove, conclusioni, piano). Si riempiono nel backend (tappa 3).

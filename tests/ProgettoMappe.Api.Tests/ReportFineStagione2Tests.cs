@@ -104,6 +104,66 @@ public class ReportFineStagione2Tests
         Assert.Equal([1, 12, 57, 57, 57, 57, 57], numeri);
     }
 
+    [Fact]
+    public void Esca_PercentualiPerAnnoEPerVigneto()
+    {
+        // Vigneto 1: 10 sintomatiche su 200 nel 2026, 20 su 200 nel 2025; vigneto 2: 2 su 100 nel 2026. Valore 0 = sano.
+        var campo = Campo() with
+        {
+            Rilievi =
+            [
+                Rilievo(1, new DateTime(2026, 7, 14), SlideAutomatiche2.TipoEsca) with { NrOrgani = 200 },
+                Rilievo(2, new DateTime(2026, 7, 14), SlideAutomatiche2.TipoEsca) with { NrOrgani = 100 },
+                Rilievo(1, new DateTime(2025, 7, 14), SlideAutomatiche2.TipoEsca) with { NrOrgani = 200 },
+            ],
+            Collezione =
+            [
+                new CollezioneEscaDto(1, 2026, 100, 4), new CollezioneEscaDto(1, 2026, 50, 6), new CollezioneEscaDto(1, 2026, 0, 190),
+                new CollezioneEscaDto(2, 2026, 50, 2), new CollezioneEscaDto(1, 2025, 50, 20),
+            ],
+        };
+        var storico = SlideAutomatiche2.EscaStorico(campo, 2026)!;
+        Assert.Contains("\"valori\":[10,4]", Json(storico.Dati["escaStorico"]));
+        Assert.Contains("12 su 300 piante", storico.Html);
+        var vigneti = SlideAutomatiche2.EscaVigneti(campo, 2026)!;
+        Assert.Contains("\"etichette\":[\"Vigneto 1\",\"Vigneto 2\"],\"valori\":[5,2]", Json(vigneti.Dati["escaVigneti"]));
+        Assert.Null(SlideAutomatiche2.EscaStorico(campo, 2027));
+    }
+
+    [Fact]
+    public void IndiceBigot_SoloVignetiCompletiEMediaPesata()
+    {
+        var parametri = ProgettoMappe.Web.IndiceBigot.CalcoloIndiceBigot.Parametri;
+        IEnumerable<RigaIndiceParametroDto> Righe(int vigneto, double punti, int quanti) => parametri.Take(quanti)
+            .Select(p => new RigaIndiceParametroDto(2026, vigneto, null, p.Id, null, null, null, null, null, punti / quanti));
+        var indice = new IndiceBigotReportDto(true, Adesso, 1, "Cantina Prova", [], [],
+            [new VignetoReportDto(1, "Alto", null, null, 30_000, 2000), new VignetoReportDto(2, "Basso", null, null, 10_000, 2000),
+             new VignetoReportDto(3, "Incompleto", null, null, 10_000, 2000)],
+            [], [.. Righe(1, 90, 9), .. Righe(2, 70, 9), .. Righe(3, 99, 8)]);
+        var slide = SlideAutomatiche2.IndiceBigot(indice, 2026)!;
+        var json = Json(slide.Dati["indiceBigot"]);
+        Assert.Contains("\"etichette\":[\"Alto\",\"Basso\",\"Media aziendale (2 vigneti)\"]", json);
+        Assert.Contains("\"valori\":[90,70,85]", json);
+        Assert.Null(SlideAutomatiche2.IndiceBigot(indice, 2025));
+    }
+
+    [Fact]
+    public void Fenologia_AnnataAnnoPrimaEMedia()
+    {
+        var fasi = new List<FaseFenologicaDto>();
+        for (var anno = 2016; anno <= 2026; anno++)
+            for (var fase = 1; fase <= 3; fase++)
+                fasi.Add(new FaseFenologicaDto(1, anno, fase, 100 + 50 * fase + (anno == 2026 ? -10 : 0)));
+        var campo = Campo() with { Sanita = new SanitaFineStagioneDto([], new Dictionary<int, string>(), new Dictionary<int, int>(), fasi) };
+        var slide = SlideAutomatiche2.Fenologia(campo, 2026)!;
+        var json = Json(slide.Dati["fenologia"]);
+        Assert.Contains("\"fasi\":[\"Germogliamento\",\"Fioritura\",\"Invaiatura\"]", json);
+        Assert.Contains("media dei 10 anni prima", json);
+        Assert.Null(SlideAutomatiche2.Fenologia(Campo(), 2026));
+    }
+
+    private static string Json(object o) => System.Text.Json.JsonSerializer.Serialize(o);
+
     [Theory]
     [InlineData("font", "Montserrat-Bold.ttf", true)]
     [InlineData("img", "logo-perleuve-marchio.png", true)]

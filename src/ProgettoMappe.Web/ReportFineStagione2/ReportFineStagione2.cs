@@ -1,0 +1,72 @@
+using ProgettoMappe.Web.ReportFineStagione;
+
+namespace ProgettoMappe.Web.ReportFineStagione2;
+
+/// <summary>
+/// Report fine stagione 2.0 (task #444): il report a slide del kit di Marco Broggi riempito da Mappe. Le slide automatiche
+/// vengono dai dati (<see cref="SlideAutomatiche2"/>); le altre restano quelle del modello, con l'etichetta ESEMPIO finché il
+/// consulente non le riempie (in stampa «DATI DI ESEMPIO DA SOSTITUIRE»). Il file è l'HTML del kit: tasti N (note),
+/// E (modifica dei testi), stampa una slide per pagina.
+/// </summary>
+public static class ReportFineStagione2
+{
+    /// <summary>Le slide automatiche dell'azienda e dell'annata che hanno i dati, per numero.</summary>
+    public static IReadOnlyDictionary<int, SlidePronta> Automatiche(DatiFineStagione dati)
+    {
+        var clima = SlideAutomatiche2.LeggiClima(dati.Meteo, dati.Annata);
+        var pronte = new List<SlidePronta?>
+        {
+            SlideAutomatiche2.Copertina(dati.Annata),
+            SlideAutomatiche2.AziendaInSintesi(dati.Campo, dati.Annata),
+            SlideAutomatiche2.Rilievi(dati.Campo, dati.Annata),
+            SlideAutomatiche2.PassaggioAnnata(clima, dati.Annata),
+        };
+        if (clima is not null)
+            pronte.AddRange([SlideAutomatiche2.AnnataInNumeri(clima), SlideAutomatiche2.AnnateABolle(clima), SlideAutomatiche2.GradiGiorno(clima),
+                SlideAutomatiche2.MesePerMese(clima), SlideAutomatiche2.GiornateCalde(clima)]);
+        var perNumero = pronte.OfType<SlidePronta>().ToDictionary(s => s.Numero);
+        perNumero[81] = SlideAutomatiche2.Fonti(dati.Azienda, dati.Annata,
+            perNumero.Values.OrderBy(s => s.Numero).Select(s => s.Fonte).OfType<string>());
+        return perNumero;
+    }
+
+    /// <summary>La scaletta proposta per questi dati (vedi <see cref="CatalogoSlide2.Proposta"/>).</summary>
+    public static IReadOnlyList<int> Proposta(IReadOnlyDictionary<int, SlidePronta> automatiche) =>
+        CatalogoSlide2.Proposta(automatiche.Keys.ToHashSet());
+
+    /// <summary>
+    /// Il report HTML con le slide scelte (null = la proposta), nell'ordine del catalogo. Una slide automatica senza dati
+    /// non c'è anche se scelta; una del modello che non esiste si ignora.
+    /// </summary>
+    public static string Crea(DatiFineStagione dati, IEnumerable<int>? scelte, string luogo, DateTimeOffset adesso, ModelloKit? modello = null)
+    {
+        modello ??= ModelloKit.Kit;
+        var automatiche = Automatiche(dati);
+        var elenco = (scelte ?? Proposta(automatiche)).Distinct().OrderBy(CatalogoSlide2.Ordine).ToList();
+        var html = new List<string>();
+        var grafici = new Dictionary<string, object>();
+        foreach (var n in elenco)
+        {
+            if (CatalogoSlide2.Voce(n) is { Fonte: FonteSlide.Automatica })
+            {
+                if (automatiche.TryGetValue(n, out var pronta))
+                {
+                    html.Add(pronta.Html);
+                    foreach (var (chiave, valore) in pronta.Dati)
+                        grafici[chiave] = valore;
+                }
+                continue;
+            }
+            html.AddRange(modello.Di(n).Select(s => s.Html));
+        }
+        var mese = adesso.ToString("MMMM yyyy", System.Globalization.CultureInfo.GetCultureInfo("it-IT"));
+        return modello.Componi(html, new IntestazioneReport($"Report fine stagione {dati.Annata}", dati.Azienda, luogo, mese), grafici);
+    }
+
+    /// <summary>Nome del file come la regola Perleuve: «AAAAMMGG - Azienda - Report fine stagione AAAA.html».</summary>
+    public static string NomeFile(string azienda, int annata, DateTimeOffset adesso)
+    {
+        var pulito = string.Concat(azienda.Select(c => Path.GetInvalidFileNameChars().Contains(c) || c is '/' or '\\' ? ' ' : c)).Trim();
+        return $"{adesso:yyyyMMdd} - {pulito} - Report fine stagione {annata}.html";
+    }
+}

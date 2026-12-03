@@ -24,6 +24,15 @@
     <EmbeddedResource Include="Report\Risorse\logo-perleuve.png" LogicalName="ProgettoMappe.Web.logo-perleuve.png" />
   </ItemGroup>
 
+  <!-- Report fine stagione 2.0 (task #444): il motore del kit di Marco Broggi, copiato senza modifiche (ReportFineStagione2/Kit). -->
+  <ItemGroup>
+    <Content Remove="ReportFineStagione2\Kit\**" />
+    <None Remove="ReportFineStagione2\Kit\**" />
+    <EmbeddedResource Include="ReportFineStagione2\Kit\modello-report.html" LogicalName="ProgettoMappe.Web.rfs2.modello-report.html" />
+    <EmbeddedResource Include="ReportFineStagione2\Kit\font\*.ttf" LogicalName="ProgettoMappe.Web.rfs2.font.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="ReportFineStagione2\Kit\img\*" LogicalName="ProgettoMappe.Web.rfs2.img.%(Filename)%(Extension)" />
+  </ItemGroup>
+
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>

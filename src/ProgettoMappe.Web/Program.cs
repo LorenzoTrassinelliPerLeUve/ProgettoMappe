@@ -368,6 +368,40 @@ app.MapGet("/report-fine-stagione/{formato:regex(^(powerpoint|pdf)$)}", async (s
     }
 });
 
+// Report fine stagione 2.0 (task #444): l'HTML del kit di Marco Broggi riempito da Mappe. slide=1,5,8 sceglie le slide
+// (assente = la proposta). Caratteri e immagini del kit sotto lo stesso indirizzo (il modello li cerca in font/ e img/).
+app.MapGet("/report-fine-stagione-2/report", async (int azienda, int annata, string? slide, bool? scarica,
+    VignetiApiClient api, AziendeApiClient aziende, ILogger<Program> logger, CancellationToken ct) =>
+{
+    try
+    {
+        if ((await aziende.GetAziendeAsync(ct)).FirstOrDefault(a => a.Id == azienda) is not { } scelta)
+            return Results.NotFound("Azienda non disponibile.");
+        var meteo = await api.GetMeteoReportFineStagioneAsync(azienda, ct);
+        var campo = await api.GetCampoReportFineStagioneAsync(azienda, ct);
+        var dati = new ProgettoMappe.Web.ReportFineStagione.DatiFineStagione(scelta.Nome, annata, meteo, campo, null);
+        IEnumerable<int>? scelte = string.IsNullOrWhiteSpace(slide) ? null
+            : slide.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Select(s => int.TryParse(s, out var n) ? n : 0).Where(n => n is >= 1 and <= 83).ToList();
+        var adesso = DateTimeOffset.UtcNow;
+        var html = ProgettoMappe.Web.ReportFineStagione2.ReportFineStagione2.Crea(dati, scelte, "", adesso);
+        if (scarica == true)
+            return Results.File(System.Text.Encoding.UTF8.GetBytes(html), "text/html; charset=utf-8",
+                ProgettoMappe.Web.ReportFineStagione2.ReportFineStagione2.NomeFile(scelta.Nome, annata, adesso));
+        return Results.Content(html, "text/html; charset=utf-8");
+    }
+    catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException && !ct.IsCancellationRequested)
+    {
+        logger.LogWarning("Report fine stagione 2.0 dell'azienda {AziendaId} non riuscito ({Tipo}: {Messaggio})",
+            azienda, ex.GetType().Name, ex.Message);
+        return Results.Problem("Non riesco a preparare il report adesso, riprova tra poco.", statusCode: StatusCodes.Status502BadGateway);
+    }
+});
+app.MapGet("/report-fine-stagione-2/{cartella:regex(^(font|img)$)}/{nome}", (string cartella, string nome) =>
+    ProgettoMappe.Web.ReportFineStagione2.ModelloKit.FileKit(cartella, nome) is { } file
+        ? Results.File(file.Contenuto, file.Tipo)
+        : Results.NotFound());
+
 // «Scarica il report PowerPoint / PDF» del report metà stagione (task #420): le slide del fine stagione sui dati tagliati alla
 // data di taglio (fino=, assente = l'invaiatura); il PDF dalla stessa coda e cache.
 app.MapGet("/report-meta-stagione/{formato:regex(^(powerpoint|pdf)$)}", async (string formato, int azienda, int annata, string? fino,

@@ -222,6 +222,14 @@ Storici dell'Indice Bigot solo con gli anni che hanno dati. Grafici veri al post
 documentate in `decisioni.md` del lavoro (test `CauseVolute_DocumentateInDecisioni`) e in fondo alla pagina. PDF a pezzi: `Report/ConvertitorePdf.Pezzi` + `pdfunite`, impostazioni in
 `Web/Report/LEGGIMI.md`. Nel recinto LibreOffice non parte (/tmp): prove vere del PDF solo fuori.
 
+**Report fine stagione 2.0** (task #444, a tappe; tutto in `docs/specifiche/report-fine-stagione-2/`: `LEGGIMI.md`,
+`mappatura.md` delle 83 slide): il report a slide del kit di Marco Broggi. Il modello HTML del kit è copiato **senza modifiche** in
+`Web/ReportFineStagione2/Kit/` (risorse `rfs2.*`; aggiornare il kit = sostituire il file); `ModelloKit` sceglie le slide
+(`data-scheda`, ordine di `CatalogoSlide2`, esca dopo la 37) e scrive `REPORT` e `DATI` con **solo** i grafici di Mappe (mai i
+numeri d'esempio del modello). Slide automatiche in `SlideAutomatiche2` (clima in `ClimaReport2`: 1/04-30/08, base 10 °C, ≥ 95%
+dei giorni, ≥ 5 annate precedenti); le altre restano del modello con l'etichetta ESEMPIO. Rotta `/report-fine-stagione-2/report`.
+Test `ReportFineStagione2Tests`.
+
 **Report settimanale** (task #213, a tappe; rifà l'app Qlik «REPORT SETTIMANALE» IT/ENG, lavoro in
 `~/progetti/lavori/2026-11-13-report-settimanale/`; **specifica nel repository** in `docs/specifiche/report-settimanale/`:
 struttura, schemi, regole-script, automazione, `dati/DOY_WEEK.csv` e `WEEK_REF*.csv`). Pagina

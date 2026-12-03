@@ -1,0 +1,34 @@
+# Report fine stagione 2.0 (task #444)
+
+Il report di fine stagione di Mappe diventa il report a slide del kit di Marco Broggi («Pacchetto redazione Perleuve»,
+skill report-fine-stagione, versione 03/12/2026). Richiesta e tappe: `~/progetti/lavori/2026-12-03-report-fine-stagione-2/`.
+
+## Come è fatto
+- Il motore è il **modello HTML di Marco, copiato senza modifiche** in `src/ProgettoMappe.Web/ReportFineStagione2/Kit/`
+  (con i caratteri, il logo e la foto della squadra; non le foto dei clienti). Quando Marco aggiorna il kit si sostituisce
+  il file: il test `Catalogo_CopreTutteLeSlideDelModello` controlla che le slide siano ancora 1-83.
+- `ModelloKit` divide il modello in slide (`data-scheda`) e lo ricompone: slide scelte nell'ordine del catalogo (esca 49-52
+  dopo la 37), oggetti `REPORT` e `DATI` scritti da Mappe. In `DATI` ci sono **solo** i grafici calcolati da Mappe: un
+  grafico del consulente senza dati mostra «nessun dato», mai i numeri di Soldera o di Zamò del modello.
+- `SlideAutomatiche2` riempie le slide automatiche (oggi 1, 5, 8, 9, 10, 11, 12, 13, 16, 81) con le classi e i grafici del
+  kit; ogni slide ha la fonte nel piè di pagina e la nota per il relatore. Clima in `ClimaReport2` (1/04-30/08, gradi giorno
+  base 10 °C, annate con almeno il 95% dei giorni, almeno 5 annate precedenti).
+- Le slide del consulente restano quelle del modello con l'etichetta ESEMPIO (in stampa «DATI DI ESEMPIO DA SOSTITUIRE»).
+- Scaletta proposta (`CatalogoSlide2.Proposta`): tutte le base, delle automatiche solo quelle con i dati.
+
+## Indirizzi (Web)
+- `/report-fine-stagione-2/report?azienda=ID&annata=AAAA` il report; `&slide=1,5,8,10` sceglie le slide; `&scarica=true`
+  scarica il file «AAAAMMGG - Azienda - Report fine stagione AAAA.html».
+- `/report-fine-stagione-2/font/…` e `/img/…`: caratteri e immagini del kit (il modello li cerca accanto a sé).
+- Nel report funzionano i tasti del kit: frecce, F, N (note), E (modifica dei testi, Ctrl+S scarica il file corretto),
+  `?stampa` + Ctrl+P per il PDF.
+
+## Tappe
+1. Mappatura: `mappatura.md`. Fatta.
+2. Motore: fatto il primo pezzo (slide automatiche qui sopra). Prossime: le slide «DATI» della mappatura (vigneto, sanità,
+   esca, difesa, Indice Bigot).
+3. Backend (scelta delle slide e campi del consulente sulle fondamenta R2, correzioni E salvate in Mappe e non solo nel browser,
+   foto, PDF dal server): da fare.
+4. Prova contro i report veri di Soldera e Zamò: il recinto dell'agente automatico non lascia leggere `06 - Esempi`
+   (dati veri dei clienti); va fatta fuori dal recinto o con il permesso del proprietario.
+5. Anteprima; produzione solo con il ✅ del proprietario.

@@ -85,7 +85,13 @@ Nel codice la stessa classificazione è in `src/ProgettoMappe.Web/ReportFineStag
 
 ## In numeri
 - **AUTO** oggi: 1, 5, 8, 9, 10, 11, 12, 13, 16, 81 (giro 1), 18, 31, 49, 50 (giro 2), 21, 23, 25, 27 (giro 4): 18 slide.
-  Esca 49-50 dal censimento di luglio (tabelle RS_ dello snapshot), come Marco.
+  Esca 49-50 dal censimento di luglio (tabelle RS_ dello snapshot), come Marco. Giro 5: sanità 39, 40, 41, 43, 45, 46 (24 slide).
+- **Difesa e rame (54, 55, 57)**, risposta del dba del 03/12 notte: i trattamenti con le dosi ci sono (`Trattamento`,
+  `TrattamentoAvversita.Dosaggio`, già concessi) ma **non** nello snapshot; ettari trattati = superficie dei vigneti trattati
+  (regola di Mappe già decisa: `SuperficieFourGrapes`); l'**unità della dose** non è in nessuna colonna (solo per le righe con
+  linea di difesa; per le altre va dedotta da `ProdottoVite.CodiceFormulazione`, senza tabella di traduzione: decisione da
+  prendere); rame metallo = dose × `ProdottoVite_SostanzaAttiva.PercSostanzaAttiva` / 100 per le sostanze 133 e 158 (titolo
+  non verificato, colonna **non concessa**: serve un GRANT o la tabella nello snapshot del dba).
 - **DATI** (prossime tappe, nessun permesso nuovo): circa 40 slide, dalla 14 alla 58.
 - **DB?**: maturazione (33-34), linfa (35), titolo in rame dei prodotti (55). Domande per il dba.
 - **CONS**: circa 30 slide (contesto, prove, conclusioni, piano). Si riempiono nel backend (tappa 3).

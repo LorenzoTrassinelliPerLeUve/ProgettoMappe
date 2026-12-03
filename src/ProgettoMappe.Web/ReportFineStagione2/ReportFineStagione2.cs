@@ -28,6 +28,12 @@ public static class ReportFineStagione2
             SlideAutomatiche2.VigoriaAnni(dati.Campo, dati.Annata),
             SlideAutomatiche2.EquilibrioSfe(dati.Campo, dati.Annata),
             SlideAutomatiche2.StatoIdrico(dati.Campo, dati.Annata),
+            SlideAutomatiche2.QuadroSanitario(dati.Campo, dati.Annata),
+            SlideAutomatiche2.Malattia(dati.Campo, dati.Annata, SlideAutomatiche2.Peronospora),
+            SlideAutomatiche2.Malattia(dati.Campo, dati.Annata, SlideAutomatiche2.Oidio),
+            SlideAutomatiche2.SanitaGrappoli(dati.Campo, dati.Annata),
+            SlideAutomatiche2.Scottature(dati.Campo, dati.Annata),
+            SlideAutomatiche2.VoliTignole(dati.Campo, dati.Annata),
             SlideAutomatiche2.EscaStorico(dati.Campo, dati.Annata, censimenti),
             SlideAutomatiche2.EscaVigneti(dati.Campo, dati.Annata, censimenti),
         };

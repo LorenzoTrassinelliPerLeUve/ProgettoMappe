@@ -309,6 +309,32 @@ public class ReportFineStagione2Tests
         Assert.Contains("\"valori\":[1,2.5]", idrico); // una vigna sola: media delle due del 20/07 (3 e 2)
     }
 
+    [Fact]
+    public void Sanita_QuadroMalattieGrappoliScottature()
+    {
+        var campo = Campo() with
+        {
+            Rilievi =
+            [
+                Rilievo(1, new DateTime(2026, 6, 8), SlideAutomatiche2.Peronospora) with { Organo = 1, PercDiffusione = 4, PercIntensita = 1 },
+                Rilievo(2, new DateTime(2026, 6, 9), SlideAutomatiche2.Peronospora) with { Organo = 1, PercDiffusione = 0 },
+                Rilievo(1, new DateTime(2026, 6, 16), SlideAutomatiche2.Peronospora) with { Organo = 2, PercDiffusione = 2 },
+                Rilievo(1, new DateTime(2026, 8, 30), SlideAutomatiche2.Oidio) with { Organo = 2, PercDiffusione = 1, PercIntensita = 0.5 },
+                Rilievo(2, new DateTime(2026, 8, 30), SlideAutomatiche2.Oidio) with { Organo = 2, PercDiffusione = 3, PercIntensita = 0.5 },
+            ],
+            ScottatureRilievi = [new ScottaturaDto(1, 2026, 2, 1, 4.2), new ScottaturaDto(2, 2026, 2, 0, 0)],
+        };
+        var quadro = SlideAutomatiche2.QuadroSanitario(campo, 2026)!;
+        Assert.Contains("<td class=\"n\">3</td><td class=\"n\"><span class=\"pill\">2</span></td><td>8 giugno</td>", quadro.Html);
+        var pero = Json(SlideAutomatiche2.Malattia(campo, 2026, SlideAutomatiche2.Peronospora)!.Dati["peronospora"]);
+        Assert.Contains("\"categorie\":[\"8/06\",\"15/06\"]", pero);
+        Assert.Contains("{\"nome\":\"foglie\",\"valori\":[2,null]", pero); // media dei due vigneti: 4 e 0
+        var grappoli = SlideAutomatiche2.SanitaGrappoli(campo, 2026)!;
+        Assert.Contains("<div class=\"n\">2,0<small>%</small></div>", grappoli.Html); // oidio: media di 1 e 3
+        Assert.Contains("\"valori\":[4.2,0]", Json(SlideAutomatiche2.Scottature(campo, 2026)!.Dati["scottature"]));
+        Assert.Null(SlideAutomatiche2.Malattia(Campo(), 2026, SlideAutomatiche2.Oidio));
+    }
+
     private static string Json(object o) => System.Text.Json.JsonSerializer.Serialize(o);
 
     [Theory]

@@ -28,6 +28,12 @@ public static class ReportFineStagione2
             SlideAutomatiche2.VigoriaAnni(dati.Campo, dati.Annata),
             SlideAutomatiche2.EquilibrioSfe(dati.Campo, dati.Annata),
             SlideAutomatiche2.StatoIdrico(dati.Campo, dati.Annata),
+            SlideAutomatiche2.StatoIdricoAnni(dati.Campo, dati.Annata),
+            SlideAutomatiche2.StimaVendemmia(dati.Campo, dati.Annata),
+            SlideAutomatiche2.ProduzioneEttaro(dati.Campo, dati.Annata),
+            SlideAutomatiche2.IndiceBigotComponenti(dati.Indice, dati.Annata),
+            SlideAutomatiche2.Fallanze(dati.Campo, dati.Annata),
+            SlideAutomatiche2.EscaCorpi(dati.Campo, dati.Annata, censimenti),
             SlideAutomatiche2.QuadroSanitario(dati.Campo, dati.Annata),
             SlideAutomatiche2.Malattia(dati.Campo, dati.Annata, SlideAutomatiche2.Peronospora),
             SlideAutomatiche2.Malattia(dati.Campo, dati.Annata, SlideAutomatiche2.Oidio),
@@ -39,7 +45,7 @@ public static class ReportFineStagione2
         };
         if (clima is not null)
             pronte.AddRange([SlideAutomatiche2.AnnataInNumeri(clima), SlideAutomatiche2.AnnateABolle(clima), SlideAutomatiche2.GradiGiorno(clima),
-                SlideAutomatiche2.MesePerMese(clima), SlideAutomatiche2.GiornateCalde(clima)]);
+                SlideAutomatiche2.MesePerMese(clima), SlideAutomatiche2.GiornateCalde(clima), SlideAutomatiche2.Giornaliero(clima, dati.Campo)]);
         var perNumero = pronte.OfType<SlidePronta>().ToDictionary(s => s.Numero);
         perNumero[81] = SlideAutomatiche2.Fonti(dati.Azienda, dati.Annata,
             perNumero.Values.OrderBy(s => s.Numero).Select(s => s.Fonte).OfType<string>());

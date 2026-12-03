@@ -162,7 +162,8 @@ public static partial class SlideAutomatiche2
 
     /// <summary>Tutto il clima che serve alle slide 9-16, letto una volta.</summary>
     public sealed record Clima(int Annata, AnnataClima Corrente, IReadOnlyList<AnnataClima> Precedenti, IReadOnlyList<AnnataClima> Tutte,
-        IReadOnlyList<MeseClima> Mesi, int Vigneti, DateTimeOffset? Snapshot, PeriodoClima Periodo, string? NomeStazione = null)
+        IReadOnlyList<MeseClima> Mesi, int Vigneti, DateTimeOffset? Snapshot, PeriodoClima Periodo, string? NomeStazione = null,
+        IReadOnlyList<GiornoClima>? Giorni = null)
     {
         public string Serie => Precedenti.Count == 0 ? "" : $"{Precedenti[0].Anno}-{Precedenti[^1].Anno}";
 
@@ -196,7 +197,7 @@ public static partial class SlideAutomatiche2
             return null;
         var mesi = ClimaReport2.Mesi(giorni, 3, 9).Where(m => scelte.PrimaAnnata is not { } p || m.Anno >= p).ToList();
         return new Clima(annata, corrente, precedenti, annate.Where(a => a.Anno <= annata).ToList(), mesi, vigneti, meteo.Snapshot,
-            scelte.Periodo, scelte.NomeStazione);
+            scelte.Periodo, scelte.NomeStazione, giorni);
     }
 
     public static SlidePronta PassaggioAnnata(Clima? clima, int annata) => new(9, Sezione(9, "slide racconto passaggio",

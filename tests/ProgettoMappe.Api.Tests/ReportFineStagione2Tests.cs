@@ -335,6 +335,50 @@ public class ReportFineStagione2Tests
         Assert.Null(SlideAutomatiche2.Malattia(Campo(), 2026, SlideAutomatiche2.Oidio));
     }
 
+    [Fact]
+    public void Produzione_StatoIdricoAnniStimaEttariFallanze()
+    {
+        var campo = Campo() with
+        {
+            Rilievi =
+            [
+                Rilievo(1, new DateTime(2025, 7, 6), 146) with { StatoIdrico = 1 }, Rilievo(1, new DateTime(2026, 7, 6), 146) with { StatoIdrico = 3 },
+                Rilievo(2, new DateTime(2026, 8, 6), 146) with { StatoIdrico = 2 },
+            ],
+            Produzione =
+            [
+                new ProduzioneDto(1, 2026, true, null, 12_000, 10, 5), new ProduzioneDto(1, 2026, false, 20_000, 10_000, null, null),
+                new ProduzioneDto(2, 2026, true, null, 9_000, 20, null), new ProduzioneDto(2, 2026, false, 9_000, 9_000, null, null),
+                new ProduzioneDto(1, 2025, false, 16_000, 8_000, null, null),
+            ],
+        };
+        Assert.Contains("\"valori\":[1,2.5]", Json(SlideAutomatiche2.StatoIdricoAnni(campo, 2026)!.Dati["statoIdricoAnni"]));
+        var stima = SlideAutomatiche2.StimaVendemmia(campo, 2026)!;
+        Assert.Contains("\"valori\":[120,90]", Json(stima.Dati["stimaProduzione"]));
+        Assert.Contains("+10", stima.Html); // (+20% e 0%) / 2
+        // Serie 2025: vigneto 1 = 80 q/ha, vigneto 2 senza vendemmia registrata.
+        Assert.Contains("{\"nome\":\"2025\",\"valori\":[80,null]", Json(SlideAutomatiche2.ProduzioneEttaro(campo, 2026)!.Dati["produzioneEttaro"]));
+        var fallanze = SlideAutomatiche2.Fallanze(campo, 2026)!;
+        Assert.Contains("<b>Vigneto 2</b>", fallanze.Html);
+        Assert.Contains("0,4<small>ha</small>", fallanze.Html); // 10% di 2 ha + 20% di 1 ha
+    }
+
+    [Fact]
+    public void Giornaliero_ControLAnnataPiuCalda()
+    {
+        // 2022 più caldo (massima 40) delle altre annate (36): è il riferimento predefinito.
+        var meteo = Meteo(2015, 2026);
+        meteo = meteo with { Giorni = meteo.Giorni.Select(g => g.Data.Year == 2022 ? g with { TemperaturaMed = 30m, TemperaturaMax = 40m } : g).ToList() };
+        var clima = SlideAutomatiche2.LeggiClima(meteo, 2026)!;
+        Assert.Equal(2022, SlideAutomatiche2.AnnataRiferimento(clima));
+        var slide = SlideAutomatiche2.Giornaliero(clima, Campo())!;
+        Assert.Contains("a confronto con il 2022", slide.Html);
+        var json = Json(slide.Dati["giornalieroRiferimento"]);
+        Assert.Contains("\"inizio\":\"2026-03-15\"", json);
+        Assert.Contains("\"nome\":\"massima 2022\",\"valori\":[40,", json);
+        Assert.Contains("<span class=\"forte\">169 nel 2026</span>, 169 nel 2022", slide.Html); // dal 15/03 al 30/08: 169 giorni
+    }
+
     private static string Json(object o) => System.Text.Json.JsonSerializer.Serialize(o);
 
     [Theory]

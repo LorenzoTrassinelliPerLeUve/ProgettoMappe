@@ -609,6 +609,12 @@ static IResult RispostaPdf(ProgettoMappe.Web.Report.StatoPdf stato, byte[]? file
 
 // Salute per il contenitore (HEALTHCHECK, Coolify): risponde se il programma è acceso, senza login.
 app.MapGet("/salute", () => Results.Text("ok")).AllowAnonymous();
+// La catena dei dati (task #462): Web → Api con la chiave → 4Grapes. 503 con il passo che non va.
+app.MapGet("/salute/dati", async (AziendeApiClient api, CancellationToken ct) =>
+{
+    var esito = await ProgettoMappe.Web.Services.SaluteDati.ProvaAsync(api, ct);
+    return Results.Text(esito.Testo, statusCode: esito.Ok ? StatusCodes.Status200OK : StatusCodes.Status503ServiceUnavailable);
+}).AllowAnonymous();
 
 app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode();

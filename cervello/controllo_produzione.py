@@ -4,6 +4,7 @@
 Prende il posto di `strumenti/controllo.py`, che guardava le porte 5200/5201 del cervello (spente dal trasloco).
 Guarda da fuori, come un utente:
 - https://mappe.4grapes.it/salute risponde `ok`;
+- https://mappe.4grapes.it/salute/dati risponde 200: il Web ottiene le aziende dall'Api (task #462);
 - https://mappe.4grapes.it/ porta alla pagina di accesso (certificato valido compreso);
 - https://accesso.4grapes.it/.well-known/openid-configuration ha l'issuer di accesso.4grapes.it;
 - la chiave di firma dell'accesso unico (`kid` di /api/accesso/chiavi) è sempre la stessa: se cambia, le app di Jan
@@ -35,7 +36,11 @@ def leggi(url):
         with urllib.request.urlopen(url, timeout=30) as risposta:
             return risposta.status, risposta.url, risposta.read(200_000).decode(errors="replace")
     except urllib.error.HTTPError as errore:
-        return errore.code, url, ""
+        try:
+            testo = errore.read(2_000).decode(errors="replace")
+        except Exception:
+            testo = ""
+        return errore.code, url, testo
     except Exception as errore:
         return type(errore).__name__, url, ""
 
@@ -46,6 +51,11 @@ def controlla(leggi=leggi):
     codice, _, testo = leggi(MAPPE + "salute")
     if codice != 200 or testo.strip() != "ok":
         problemi.append(f"salute di mappe.4grapes.it: {codice}")
+    # La catena dei dati Web → Api → 4Grapes (task #462): /salute dice «ok» anche con l'Api che non dà dati.
+    # 404 = versione di prima, senza l'indirizzo: non è un guasto.
+    codice, _, testo = leggi(MAPPE + "salute/dati")
+    if codice not in (200, 404):
+        problemi.append(f"dati di mappe.4grapes.it: {codice} {testo.strip()[:200]}".rstrip())
     codice, dove, _ = leggi(MAPPE)
     if codice != 200 or "/accesso" not in dove:
         problemi.append(f"mappe.4grapes.it: {codice} su {dove} (atteso 200 sulla pagina di accesso)")

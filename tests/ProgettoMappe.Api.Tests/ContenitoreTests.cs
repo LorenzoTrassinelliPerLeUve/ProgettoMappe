@@ -25,6 +25,29 @@ public class ContenitoreTests
     }
 
     [Fact]
+    public async Task Salute_dei_dati_dice_che_l_api_non_risponde()
+    {
+        await using var web = new WebApplicationFactory<ProgettoMappe.Web.Accesso.AccessoOptions>()
+            .WithWebHostBuilder(b => b.UseSetting("Accesso:Abilitato", "true").UseSetting("Api:BaseUrl", "http://127.0.0.1:1/"));
+        var client = web.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+
+        var risposta = await client.GetAsync("/salute/dati");
+
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, risposta.StatusCode);
+        Assert.StartsWith("api non raggiungibile", await risposta.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
+    public void Salute_dei_dati_riconosce_la_chiave_rifiutata()
+    {
+        var testo = ProgettoMappe.Web.Services.SaluteDati.Descrivi(
+            new HttpRequestException("403", null, HttpStatusCode.Forbidden));
+        Assert.Contains("chiave rifiutata", testo);
+        Assert.Contains("500", ProgettoMappe.Web.Services.SaluteDati.Descrivi(
+            new HttpRequestException("500", null, HttpStatusCode.InternalServerError)));
+    }
+
+    [Fact]
     public async Task Salute_dell_api_risponde_senza_chiave()
     {
         await using var api = new WebApplicationFactory<ProgettoMappe.Api.Servizi.ChiaveApiOptions>()

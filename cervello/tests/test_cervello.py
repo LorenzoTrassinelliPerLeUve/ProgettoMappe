@@ -126,9 +126,11 @@ class RilascioTests(unittest.TestCase):
 
 class ControlloTests(unittest.TestCase):
     @staticmethod
-    def sito(chiavi=("k1",), issuer="https://accesso.4grapes.it/", salute=200, dove="https://accesso.4grapes.it/perleuve/accesso"):
+    def sito(chiavi=("k1",), issuer="https://accesso.4grapes.it/", salute=200, dove="https://accesso.4grapes.it/perleuve/accesso",
+             dati=(200, "ok (0.3 s)")):
         risposte = {
             cp.MAPPE + "salute": (salute, cp.MAPPE + "salute", "ok"),
+            cp.MAPPE + "salute/dati": (dati[0], cp.MAPPE + "salute/dati", dati[1]),
             cp.MAPPE: (200, dove, "<html>"),
             cp.ACCESSO + ".well-known/openid-configuration": (200, "", json.dumps({"issuer": issuer})),
             cp.ACCESSO + "api/accesso/chiavi": (200, "", json.dumps({"keys": [{"kid": k} for k in chiavi]})),
@@ -141,6 +143,11 @@ class ControlloTests(unittest.TestCase):
     def test_issuer_sbagliato_e_sito_giu(self):
         problemi, _ = cp.controlla(self.sito(issuer="http://api:8080/", salute=502))
         self.assertEqual(2, len(problemi))
+
+    def test_dati_che_non_arrivano_sono_un_guasto_versione_vecchia_no(self):
+        problemi, _ = cp.controlla(self.sito(dati=(503, "api: 403, chiave rifiutata")))
+        self.assertEqual(["dati di mappe.4grapes.it: 503 api: 403, chiave rifiutata"], problemi)
+        self.assertEqual([], cp.controlla(self.sito(dati=(404, "")))[0])
 
     def test_avvisa_dopo_due_guasti_una_volta_e_al_ritorno(self):
         stato, messaggi = cp.aggiorna({}, ["giù"], "k1")

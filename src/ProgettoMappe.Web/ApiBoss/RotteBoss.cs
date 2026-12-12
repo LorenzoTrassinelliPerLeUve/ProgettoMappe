@@ -29,7 +29,20 @@ public static partial class RotteBoss
 
     public static void Mappa(WebApplication app)
     {
-        var boss = app.MapGroup("/api-boss").RequireAuthorization(AccessoServizio.Politica);
+        var boss = app.MapGroup("/api-boss").RequireAuthorization(AccessoServizio.Politica)
+            .AddEndpointFilter(async (contesto, prossimo) =>
+            {
+                try
+                {
+                    return await prossimo(contesto);
+                }
+                catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException
+                                           && !contesto.HttpContext.RequestAborted.IsCancellationRequested)
+                {
+                    return Results.Json(new { title = "Il servizio dei dati non risponde adesso: riprova tra poco." },
+                        statusCode: StatusCodes.Status502BadGateway);
+                }
+            });
 
         // Chi sta usando l'API: la persona per cui agisce il client e il client.
         boss.MapGet("/io", (HttpContext contesto) => Results.Ok(new
@@ -73,6 +86,21 @@ public static partial class RotteBoss
             return Results.Ok(DatiIndiceBigot(report, anno, DateTime.UtcNow.Year));
         });
 
+        // Report fine stagione dell'annata: le slide che Mappe calcola da sola (report 2.0), con testo e numeri dei grafici.
+        boss.MapGet("/aziende/{azienda:int}/fine-stagione", async (int azienda, int? annata, VignetiApiClient api, AziendeApiClient aziende,
+            ReportisticaApiClient reportistica, ILoggerFactory log, CancellationToken ct) =>
+        {
+            if ((await aziende.GetAziendeAsync(ct)).FirstOrDefault(a => a.Id == azienda) is not { } scelta)
+                return Results.NotFound(new { title = "Azienda non disponibile." });
+            var anno = annata ?? AnnataDi(DateOnly.FromDateTime(DateTime.UtcNow));
+            var dati = new ReportFineStagione.DatiFineStagione(scelta.Nome, anno, await api.GetMeteoReportFineStagioneAsync(azienda, ct),
+                await api.GetCampoReportFineStagioneAsync(azienda, ct), await api.GetIndiceBigotReportAsync(azienda, ct));
+            var impostazioni = await ReportFineStagione2.ReportFineStagione2.ImpostazioniAsync(reportistica, azienda, anno,
+                log.CreateLogger(typeof(RotteBoss)), ct);
+            var censimenti = await ReportFineStagione2.CensimentiEsca.LeggiAsync(api, azienda, anno, ct);
+            return Results.Ok(DatiFineStagione(dati, ReportFineStagione2.ReportFineStagione2.Automatiche(dati, impostazioni, censimenti)));
+        });
+
         // I file dei report per l'azienda: indirizzi pronti da scaricare con lo stesso token.
         boss.MapGet("/aziende/{azienda:int}/file", (int azienda, int? annata, string? settimana, int? anno) =>
             Results.Ok(FileReport(azienda, annata ?? AnnataDi(DateOnly.FromDateTime(DateTime.UtcNow)), settimana, anno)));
@@ -104,6 +132,32 @@ public static partial class RotteBoss
         risposta.Riuscita
             ? risposta.Dati is { } dati ? Results.Json(dati) : Results.NoContent()
             : Results.Json(new { title = risposta.Errore }, statusCode: risposta.Stato is >= 400 ? risposta.Stato : StatusCodes.Status502BadGateway);
+
+    [GeneratedRegex(@"<(script|style)[\s\S]*?</\1>|<[^>]+>")]
+    private static partial Regex Etichette();
+
+    [GeneratedRegex(@"\s+")]
+    private static partial Regex Spazi();
+
+    /// <summary>Il testo leggibile di un pezzo di HTML: senza etichette, entità decodificate, spazi uniti.</summary>
+    public static string Testo(string html) =>
+        Spazi().Replace(System.Net.WebUtility.HtmlDecode(Etichette().Replace(html, " ")), " ").Trim();
+
+    /// <summary>Le slide automatiche del fine stagione 2.0 in ordine: numero, titolo del catalogo, testo, dati dei grafici, fonte.</summary>
+    public static object DatiFineStagione(ReportFineStagione.DatiFineStagione dati,
+        IReadOnlyDictionary<int, ReportFineStagione2.SlidePronta> automatiche) => new
+    {
+        azienda = dati.Azienda,
+        annata = dati.Annata,
+        slide = automatiche.Values.OrderBy(s => ReportFineStagione2.CatalogoSlide2.Ordine(s.Numero)).Select(s => new
+        {
+            numero = s.Numero,
+            titolo = ReportFineStagione2.CatalogoSlide2.Voce(s.Numero)?.Titolo,
+            testo = Testo(s.Html),
+            dati = s.Dati,
+            fonte = s.Fonte,
+        }),
+    };
 
     /// <summary>I numeri della pagina Indice Bigot per l'azienda intera in un anno.</summary>
     public static object DatiIndiceBigot(ProgettoMappe.Contracts.IndiceBigotReportDto report, int? anno, int annoCorrente)

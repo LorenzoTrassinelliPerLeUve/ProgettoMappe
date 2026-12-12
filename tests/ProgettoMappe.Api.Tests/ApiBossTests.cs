@@ -238,6 +238,24 @@ public sealed class ApiBossTests : IDisposable
     public void Il_Web_lascia_al_boss_solo_le_letture_previste(string metodo, string percorso, bool ammessa) =>
         Assert.Equal(ammessa, AccessoServizio.Ammessa(metodo, new PathString(percorso)));
 
+    [Fact]
+    public void Fine_stagione_in_JSON_testo_senza_HTML_e_slide_in_ordine_di_catalogo()
+    {
+        Assert.Equal("Annata 2026: piogge 120 mm e caldo", RotteBoss.Testo("<section><h2>Annata 2026:</h2>\n<p>piogge&nbsp;120 mm <b>e</b> caldo</p><script>x()</script></section>"));
+        var slide = new Dictionary<int, ProgettoMappe.Web.ReportFineStagione2.SlidePronta>
+        {
+            [81] = new(81, "<p>Fonti</p>", new Dictionary<string, object>(), null),
+            [1] = new(1, "<h1>Copertina</h1>", new Dictionary<string, object> { ["g1"] = new[] { 1, 2 } }, "4Grapes"),
+        };
+        var dati = new ProgettoMappe.Web.ReportFineStagione.DatiFineStagione("Cantina Uno", 2026, null, null, null);
+        var json = JsonDocument.Parse(JsonSerializer.Serialize(RotteBoss.DatiFineStagione(dati, slide))).RootElement;
+        Assert.Equal(2026, json.GetProperty("annata").GetInt32());
+        var numeri = json.GetProperty("slide").EnumerateArray().Select(s => s.GetProperty("numero").GetInt32()).ToList();
+        Assert.Equal([1, 81], numeri);
+        Assert.Equal("Copertina", json.GetProperty("slide")[0].GetProperty("testo").GetString());
+        Assert.Equal(2, json.GetProperty("slide")[0].GetProperty("dati").GetProperty("g1").GetArrayLength());
+    }
+
     [Theory]
     [InlineData("indicatori", true)]
     [InlineData("rilievi/esporta", true)]

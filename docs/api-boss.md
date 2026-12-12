@@ -73,16 +73,19 @@ curl -s -H "Authorization: Bearer $TOKEN" "$MAPPE/api-boss/aziende/425/annate"
 # 4. Indice Bigot dell'anno (numeri della pagina)
 curl -s -H "Authorization: Bearer $TOKEN" "$MAPPE/api-boss/aziende/425/indice-bigot?anno=2026"
 
-# 5. I file dei report dell'azienda, poi uno da scaricare
+# 5. Fine stagione dell'annata (testo e numeri delle slide automatiche)
+curl -s -H "Authorization: Bearer $TOKEN" "$MAPPE/api-boss/aziende/425/fine-stagione?annata=2026"
+
+# 6. I file dei report dell'azienda, poi uno da scaricare
 curl -s -H "Authorization: Bearer $TOKEN" "$MAPPE/api-boss/aziende/425/file?annata=2026&settimana=2026-30"
 curl -s -H "Authorization: Bearer $TOKEN" -o report.pptx \
   "$MAPPE/report-fine-stagione/powerpoint?azienda=425&annata=2026&lingua=it"
 
-# 6. Portale in sola lettura (stessi parametri dell'Api del portale)
+# 7. Portale in sola lettura (stessi parametri dell'Api del portale)
 curl -s -H "Authorization: Bearer $TOKEN" "$MAPPE/api-boss/portale/indicatori?data=2026-07-15&regione=-&provincia=-&comune=-&azienda=425"
 curl -s -H "Authorization: Bearer $TOKEN" "$MAPPE/api-boss/portale/asportazioni?azienda=425"
 
-# 7. Bilancio idrico
+# 8. Bilancio idrico
 curl -s -H "Authorization: Bearer $TOKEN" "$MAPPE/api-boss/bilancio-idrico/425"
 ```
 
@@ -100,6 +103,7 @@ scaduto o revocato (se ne chiede uno nuovo); 403 rotta o sezione non ammessa; 40
 | `/api-boss/aziende` | | le aziende del perimetro di Mappe (id, nome, gruppi…) |
 | `/api-boss/aziende/{id}/annate` | | anni con l'Indice Bigot, annata e settimana di oggi |
 | `/api-boss/aziende/{id}/indice-bigot` | `anno` (assente = ultimo con dati) | anni, KPI, istogramma dei 9 parametri, tabelle per vigna e per vitigno, indice per vigneto, avvisi |
+| `/api-boss/aziende/{id}/fine-stagione` | `annata` (assente = quella di oggi, dal 1/11 la successiva) | le slide che Mappe calcola da sola nel report fine stagione 2.0, in ordine: numero, titolo, testo della slide, numeri dei grafici (`dati`), fonte |
 | `/api-boss/aziende/{id}/file` | `annata`, `settimana` (`AAAA-SS`), `anno` | gli indirizzi dei file dei report (sotto) |
 | `/api-boss/portale/{sezione}` | quelli dell'Api del portale | la risposta di `api/portale/{sezione}` con i permessi del proprietario |
 | `/api-boss/bilancio-idrico/{id}` | | stato del bilancio idrico dell'azienda (ultimo calcolo, vigneti) |

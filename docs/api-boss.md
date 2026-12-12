@@ -49,8 +49,10 @@ del boss (`~/boss/strumenti/mappe.py`). Formato del file: una riga sola, il segr
 Comando da lanciare **da SSH** (il segreto non compare a schermo):
 
 ```
-python3 -c "import json,os;s=json.load(open('/home/agente/progetti/mappe/dati/accesso-app.json'))['boss'];os.umask(0o077);open(os.path.expanduser('~/segreti/mappe-boss.txt'),'w').write(s+'\n')"
+python3 -c "import json,os;p=[f for f in ('/home/agente/progetti/mappe/dati/accesso-app.json','/var/lib/mappe/dati/accesso-app.json') if os.access(f,os.R_OK) and 'boss' in json.load(open(f))][0];os.umask(0o077);open(os.path.expanduser('~/segreti/mappe-boss.txt'),'w').write(json.load(open(p))['boss']+'\n');print('copiato da',p)"
 ```
+
+Se dice `IndexError`, l'anteprima non ha ancora creato il segreto (va riavviata con questa versione).
 
 ## Esempi
 

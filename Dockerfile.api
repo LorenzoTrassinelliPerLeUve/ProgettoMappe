@@ -23,7 +23,8 @@ COPY src/ProgettoMappe.Contracts/ src/ProgettoMappe.Contracts/
 COPY src/ProgettoMappe.BilancioIdrico/ src/ProgettoMappe.BilancioIdrico/
 COPY src/ProgettoMappe.Infrastructure/ src/ProgettoMappe.Infrastructure/
 COPY src/ProgettoMappe.Api/ src/ProgettoMappe.Api/
-RUN dotnet publish src/ProgettoMappe.Api/ProgettoMappe.Api.csproj -c Release -o /app --no-restore -p:UseAppHost=false
+# Senza --no-restore come il Web (task #462): il restore di sopra vede solo i .csproj e può non avere i pacchetti impliciti.
+RUN dotnet publish src/ProgettoMappe.Api/ProgettoMappe.Api.csproj -c Release -o /app -p:UseAppHost=false
 
 # --- esecuzione ---
 FROM mcr.microsoft.com/dotnet/aspnet:${DOTNET_RUNTIME}

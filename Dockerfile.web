@@ -20,7 +20,9 @@ COPY src/ProgettoMappe.Web/ src/ProgettoMappe.Web/
 # File dentro l'assembly (vedi ProgettoMappe.Web.csproj): la pagina «Guida» e le settimane di Qlik del report settimanale.
 COPY docs/mappe/guida.md docs/mappe/
 COPY docs/specifiche/report-settimanale/dati/DOY_WEEK.csv docs/specifiche/report-settimanale/dati/WEEK_REF.csv docs/specifiche/report-settimanale/dati/
-RUN dotnet publish src/ProgettoMappe.Web/ProgettoMappe.Web.csproj -c Release -o /app --no-restore -p:UseAppHost=false
+# Senza --no-restore (task #462, trovato dal boss il 12/12): il restore di sopra vede solo il .csproj e non aggiunge il pacchetto
+# implicito Microsoft.AspNetCore.App.Internal.Assets, che porta _framework/blazor.web.js. Il restore di sopra resta per la cache.
+RUN dotnet publish src/ProgettoMappe.Web/ProgettoMappe.Web.csproj -c Release -o /app -p:UseAppHost=false
 # Task #462: senza _framework/blazor.web.js nella pubblicazione nessuna pagina diventa interattiva (filtri e dati fermi).
 # Meglio una build fallita, che lascia accesa la versione di prima. La versione dell'SDK resta nel log del deploy.
 # Si controlla la rotta nel manifest, non il file in wwwroot: con l'SDK 10.0.4xx il file non sta in wwwroot/_framework

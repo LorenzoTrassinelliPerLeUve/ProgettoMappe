@@ -91,6 +91,8 @@ public class ContenitoriTests
             Assert.Matches(@"FROM mcr\.microsoft\.com/dotnet/sdk:\$\{DOTNET_SDK\} AS build", testo);
             Assert.Matches(@"FROM mcr\.microsoft\.com/dotnet/aspnet:\$\{DOTNET_RUNTIME\}\n", testo);
             Assert.DoesNotMatch(@"dotnet/(sdk|aspnet):10\.0\b(?!\.)", testo);
+            // Il restore coi soli .csproj non porta i pacchetti impliciti (blazor.web.js): il publish rifà il restore.
+            Assert.DoesNotMatch(@"dotnet publish[^\n]*--no-restore", testo);
             var sdk = Regex.Match(testo, @"ARG DOTNET_SDK=(10\.0\.\d+)\n").Groups[1].Value;
             var runtime = Regex.Match(testo, @"ARG DOTNET_RUNTIME=(10\.0\.\d+)\n").Groups[1].Value;
             Assert.NotEqual("", sdk);

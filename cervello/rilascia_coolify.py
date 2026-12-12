@@ -31,6 +31,7 @@ import shutil
 import subprocess
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from datetime import datetime
 from pathlib import Path
@@ -42,7 +43,9 @@ ESITI = Path("/srv/mappe-esiti")
 SORGENTE = CASA / "sorgente"
 CONSUMATI = CASA / "rilasci"
 CONFIGURAZIONE = Path("/etc/mappe-rilascio/coolify.json")
-PROVE = ["https://mappe.4grapes.it/salute", "https://accesso.4grapes.it/.well-known/openid-configuration"]
+# Lo script di Blazor (task #462): se manca, il Web rimanda al login e le pagine non diventano interattive.
+PROVE = ["https://mappe.4grapes.it/salute", "https://accesso.4grapes.it/.well-known/openid-configuration",
+         "https://mappe.4grapes.it/_framework/blazor.web.js"]
 ATTESA_DEPLOY = 45 * 60     # build di Api e Web (LibreOffice compreso) con margine
 ATTESA_RISPOSTA = 180       # dopo il deploy: i contenitori partono e passano il controllo di salute
 PAUSA = 15
@@ -131,7 +134,8 @@ def aspetta_deploy(api, token, deploy):
 def risponde(url):
     try:
         with urllib.request.urlopen(url, timeout=30) as risposta:
-            return risposta.status == 200
+            # Un rimando alla pagina di accesso risponde 200, ma il file non c'è (task #462).
+            return risposta.status == 200 and "/accesso" not in urllib.parse.urlparse(risposta.url).path
     except Exception:
         return False
 

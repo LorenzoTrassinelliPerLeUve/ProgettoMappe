@@ -127,9 +127,10 @@ class RilascioTests(unittest.TestCase):
 class ControlloTests(unittest.TestCase):
     @staticmethod
     def sito(chiavi=("k1",), issuer="https://accesso.4grapes.it/", salute=200, dove="https://accesso.4grapes.it/perleuve/accesso",
-             dati=(200, "ok (0.3 s)")):
+             dati=(200, "ok (0.3 s)"), script=(200, "https://mappe.4grapes.it/_framework/blazor.web.js", "x" * 200_000)):
         risposte = {
             cp.MAPPE + "salute": (salute, cp.MAPPE + "salute", "ok"),
+            cp.MAPPE + "_framework/blazor.web.js": script,
             cp.MAPPE + "salute/dati": (dati[0], cp.MAPPE + "salute/dati", dati[1]),
             cp.MAPPE: (200, dove, "<html>"),
             cp.ACCESSO + ".well-known/openid-configuration": (200, "", json.dumps({"issuer": issuer})),
@@ -148,6 +149,11 @@ class ControlloTests(unittest.TestCase):
         problemi, _ = cp.controlla(self.sito(dati=(503, "api: 403, chiave rifiutata")))
         self.assertEqual(["dati di mappe.4grapes.it: 503 api: 403, chiave rifiutata"], problemi)
         self.assertEqual([], cp.controlla(self.sito(dati=(404, "")))[0])
+
+    def test_script_di_blazor_che_porta_al_login_e_un_guasto(self):
+        problemi, _ = cp.controlla(self.sito(script=(200, "https://mappe.4grapes.it/accesso?ReturnUrl=/_framework/blazor.web.js", "<html>")))
+        self.assertEqual(1, len(problemi))
+        self.assertIn("script di Blazor", problemi[0])
 
     def test_avvisa_dopo_due_guasti_una_volta_e_al_ritorno(self):
         stato, messaggi = cp.aggiorna({}, ["giù"], "k1")

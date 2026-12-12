@@ -122,6 +122,8 @@ app.UseAuthentication();
 app.Use(AccessoServizio.ControllaAsync);
 // Cookie e moduli di prima di un riavvio con chiavi diverse: accesso da rifare, mai un 400 (task #222).
 app.Use(SessioneScaduta.CookieAccessoAsync);
+// Script di Blazor mancante = 404 nel log, non il rimando al login (task #462).
+app.Use(ProgettoMappe.Web.Services.FileFramework.ControllaAsync);
 app.UseAuthorization();
 app.UseAntiforgery();
 app.Use(SessioneScaduta.TokenModuloAsync);

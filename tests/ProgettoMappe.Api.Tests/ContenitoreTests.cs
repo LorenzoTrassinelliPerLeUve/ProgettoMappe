@@ -24,6 +24,25 @@ public class ContenitoreTests
         Assert.Equal("ok", await risposta.Content.ReadAsStringAsync());
     }
 
+    [Theory]
+    [InlineData("/_framework/blazor.web.js", "Development", HttpStatusCode.OK)]
+    [InlineData("/_framework/blazor.server.js", "Development", HttpStatusCode.OK)]
+    [InlineData("/css/app.css", "Production", HttpStatusCode.OK)]
+    // Task #462 (12/12): in produzione /_framework/blazor.web.js non aveva una rotta e rimandava al login
+    // (ReturnUrl=/_framework/blazor.web.js). Un file del framework senza rotta deve dire 404, non rimandare al login.
+    [InlineData("/_framework/manca.js", "Production", HttpStatusCode.NotFound)]
+    [InlineData("/_content/qualcosa/x.js", "Production", HttpStatusCode.NotFound)]
+    public async Task File_statici_e_script_di_Blazor_senza_login(string percorso, string ambiente, HttpStatusCode atteso)
+    {
+        await using var web = new WebApplicationFactory<ProgettoMappe.Web.Accesso.AccessoOptions>()
+            .WithWebHostBuilder(b => b.UseEnvironment(ambiente).UseSetting("Accesso:Abilitato", "true"));
+        var client = web.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+
+        var risposta = await client.GetAsync(percorso);
+
+        Assert.Equal(atteso, risposta.StatusCode);
+    }
+
     [Fact]
     public async Task Salute_dei_dati_dice_che_l_api_non_risponde()
     {

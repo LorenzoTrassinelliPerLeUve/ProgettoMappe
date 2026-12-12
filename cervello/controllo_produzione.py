@@ -5,6 +5,7 @@ Prende il posto di `strumenti/controllo.py`, che guardava le porte 5200/5201 del
 Guarda da fuori, come un utente:
 - https://mappe.4grapes.it/salute risponde `ok`;
 - https://mappe.4grapes.it/salute/dati risponde 200: il Web ottiene le aziende dall'Api (task #462);
+- https://mappe.4grapes.it/_framework/blazor.web.js risponde 200 con lo script (task #462: senza, niente interattività);
 - https://mappe.4grapes.it/ porta alla pagina di accesso (certificato valido compreso);
 - https://accesso.4grapes.it/.well-known/openid-configuration ha l'issuer di accesso.4grapes.it;
 - la chiave di firma dell'accesso unico (`kid` di /api/accesso/chiavi) è sempre la stessa: se cambia, le app di Jan
@@ -56,6 +57,10 @@ def controlla(leggi=leggi):
     codice, _, testo = leggi(MAPPE + "salute/dati")
     if codice not in (200, 404):
         problemi.append(f"dati di mappe.4grapes.it: {codice} {testo.strip()[:200]}".rstrip())
+    # Lo script di Blazor (task #462, 12/12): senza, le pagine si vedono ma filtri e dati non partono.
+    codice, dove, testo = leggi(MAPPE + "_framework/blazor.web.js")
+    if codice != 200 or "/accesso" in dove or len(testo) < 10_000:
+        problemi.append(f"script di Blazor di mappe.4grapes.it: {codice} su {dove} (le pagine non diventano interattive)")
     codice, dove, _ = leggi(MAPPE)
     if codice != 200 or "/accesso" not in dove:
         problemi.append(f"mappe.4grapes.it: {codice} su {dove} (atteso 200 sulla pagina di accesso)")

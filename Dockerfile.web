@@ -15,6 +15,12 @@ COPY src/ProgettoMappe.Web/ src/ProgettoMappe.Web/
 COPY docs/mappe/guida.md docs/mappe/
 COPY docs/specifiche/report-settimanale/dati/DOY_WEEK.csv docs/specifiche/report-settimanale/dati/WEEK_REF.csv docs/specifiche/report-settimanale/dati/
 RUN dotnet publish src/ProgettoMappe.Web/ProgettoMappe.Web.csproj -c Release -o /app --no-restore -p:UseAppHost=false
+# Task #462: senza _framework/blazor.web.js nella pubblicazione nessuna pagina diventa interattiva (filtri e dati fermi).
+# Meglio una build fallita, che lascia accesa la versione di prima. La versione dell'SDK resta nel log del deploy.
+RUN dotnet --version \
+    && grep -q '"Route":"_framework/blazor.web.js"' /app/ProgettoMappe.Web.staticwebassets.endpoints.json \
+    && test -s /app/wwwroot/_framework/blazor.web.js \
+    || { echo "ERRORE: _framework/blazor.web.js manca nella pubblicazione del Web"; ls -la /app/wwwroot /app/wwwroot/_framework; exit 1; }
 
 # --- esecuzione ---
 FROM mcr.microsoft.com/dotnet/aspnet:10.0

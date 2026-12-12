@@ -78,6 +78,29 @@ public class ContenitoriTests
                 @"args:\n\s+APT_MIRROR: \$\{MAPPE_APT_MIRROR:-\}").Count);
     }
 
+    /// <summary>
+    /// Task #462: immagini .NET con la versione intera (sdk:10.0.404, aspnet:10.0.15), mai «:10.0» che cambia da solo a ogni
+    /// uscita (il 10/12 la 10.0.405 ha dato un Web senza blazor.web.js). Stessa coppia nei due Dockerfile.
+    /// </summary>
+    [Fact]
+    public void Immagini_dotnet_con_versione_fissa_uguale_nei_due_dockerfile()
+    {
+        string Versioni(string dockerfile)
+        {
+            var testo = File.ReadAllText(Path.Combine(Radice, dockerfile));
+            Assert.Matches(@"FROM mcr\.microsoft\.com/dotnet/sdk:\$\{DOTNET_SDK\} AS build", testo);
+            Assert.Matches(@"FROM mcr\.microsoft\.com/dotnet/aspnet:\$\{DOTNET_RUNTIME\}\n", testo);
+            Assert.DoesNotMatch(@"dotnet/(sdk|aspnet):10\.0\b(?!\.)", testo);
+            var sdk = Regex.Match(testo, @"ARG DOTNET_SDK=(10\.0\.\d+)\n").Groups[1].Value;
+            var runtime = Regex.Match(testo, @"ARG DOTNET_RUNTIME=(10\.0\.\d+)\n").Groups[1].Value;
+            Assert.NotEqual("", sdk);
+            Assert.NotEqual("", runtime);
+            return sdk + "/" + runtime;
+        }
+
+        Assert.Equal(Versioni("Dockerfile.api"), Versioni("Dockerfile.web"));
+    }
+
     [Fact]
     public void Ogni_variabile_del_compose_e_documentata()
     {

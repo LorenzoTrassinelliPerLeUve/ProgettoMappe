@@ -2,8 +2,14 @@
 #   docker build -f Dockerfile.api -t mappe-api .
 # Configurazione solo da variabili d'ambiente: elenco in docs/mappe/contenitori.md.
 
+# Versioni .NET fisse (task #462): con «sdk:10.0» ogni costruzione prendeva l'ultima uscita. Il 10/12 la prima costruzione
+# con SDK 10.0.405 / runtime 10.0.16 (uscite l'8/12) ha dato un Web senza _framework/blazor.web.js. Ultima coppia
+# provata in produzione: 10.0.404 / 10.0.15. Si cambiano con i build args DOTNET_SDK / DOTNET_RUNTIME, dopo una prova.
+ARG DOTNET_SDK=10.0.404
+ARG DOTNET_RUNTIME=10.0.15
+
 # --- build ---
-FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+FROM mcr.microsoft.com/dotnet/sdk:${DOTNET_SDK} AS build
 WORKDIR /src
 # Prima i soli progetti: il restore resta in cache finché non cambiano i pacchetti.
 COPY src/ProgettoMappe.Domain/ProgettoMappe.Domain.csproj src/ProgettoMappe.Domain/
@@ -20,7 +26,7 @@ COPY src/ProgettoMappe.Api/ src/ProgettoMappe.Api/
 RUN dotnet publish src/ProgettoMappe.Api/ProgettoMappe.Api.csproj -c Release -o /app --no-restore -p:UseAppHost=false
 
 # --- esecuzione ---
-FROM mcr.microsoft.com/dotnet/aspnet:10.0
+FROM mcr.microsoft.com/dotnet/aspnet:${DOTNET_RUNTIME}
 # Task #436: archivi Ubuntu irraggiungibili. APT_MIRROR vuoto = archivi di sempre; valorizzato (es.
 # http://mirror.hetzner.com/ubuntu) riscrive le sorgenti della base noble (deb822, ubuntu.sources):
 # archive → {APT_MIRROR}/packages, security → {APT_MIRROR}/security (la struttura del mirror Hetzner).

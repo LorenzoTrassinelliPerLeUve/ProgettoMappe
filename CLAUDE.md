@@ -578,6 +578,16 @@ tabella ancora vecchia) → 503 con messaggio chiaro, niente scritto.
 `AccessoUnico:App:{app}:RilieviSenzaPersona` (spento = 401 come prima), con `idUtenteAutore` nel corpo: permessi controllati
 sull'autore come se chiamasse lui (`AutoreRilievoAsync`), autore e LogOp a nome suo più una riga `inviato` su Rilievo
 «app X per conto di …». Letture, DELETE e irroratrici sempre con la persona.
+**API per il boss** (task #479, tutto in `docs/api-boss.md`): client di servizio `boss` in `AccessoUnico:App` con
+`AgisceCome` (IdUtente 10058, il proprietario): solo `client_credentials` con lo scopo `mappe.lettura`
+(`RegistrazioneApp.Descrittore`, `OidcController.TokenServizioAsync`, `OidcPerleuve.PrincipalServizio`: claim `via`, niente
+aziende). Il Web accetta `Authorization: Bearer` solo su `/api-boss/…` e sulle rotte dei file dei report
+(`Web/Accesso/AccessoServizio`, schema «Servizio» scelto da `MappeScelta`), lo fa verificare all'Api (`GET api/accesso/servizio`,
+1 minuto in memoria = revoca entro un minuto) e lo tratta come la persona; **solo GET/HEAD** (403 altrimenti). Verso l'Api
+`X-Mappe-Via: boss` su ogni chiamata, e l'Api rifiuta con 403 ogni non-GET con quell'intestazione (`ControlloChiaveApi`): da
+usare per «via boss» in LogOp quando arriveranno le scritture. Rotte JSON in `Web/ApiBoss/RotteBoss` (portale inoltrato con una
+lista di sezioni ammesse, senza amministrazione). Segreto creato da Mappe nel file dei segreti delle app, copiato dal
+proprietario in `~/segreti/mappe-boss.txt`. Test `ApiBossTests`.
 **Chiavi dei cookie** (task #222): `DataProtection:Cartella` del Web = `/var/lib/mappe/dati/chiavi-web` (creata se
 manca, `Accesso/CartellaChiavi`; non scrivibile = chiavi predefinite + Warning), così i rilasci non invalidano i cookie.
 Cookie di accesso non decifrabile o modulo con token antiforgery non valido (anche «Esci»): **mai 400**, i cookie vecchi

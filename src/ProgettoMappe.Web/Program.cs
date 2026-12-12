@@ -55,7 +55,9 @@ builder.Services.AddHttpClient<ReportisticaApiClient>(client =>
 // Accesso:Abilitato tutte le pagine (e il circuito Blazor) richiedono un utente autenticato.
 var accesso = builder.Configuration.GetSection(AccessoOptions.SectionName).Get<AccessoOptions>() ?? new();
 builder.Services.Configure<AccessoOptions>(builder.Configuration.GetSection(AccessoOptions.SectionName));
-var autenticazione = builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme);
+// Predefinito: il cookie, oppure il token di un client di servizio con «Authorization: Bearer» (task #479, il boss).
+var autenticazione = builder.Services.AddAuthentication(AccessoServizio.SchemaScelta);
+AccessoServizio.Aggiungi(autenticazione, builder.Services, builder.Configuration);
 autenticazione.AddCookie(options =>
     {
         options.Cookie.Name = SessioneScaduta.NomeCookieAccesso;
@@ -76,6 +78,8 @@ builder.Services.AddAuthorization(options =>
 {
     if (accesso.Abilitato)
         options.FallbackPolicy = new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build();
+    options.AddPolicy(AccessoServizio.Politica, p => p.AddAuthenticationSchemes(AccessoServizio.Schema).RequireAuthenticatedUser()
+        .RequireClaim(AccessoServizio.ClaimVia));
 });
 builder.Services.AddCascadingAuthenticationState();
 builder.Services.AddSingleton(TimeProvider.System);
@@ -114,6 +118,8 @@ if (!app.Environment.IsDevelopment())
 
 app.UseHttpsRedirection();
 app.UseAuthentication();
+// Client di servizio (task #479): solo letture, solo le rotte del boss e dei file dei report.
+app.Use(AccessoServizio.ControllaAsync);
 // Cookie e moduli di prima di un riavvio con chiavi diverse: accesso da rifare, mai un 400 (task #222).
 app.Use(SessioneScaduta.CookieAccessoAsync);
 app.UseAuthorization();
@@ -609,6 +615,9 @@ static IResult RispostaPdf(ProgettoMappe.Web.Report.StatoPdf stato, byte[]? file
 
 // Salute per il contenitore (HEALTHCHECK, Coolify): risponde se il programma è acceso, senza login.
 app.MapGet("/salute", () => Results.Text("ok")).AllowAnonymous();
+
+// API in sola lettura per il boss (task #479, docs/api-boss.md): solo con il token di un client di servizio.
+ProgettoMappe.Web.ApiBoss.RotteBoss.Mappa(app);
 // La catena dei dati (task #462): Web → Api con la chiave → 4Grapes. 503 con il passo che non va.
 app.MapGet("/salute/dati", async (AziendeApiClient api, CancellationToken ct) =>
 {

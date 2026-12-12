@@ -39,8 +39,21 @@ public sealed class ControlloChiaveApi
             logger.LogWarning("ChiaveApi:Valore non configurata: le richieste all'Api non sono controllate");
     }
 
+    /// <summary>
+    /// Task #479: il Web la mette quando chiama per conto di un client di servizio (valore = il client, es. «boss»). In
+    /// questa tappa i client di servizio solo leggono: con l'intestazione ogni richiesta che non è GET/HEAD riceve 403.
+    /// </summary>
+    public const string IntestazioneVia = "X-Mappe-Via";
+
     public Task InvokeAsync(HttpContext context)
     {
+        if (context.Request.Headers.ContainsKey(IntestazioneVia) && !HttpMethods.IsGet(context.Request.Method)
+            && !HttpMethods.IsHead(context.Request.Method))
+        {
+            context.Response.StatusCode = StatusCodes.Status403Forbidden;
+            return Task.CompletedTask;
+        }
+
         // Le rotte dell'accesso unico hanno il loro controllo (chiave dell'app): le chiamano le app esterne, non il Web.
         if (_attesa is null || !context.Request.Path.StartsWithSegments("/api")
             || Controllers.AccessoUnicoController.DellApp(context.Request.Path))

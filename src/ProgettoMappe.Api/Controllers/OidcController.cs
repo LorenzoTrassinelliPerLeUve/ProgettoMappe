@@ -83,6 +83,8 @@ public class OidcController : Controller
     public async Task<IActionResult> Token(CancellationToken ct)
     {
         var richiesta = HttpContext.GetOpenIddictServerRequest() ?? throw new InvalidOperationException("Richiesta OpenID Connect mancante");
+        if (richiesta.IsClientCredentialsGrantType())
+            return await TokenServizioAsync(richiesta, ct);
         if (!richiesta.IsAuthorizationCodeGrantType() && !richiesta.IsRefreshTokenGrantType())
             return Rifiuta(Errors.UnsupportedGrantType, "Tipo di richiesta non previsto.");
 
@@ -96,6 +98,23 @@ public class OidcController : Controller
         return SignIn(OidcPerleuve.Principal(profilo, richiesta.ClientId!, esito.Principal!.GetScopes(),
                 esito.Principal!.GetClaim(SessioneAccesso.ClaimSessione)),
             OpenIddictServerAspNetCoreDefaults.AuthenticationScheme);
+    }
+
+    /// <summary>
+    /// Client di servizio (task #479, il boss): OpenIddict ha già controllato client_id e segreto e il permesso
+    /// client_credentials; qui la persona di <see cref="AppEsternaOptions.AgisceCome"/>, riletta adesso da 4Grapes.
+    /// </summary>
+    private async Task<IActionResult> TokenServizioAsync(OpenIddictRequest richiesta, CancellationToken ct)
+    {
+        if (!_opzioni.App.TryGetValue(richiesta.ClientId ?? "", out var app) || !app.Abilitata || app.AgisceCome is not > 0)
+            return Rifiuta(Errors.UnauthorizedClient, "Questo client non è un client di servizio attivo.");
+        var profilo = await ProfiloAsync(app.AgisceCome.Value, ct);
+        if (profilo is null || ServizioProfilo.NonAbilitato(profilo, app))
+            return Rifiuta(Errors.InvalidGrant, "L'utenza per cui agisce il client non è attiva o non è abilitata.");
+
+        _logger.LogInformation("Token di servizio al client {App} per l'utente {IdUtente}", richiesta.ClientId, profilo.IdUtente);
+        await _registro.AnnotaAsync("servizio", profilo.IdUtente, richiesta.ClientId, ip: Ip);
+        return SignIn(OidcPerleuve.PrincipalServizio(profilo, richiesta.ClientId!), OpenIddictServerAspNetCoreDefaults.AuthenticationScheme);
     }
 
     [HttpGet("~/connect/userinfo"), HttpPost("~/connect/userinfo"), Produces("application/json")]

@@ -36,6 +36,15 @@ public static class OidcPerleuve
     /// <summary>Scopo per i rilievi delle app (task #265): <c>/api/app/prove-irroratrice</c> e <c>/api/app/riassunti-potatura</c>.</summary>
     public const string ScopoRilievi = "portale.rilievi";
 
+    /// <summary>
+    /// Scopo dei client di servizio (task #479, il boss): solo lettura di report e portale dal Web (<c>/api-boss/…</c> e
+    /// i file dei report). Le scritture non hanno ancora uno scopo.
+    /// </summary>
+    public const string ScopoLettura = "mappe.lettura";
+
+    /// <summary>Claim dei token di servizio: il client che agisce per la persona («boss»), per i log e per LogOp.</summary>
+    public const string ClaimVia = "via";
+
     /// <summary>Registra OpenIddict se c'è un database usabile (<c>AccessoUnico:Database</c>); altrimenti OIDC resta spento.</summary>
     public static bool Aggiungi(WebApplicationBuilder builder)
     {
@@ -102,9 +111,12 @@ public static class OidcPerleuve
                     .SetUserInfoEndpointUris("connect/userinfo")
                     .SetEndSessionEndpointUris("connect/logout");
                 o.AllowAuthorizationCodeFlow().RequireProofKeyForCodeExchange().AllowRefreshTokenFlow();
-                o.RegisterScopes(Scopes.OpenId, Scopes.Email, Scopes.Profile, Scopes.Roles, Scopes.OfflineAccess, ScopoPerleuve, ScopoIrroratrici, ScopoRilievi);
+                // Task #479: client di servizio (il boss), solo per le app con AgisceCome (permesso nel descrittore).
+                o.AllowClientCredentialsFlow();
+                o.RegisterScopes(Scopes.OpenId, Scopes.Email, Scopes.Profile, Scopes.Roles, Scopes.OfflineAccess, ScopoPerleuve, ScopoIrroratrici, ScopoRilievi,
+                    ScopoLettura);
                 o.RegisterClaims(Claims.Subject, Claims.Email, Claims.Name, Claims.Role, "ruoli", "abilitazioni", "aziende", "tutte_le_aziende",
-                    "abilitazioni_azienda", SessioneAccesso.ClaimSessione, Claims.AuthenticationMethodReference);
+                    "abilitazioni_azienda", SessioneAccesso.ClaimSessione, Claims.AuthenticationMethodReference, ClaimVia);
                 // Le app di Jan leggono l'access token come JWT firmato (come il token semplice), quindi non cifrato.
                 o.DisableAccessTokenEncryption();
                 // Task #403: codice 5 minuti, access e id token al massimo 60.
@@ -176,6 +188,21 @@ public static class OidcPerleuve
         return new ClaimsPrincipal(identita);
     }
 
+    /// <summary>
+    /// Il token di un client di servizio (task #479): la persona di <see cref="AppEsternaOptions.AgisceCome"/> con i suoi ruoli e
+    /// abilitazioni, solo lo scopo <see cref="ScopoLettura"/>, senza aziende (le rilegge l'Api a ogni chiamata) e con
+    /// <see cref="ClaimVia"/> = il client.
+    /// </summary>
+    public static ClaimsPrincipal PrincipalServizio(ProfiloAccessoDto profilo, string clientId)
+    {
+        var principal = Principal(profilo, clientId, [ScopoLettura], conAziende: false);
+        var identita = (ClaimsIdentity)principal.Identity!;
+        identita.SetClaims(Claims.AuthenticationMethodReference, ["servizio"]);
+        identita.SetClaim(ClaimVia, clientId);
+        identita.SetDestinations(static claim => [Destinations.AccessToken]);
+        return principal;
+    }
+
     /// <summary>Le risposte di /connect/userinfo: il profilo con i nomi delle claim.</summary>
     public static Dictionary<string, object> InfoUtente(ProfiloAccessoDto profilo) => new()
     {
@@ -235,6 +262,21 @@ public sealed class RegistrazioneApp(IServiceProvider servizi, IOptions<AccessoU
     public static OpenIddictApplicationDescriptor? Descrittore(string clientId, AppEsternaOptions app, string? segreto,
         bool permettiLocalhost = false)
     {
+        // Client di servizio (task #479): solo client_credentials con il segreto, solo lo scopo di lettura.
+        if (app.AgisceCome is > 0)
+            return !app.Abilitata || string.IsNullOrEmpty(segreto) ? null : new OpenIddictApplicationDescriptor
+            {
+                ClientId = clientId,
+                ClientType = ClientTypes.Confidential,
+                ClientSecret = segreto,
+                DisplayName = string.IsNullOrWhiteSpace(app.Nome) ? clientId : app.Nome,
+                Permissions =
+                {
+                    Permissions.Endpoints.Token, Permissions.GrantTypes.ClientCredentials,
+                    Permissions.Prefixes.Scope + OidcPerleuve.ScopoLettura,
+                },
+            };
+
         var browser = string.Equals(app.Tipo, "browser", StringComparison.OrdinalIgnoreCase);
         var ritorni = Ritorni(app, permettiLocalhost).ToList();
         if (!app.Abilitata || ritorni.Count == 0 || (!browser && string.IsNullOrEmpty(segreto)))

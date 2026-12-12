@@ -180,6 +180,13 @@ public sealed class AppEsternaOptions
     /// </summary>
     public bool RilieviSenzaPersona { get; set; }
 
+    /// <summary>
+    /// Task #479: client di servizio (OpenID Connect <c>client_credentials</c>, niente redirect) che agisce come questo
+    /// IdUtente di 4Grapes, con i suoi permessi di adesso, es. il boss come il proprietario. Null = app normale. Si revoca con
+    /// <see cref="Abilitata"/> falso o togliendo la voce (i token già dati smettono di valere entro un minuto).
+    /// </summary>
+    public int? AgisceCome { get; set; }
+
     /// <summary>Riga sotto il nome nel riquadro di «I tuoi servizi».</summary>
     public string? Descrizione { get; set; }
 

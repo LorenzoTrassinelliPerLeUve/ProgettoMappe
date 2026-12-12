@@ -2,6 +2,12 @@ namespace ProgettoMappe.Contracts;
 
 // Accesso unico per le app esterne (task #234, docs/accesso-unico.md): nomi JSON in camelCase come il resto dell'Api.
 
+/// <summary>
+/// Task #479: un token di servizio verificato dall'Api per il Web (<c>GET api/accesso/servizio</c>): la persona per cui agisce
+/// il client (<c>App</c>, es. «boss»), riletta adesso da 4Grapes.
+/// </summary>
+public record ServizioVerificatoDto(int IdUtente, string Email, string Nome, string App);
+
 /// <summary>Corpo di <c>POST api/accesso/token</c>: l'email è il <c>LoginName</c> di 4Grapes.</summary>
 public record RichiestaTokenDto(string? Email, string? Password);
 

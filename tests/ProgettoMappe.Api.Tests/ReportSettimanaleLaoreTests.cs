@@ -153,7 +153,8 @@ public class ReportSettimanaleLaoreTests
         {
             return; // snapshot di prima del perimetro LAORE
         }
-        Assert.Equal(1104, luoghi.Count);
+        // 1104 vigneti al perimetro del dba (#219); lo snapshot notturno può solo aggiungerne (1105 a dicembre 2026).
+        Assert.InRange(luoghi.Count, 1104, 1300);
         var settimana = SettimanaReport.Di(new DateOnly(2026, 6, 10));
         var letti = await snapshot.LeggiRilieviLaoreAsync(null, null, new DateOnly(2021, 1, 1), settimana.A);
         var dto = ProgettoMappe.Api.Controllers.ReportSettimanaleController.Dto(letti!);

@@ -95,6 +95,10 @@ public static class ParitaSettimanaleQlik
         _ when misura.StartsWith("s7.", StringComparison.Ordinal) => "fasi sui vigneti associati di Qlik; storico da 4g_Storico",
         _ when misura.StartsWith("s12.vigoria.", StringComparison.Ordinal) => "vigoria sui vigneti associati di Qlik",
         "s3.danno" => "danni sui vigneti associati di Qlik",
+        // Dicembre 2026: in 4Grapes l'azienda 2254 ha vigneti nuovi (36, Qlik 30) e lo snapshot non ha la data di creazione
+        // per toglierli; i monitorati restano uguali, quindi la percentuale scende. Solo in quel verso.
+        "s2.vigneti" when nostro > qlik => "vigneti aggiunti all'azienda in 4Grapes dopo il caricamento di Qlik",
+        "s2.percentuale" when nostro < qlik => "stessi vigneti monitorati su più vigneti (aggiunti dopo Qlik)",
         _ => null,
     };
 }

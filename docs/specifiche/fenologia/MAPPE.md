@@ -54,7 +54,10 @@ Come `caratteristiche()` di `04_ml_stagione.py`, con t0 = **ieri** (l'ultimo gio
 - **Letture** (`FourGrapesFonteFenologia`, una volta per tutto il perimetro, solo oggetti già concessi): vigneti non
   estirpati delle aziende del perimetro e tutti i punti meteo (`ElaboraMeteo = 1`), con nome del vitigno, quota, anno
   d'impianto e posizione (Latitudine/Longitudine, altrimenti centro del poligono); meteo osservato dei punti da
-  `MeteoGiornaliero` (`Previsione = 0`, dal 1/9 dell'anno prima; Tmin = Tmax = 0 = mancante); rilievi da
+  `MeteoGiornaliero` (`Previsione = 0`; ha solo l'anno in corso) e, per i giorni prima del 1/1 (dal 1/9 dell'anno prima),
+  `[4g_Storico].dbo.MeteoGiornaliero_Storico` (eccezione del proprietario del 13/12, task #489: sole colonne IdVigneto, Data,
+  Previsione, TemperaturaMin/Med/Max, Precipitazione; lettura non bloccante: se fallisce, Warning e climatologia); un giorno
+  presente nelle due tabelle vale quello corrente; Tmin = Tmax = 0 = mancante. Rilievi da
   `VistaRilievoBBCH` dal 1/1 dell'anno prima.
 - **Punto meteo** (`CalcoloFenologia.ScegliPunto`, regola della copertura del dba): il vigneto stesso se è un punto con
   dati negli ultimi 30 giorni, altrimenti il più vicino fra quelli con dati; solo punti con la climatologia nel pacchetto.

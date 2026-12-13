@@ -481,7 +481,8 @@ del Web; **non confrontabile** fra anni (`Tematismo.Confrontabile`) e si apre su
 legge il pacchetto (`PacchettoFenologia`, alberi LightGBM valutati in C# da `ModelloAlberi`, controllo `ScartoEsempi`) e
 `MotoreFenologia.Prevedi` dà data ± forbice per fase con t0 = ieri; meteo osservato → previsione (`IngressiFenologia.Previsione`,
 gancio per l'ECMWF 15 giorni, oggi vuota) → climatologia del punto. Nell'Api: letture `FourGrapesFonteFenologia` (vigneti,
-punti `ElaboraMeteo = 1`, `MeteoGiornaliero` `Previsione = 0`, `VistaRilievoBBCH`), punto meteo `CalcoloFenologia.ScegliPunto`,
+punti `ElaboraMeteo = 1`, `MeteoGiornaliero` `Previsione = 0` e, prima del 1/1, `[4g_Storico].dbo.MeteoGiornaliero_Storico`:
+**unica eccezione** alla regola «4g_Storico non si dà a Mappe», solo 7 colonne, task #489; `VistaRilievoBBCH`), punto meteo `CalcoloFenologia.ScegliPunto`,
 giro notturno `Api/Servizi/PrevisioneFenologia` (`Fenologia:OraNotturna` 5, `Fenologia:Modello` = percorsi separati da «;»),
 storico giorno per giorno in SQLite (`ArchivioPrevisioniFenologia`, `Fenologia:Database`), endpoint in
 `PrevisioniFenologiaController` (`api/aziende/{id}/fenologia/previsioni` = dato per bilancio idrico e difesa). Web: pagina

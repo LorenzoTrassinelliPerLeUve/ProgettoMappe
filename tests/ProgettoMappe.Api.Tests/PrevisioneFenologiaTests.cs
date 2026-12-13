@@ -255,6 +255,25 @@ public class PrevisioneFenologiaTests
         File.Delete(file);
     }
 
+    [Fact]
+    public void Meteo_StoricoECorrente_UnGiornoUnaVoltaPrimaIlCorrente()
+    {
+        var corr = new Dictionary<(int, DateOnly), GiornoMeteo>
+        {
+            [(7, new DateOnly(2026, 1, 2))] = new(new DateOnly(2026, 1, 2), 3, 0),
+            [(7, new DateOnly(2025, 12, 31))] = new(new DateOnly(2025, 12, 31), 5, 0),   // ancora nella tabella corrente
+        };
+        var sto = new Dictionary<(int, DateOnly), GiornoMeteo>
+        {
+            [(7, new DateOnly(2025, 12, 31))] = new(new DateOnly(2025, 12, 31), 99, 0),
+            [(7, new DateOnly(2025, 9, 1))] = new(new DateOnly(2025, 9, 1), 20, 1),
+            [(8, new DateOnly(2025, 10, 1))] = new(new DateOnly(2025, 10, 1), 15, 0),
+        };
+        var m = FourGrapesFonteFenologia.UnisciMeteo(corr, sto);
+        Assert.Equal([20.0, 5.0, 3.0], m[7].Select(g => g.Tmed!.Value));   // in ordine di data, il 31/12 dalla corrente
+        Assert.Single(m[8]);
+    }
+
     // --- Giro 3: pagina /fenologia ---
 
     [Fact]

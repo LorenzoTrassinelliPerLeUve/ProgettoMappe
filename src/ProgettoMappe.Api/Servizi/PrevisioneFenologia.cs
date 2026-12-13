@@ -73,6 +73,8 @@ public sealed class PrevisioneFenologia(IFonteFenologia fonte, ArchivioPrevision
             var orologio = Stopwatch.StartNew();
             var aziende = await perimetro.GetAziendeAsync(ct) ?? (await perimetro.GetGruppiAsync(ct)).SelectMany(g => g.AziendeIds).ToHashSet();
             var dati = await fonte.LeggiAsync(aziende, oggi, ct);
+            foreach (var avviso in dati.Avvisi ?? [])
+                logger.LogWarning("Fenologia: {Avviso}", avviso);
             var righe = CalcoloFenologia.Calcola(pacchetto, dati, oggi);
             await archivio.SalvaAsync(oggi, pacchetto.CreatoIl, righe, ct);
             logger.LogInformation("Fenologia: previsioni del {Giorno} per {Vigneti} vigneti di {Aziende} aziende in {Secondi:0.0} s",
@@ -111,11 +113,10 @@ public sealed class PrevisioneFenologia(IFonteFenologia fonte, ArchivioPrevision
 }
 
 /// <summary>
-/// Il giro notturno: all'avvio se oggi non c'è un calcolo riuscito (anche dopo un giro fallito, per esempio senza pacchetto),
-/// poi ogni notte a <c>Fenologia:OraNotturna</c>.
+/// Il giro notturno: sempre all'avvio (3 minuti dopo), poi ogni notte a <c>Fenologia:OraNotturna</c>.
 /// </summary>
-public sealed class AggiornamentoPrevisioneFenologia(PrevisioneFenologia previsione, ArchivioPrevisioniFenologia archivio,
-    IOptions<FenologiaOptions> opzioni) : BackgroundService
+public sealed class AggiornamentoPrevisioneFenologia(PrevisioneFenologia previsione, IOptions<FenologiaOptions> opzioni)
+    : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -124,9 +125,8 @@ public sealed class AggiornamentoPrevisioneFenologia(PrevisioneFenologia previsi
         try
         {
             await Task.Delay(TimeSpan.FromMinutes(3), stoppingToken);
-            var (_, riuscito) = await archivio.StatoAsync(stoppingToken);
-            if (riuscito is null || riuscito.Giorno < RicalcoloBilancioIdrico.OggiInItalia())
-                await previsione.EseguiAsync(stoppingToken);
+            // Sempre all'avvio (letture di pochi secondi): un rilascio con letture o motore cambiati vale subito.
+            await previsione.EseguiAsync(stoppingToken);
             while (!stoppingToken.IsCancellationRequested)
             {
                 var attesa = AggiornamentoSnapshotIndice.ProssimoGiro(DateTimeOffset.UtcNow, opzioni.Value.OraNotturna) - DateTimeOffset.UtcNow;

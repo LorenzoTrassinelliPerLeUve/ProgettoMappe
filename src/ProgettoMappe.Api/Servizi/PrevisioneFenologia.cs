@@ -110,7 +110,10 @@ public sealed class PrevisioneFenologia(IFonteFenologia fonte, ArchivioPrevision
     }
 }
 
-/// <summary>Il giro notturno: all'avvio se oggi non è stato fatto, poi ogni notte a <c>Fenologia:OraNotturna</c>.</summary>
+/// <summary>
+/// Il giro notturno: all'avvio se oggi non c'è un calcolo riuscito (anche dopo un giro fallito, per esempio senza pacchetto),
+/// poi ogni notte a <c>Fenologia:OraNotturna</c>.
+/// </summary>
 public sealed class AggiornamentoPrevisioneFenologia(PrevisioneFenologia previsione, ArchivioPrevisioniFenologia archivio,
     IOptions<FenologiaOptions> opzioni) : BackgroundService
 {
@@ -121,8 +124,8 @@ public sealed class AggiornamentoPrevisioneFenologia(PrevisioneFenologia previsi
         try
         {
             await Task.Delay(TimeSpan.FromMinutes(3), stoppingToken);
-            var (ultimo, _) = await archivio.StatoAsync(stoppingToken);
-            if (ultimo is null || ultimo.Giorno < RicalcoloBilancioIdrico.OggiInItalia())
+            var (_, riuscito) = await archivio.StatoAsync(stoppingToken);
+            if (riuscito is null || riuscito.Giorno < RicalcoloBilancioIdrico.OggiInItalia())
                 await previsione.EseguiAsync(stoppingToken);
             while (!stoppingToken.IsCancellationRequested)
             {

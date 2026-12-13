@@ -277,6 +277,35 @@ public class PrevisioneFenologiaTests
         Assert.Equal([1, 3], cambi.Select(c => c.Giorno.Day));
     }
 
+    /// <summary>
+    /// Sul pacchetto vero (fuori dal repo): <c>MAPPE_FENOLOGIA_PACCHETTO=~/progetti/mappe/dati/modello-fenologia.json</c>.
+    /// Gli alberi letti in C# devono rifare le previsioni di LightGBM salvate negli esempi.
+    /// </summary>
+    [Fact]
+    public void PacchettoVero_EsempiTornano()
+    {
+        var percorso = Environment.GetEnvironmentVariable("MAPPE_FENOLOGIA_PACCHETTO") is { Length: > 0 } v ? v
+            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "progetti/mappe/dati/modello-fenologia.json");
+        if (string.IsNullOrWhiteSpace(percorso) || !File.Exists(percorso)) return;
+        var p = PacchettoFenologia.Carica(percorso);
+        Assert.Equal(PacchettoFenologia.Ordine, p.Fasi.Keys.Order(Comparer<string>.Create((a, b) =>
+            Array.IndexOf(PacchettoFenologia.Ordine, a) - Array.IndexOf(PacchettoFenologia.Ordine, b))));
+        Assert.All(p.Fasi.Values, f => Assert.NotEmpty(f.EsempiStagione));
+        Assert.InRange(p.ScartoEsempi(), 0, 1e-6);
+        Assert.NotEmpty(p.Punti);
+
+        // Una previsione vera: i nomi delle colonne dei modelli devono essere quelli che Mappe calcola (altrimenti eccezione).
+        var punto = p.Punti.Keys.First();
+        var oggi = new DateOnly(2026, 5, 20);
+        var meteo = Enumerable.Range(0, 260).Select(i => new GiornoMeteo(new DateOnly(2025, 9, 1).AddDays(i), 12, 1)).ToList();
+        var ingressi = new IngressiFenologia(1, "Merlot", 45.9, 13.3, 100, 2005, punto, 1, [R(2026, 4, 10, 9), R(2026, 5, 15, 57)], meteo, []);
+        var r = MotoreFenologia.Prevedi(p, ingressi, oggi);
+        Assert.Equal("raggiunta", r.Fasi.Single(f => f.Fase == "G09").Stato);
+        foreach (var f in r.Fasi.Where(f => f.Stato == "prevista"))
+            Assert.InRange(f.DataPrevista!.Value, oggi, oggi.AddDays(250));
+        var f65 = r.Fasi.Single(f => f.Fase == "F65");
+        Assert.Equal(("prevista", "ML in stagione"), (f65.Stato, f65.Metodo));    }
+
     /// <summary>I testi della pagina usano «it-IT» esplicitamente: qui solo per sicurezza sul thread dei test.</summary>
     private sealed class CulturaIt : IDisposable
     {

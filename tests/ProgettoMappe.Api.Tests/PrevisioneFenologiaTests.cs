@@ -255,6 +255,36 @@ public class PrevisioneFenologiaTests
         File.Delete(file);
     }
 
+    // --- Giro 3: pagina /fenologia ---
+
+    [Fact]
+    public void Pagina_CelleEStoria()
+    {
+        using var _ = new CulturaIt();
+        var prevista = new ProgettoMappe.Contracts.PrevisioneFaseDto("F65", "Fioritura", 65, "prevista", null,
+            new DateOnly(2027, 5, 30), 6, "ML in stagione", 10);
+        Assert.Equal("30 mag ± 6 gg", ProgettoMappe.Web.Fenologia.TestiPrevisioni.Cella(prevista));
+        Assert.Equal("fp-vicina", ProgettoMappe.Web.Fenologia.TestiPrevisioni.Classe(prevista));
+        Assert.Equal("fp-prevista", ProgettoMappe.Web.Fenologia.TestiPrevisioni.Classe(prevista with { GiorniMancano = 40 }));
+        var raggiunta = prevista with { Stato = "raggiunta", DataRaggiunta = new DateOnly(2027, 5, 6), DataPrevista = null };
+        Assert.Equal("raggiunta il 6 mag", ProgettoMappe.Web.Fenologia.TestiPrevisioni.Cella(raggiunta));
+        Assert.Equal("—", ProgettoMappe.Web.Fenologia.TestiPrevisioni.Cella(null));
+        Assert.NotNull(ProgettoMappe.Web.Fenologia.TestiPrevisioni.Metodo(prevista));
+
+        ProgettoMappe.Contracts.StoriaPrevisioneDto S(int g, int giorno) =>
+            new(new DateOnly(2027, 5, g), "F65", "prevista", null, new DateOnly(2027, 5, giorno), 6);
+        var cambi = ProgettoMappe.Web.Fenologia.TestiPrevisioni.Cambi([S(1, 30), S(2, 30), S(3, 28), S(4, 28)], "F65");
+        Assert.Equal([1, 3], cambi.Select(c => c.Giorno.Day));
+    }
+
+    /// <summary>I testi della pagina usano «it-IT» esplicitamente: qui solo per sicurezza sul thread dei test.</summary>
+    private sealed class CulturaIt : IDisposable
+    {
+        private readonly System.Globalization.CultureInfo _prima = System.Globalization.CultureInfo.CurrentCulture;
+        public CulturaIt() => System.Globalization.CultureInfo.CurrentCulture = System.Globalization.CultureInfo.GetCultureInfo("it-IT");
+        public void Dispose() => System.Globalization.CultureInfo.CurrentCulture = _prima;
+    }
+
     private static BbchRilevato R(int a, int m, int g, int bbch) => new(new DateOnly(a, m, g), bbch);
 
     private static IngressiFenologia Vigneto(IReadOnlyList<BbchRilevato> rilievi) => new(

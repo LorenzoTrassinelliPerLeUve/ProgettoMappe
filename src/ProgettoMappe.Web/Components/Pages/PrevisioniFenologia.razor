@@ -1,0 +1,242 @@
+@page "/fenologia"
+@using System.Globalization
+@using Microsoft.Extensions.Logging
+@using ProgettoMappe.Contracts
+@using ProgettoMappe.Web.Fenologia
+@inject AziendeApiClient AziendeApiClient
+@inject VignetiApiClient VignetiApiClient
+@inject FenologiaApiClient FenologiaApi
+@inject NavigationManager Navigation
+@inject ILogger<PrevisioniFenologia> Logger
+
+<PageTitle>Previsione delle fasi</PageTitle>
+
+@* Task #487: data prevista ± forbice di germogliamento, fioritura, invaiatura e rammollimento per vigneto, dal calcolo notturno. *@
+<div class="contenitore fenologia-previsioni">
+    <header class="intestazione-pagina">
+        <h1 class="titolo-pagina">Previsione delle fasi</h1>
+        <p class="sottotitolo">Quando arriveranno germogliamento, fioritura, invaiatura e rammollimento, vigneto per vigneto, con il margine d'errore.</p>
+    </header>
+
+    @if (_errore is not null)
+    {
+        <div class="messaggio-errore" role="alert">
+            <p>@_errore</p>
+            <button type="button" class="pulsante-principale" @onclick="CaricaAsync">Riprova</button>
+        </div>
+    }
+    else if (_aziende is null)
+    {
+        <p class="aziende-stato" role="status">Carico le aziende…</p>
+    }
+    else
+    {
+        <div class="ib-filtri">
+            <label>
+                <span>Azienda</span>
+                <select value="@(Azienda?.ToString(CultureInfo.InvariantCulture) ?? "")" @onchange="e => CambiaAzienda(e.Value as string)">
+                    <option value="">Scegli un'azienda…</option>
+                    @foreach (var a in _aziende)
+                    {
+                        <option value="@a.Id">@a.Nome</option>
+                    }
+                </select>
+            </label>
+        </div>
+
+        @if (Azienda is { } azienda)
+        {
+            @if (_previsioni is null)
+            {
+                <p class="aziende-stato" role="status">Carico le previsioni…</p>
+            }
+            else if (!_previsioni.Pronto)
+            {
+                <p class="nota">@(_previsioni.Messaggio ?? "Le previsioni non sono ancora pronte.")
+                    @if (_stato?.Problema is { } problema) { <span> @problema</span> }</p>
+            }
+            else
+            {
+                var vigneti = _previsioni.Vigneti
+                    .OrderBy(v => TestiPrevisioni.Prossima(v)?.DataPrevista ?? DateOnly.MaxValue).ThenBy(v => Nome(v.IdVigneto)).ToList();
+                <p class="nota">Calcolate il @TestiPrevisioni.Giorno(_previsioni.Giorno!.Value). In cima i vigneti con la prossima fase più vicina.</p>
+
+                @if (Vigneto is { } idV && vigneti.FirstOrDefault(v => v.IdVigneto == idV) is { } scelto)
+                {
+                    <section class="fp-storia">
+                        <h2 class="titolo-sezione">@Nome(idV)@(scelto.Vitigno is { } vit ? $" · {vit}" : "")</h2>
+                        <p><a class="bi-vai-link" href="@Indirizzo(azienda, null)">← Tutti i vigneti</a></p>
+                        @if (scelto.Avviso is { } av) { <p class="nota bi-avviso">@av</p> }
+                        @if (_storia is null)
+                        {
+                            <p class="aziende-stato" role="status">Carico la storia della previsione…</p>
+                        }
+                        else
+                        {
+                            @foreach (var f in scelto.Fasi.Where(f => TestiPrevisioni.FasiInPagina.Contains(f.Fase)))
+                            {
+                                var cambi = TestiPrevisioni.Cambi(_storia.Giorni, f.Fase);
+                                <h3>@f.Nome: <span class="@TestiPrevisioni.Classe(f)" title="@TestiPrevisioni.Metodo(f)">@TestiPrevisioni.Cella(f)</span></h3>
+                                @if (cambi.Count > 1)
+                                {
+                                    <details>
+                                        <summary>Come è cambiata la previsione (@cambi.Count volte)</summary>
+                                        <ul class="fp-cambi">
+                                            @foreach (var c in cambi)
+                                            {
+                                                <li>@TestiPrevisioni.Data(c.Giorno): @TestiPrevisioni.Cella(new PrevisioneFaseDto(c.Fase, "", 0, c.Stato, c.DataRaggiunta, c.DataPrevista, c.Forbice, null, null))</li>
+                                            }
+                                        </ul>
+                                    </details>
+                                }
+                            }
+                        }
+                    </section>
+                }
+
+                <ul class="fp-vigneti solo-mobile">
+                    @foreach (var v in vigneti)
+                    {
+                        <li>
+                            <a href="@Indirizzo(azienda, v.IdVigneto)">@Nome(v.IdVigneto)</a>
+                            @if (v.Vitigno is { } vit) { <small> · @vit</small> }
+                            <dl>
+                                @foreach (var codice in TestiPrevisioni.FasiInPagina)
+                                {
+                                    var f = v.Fasi.FirstOrDefault(x => x.Fase == codice);
+                                    <dt>@(f?.Nome ?? codice)</dt>
+                                    <dd class="@TestiPrevisioni.Classe(f)">@TestiPrevisioni.Cella(f)</dd>
+                                }
+                            </dl>
+                            @if (v.Avviso is { } av) { <div class="nota">@av</div> }
+                        </li>
+                    }
+                </ul>
+
+                <div class="tabella-scorrevole solo-desktop">
+                    <table class="tabella-report fp-tabella">
+                        <thead>
+                            <tr><th>Vigneto</th><th>Vitigno</th><th>Germogliamento</th><th>Fioritura</th><th>Invaiatura</th><th>Rammollimento</th><th>Note</th></tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var v in vigneti)
+                            {
+                                <tr>
+                                    <th scope="row"><a href="@Indirizzo(azienda, v.IdVigneto)">@Nome(v.IdVigneto)</a></th>
+                                    <td>@v.Vitigno</td>
+                                    @foreach (var codice in TestiPrevisioni.FasiInPagina)
+                                    {
+                                        var f = v.Fasi.FirstOrDefault(x => x.Fase == codice);
+                                        <td class="@TestiPrevisioni.Classe(f)" title="@TestiPrevisioni.Metodo(f)">@TestiPrevisioni.Cella(f)</td>
+                                    }
+                                    <td class="bi-note">@v.Avviso</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+                <details class="bi-come">
+                    <summary>Come è calcolata</summary>
+                    <p class="nota">Ogni notte, per ogni vigneto: meteo osservato del punto meteo più vicino fino a ieri, poi la media degli altri anni
+                        (la previsione meteo a 15 giorni non c'è ancora), rilievi BBCH dell'anno e il modello allenato sugli anni passati
+                        (modello del @_previsioni.Modello). La forbice è il margine entro cui è caduto l'80% delle date nella prova sugli anni 2017-2026:
+                        più la fase è vicina, più è stretta. Il colore verde scuro segna le fasi attese entro 14 giorni.</p>
+                    <p class="nota">Rammollimento e vendemmia sono le fasi meno precise (8-9 giorni di errore medio lontano dalla fase).
+                        Con il punto meteo oltre 20 km la previsione è poco affidabile.</p>
+                </details>
+            }
+        }
+    }
+</div>
+
+@code {
+    [SupplyParameterFromQuery(Name = "azienda")] private int? Azienda { get; set; }
+    [SupplyParameterFromQuery(Name = "vigneto")] private int? Vigneto { get; set; }
+
+    private List<AziendaDto>? _aziende;
+    private PrevisioniAziendaDto? _previsioni;
+    private StatoPrevisioniFenologiaDto? _stato;
+    private StoriaPrevisioniVignetoDto? _storia;
+    private int? _caricata;
+    private Dictionary<int, string> _nomi = [];
+    private string? _errore;
+
+    private string Nome(int id) => _nomi.TryGetValue(id, out var n) ? n : $"Vigneto {id}";
+
+    private static string Indirizzo(int azienda, int? vigneto) =>
+        vigneto is { } v ? $"fenologia?azienda={azienda}&vigneto={v}" : $"fenologia?azienda={azienda}";
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_aziende is null)
+            await CaricaAsync();
+        else if (Azienda != _caricata)
+            await CaricaAziendaAsync();
+        await CaricaStoriaAsync();
+    }
+
+    private async Task CaricaAsync()
+    {
+        _errore = null;
+        try
+        {
+            _aziende = (await AziendeApiClient.GetAziendeAsync()).OrderBy(a => a.Nome).ToList();
+            await CaricaAziendaAsync();
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            Logger.LogWarning("Pagina Previsione delle fasi: aziende non lette ({Messaggio})", ex.Message);
+            _errore = "Non riesco a leggere le aziende, riprova.";
+        }
+    }
+
+    private async Task CaricaAziendaAsync()
+    {
+        _previsioni = null;
+        _storia = null;
+        _caricata = Azienda;
+        if (Azienda is not { } id)
+            return;
+        try
+        {
+            var nomi = VignetiApiClient.GetVignetiPerAziendaAsync(id);
+            _previsioni = await FenologiaApi.GetAziendaAsync(id);
+            if (_previsioni is null)
+            {
+                _errore = "Azienda non trovata.";
+                return;
+            }
+            if (!_previsioni.Pronto)
+                _stato = await FenologiaApi.GetStatoAsync();
+            _nomi = (await nomi).Vigneti.ToDictionary(v => v.Id, v => v.Nome);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            Logger.LogWarning("Pagina Previsione delle fasi: azienda {Azienda} non letta ({Messaggio})", id, ex.Message);
+            _errore = "Non riesco a leggere le previsioni di questa azienda, riprova.";
+        }
+    }
+
+    private async Task CaricaStoriaAsync()
+    {
+        if (Azienda is not { } a || Vigneto is not { } v || _previsioni is not { Pronto: true })
+        {
+            _storia = null;
+            return;
+        }
+        if (_storia?.IdVigneto == v)
+            return;
+        try
+        {
+            _storia = await FenologiaApi.GetStoriaAsync(a, v) ?? new StoriaPrevisioniVignetoDto(v, 0, []);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            Logger.LogWarning("Pagina Previsione delle fasi: storia del vigneto {Vigneto} non letta ({Messaggio})", v, ex.Message);
+            _storia = new StoriaPrevisioniVignetoDto(v, 0, []);
+        }
+    }
+
+    private void CambiaAzienda(string? valore) =>
+        Navigation.NavigateTo(int.TryParse(valore, out var id) ? Indirizzo(id, null) : "fenologia");
+}

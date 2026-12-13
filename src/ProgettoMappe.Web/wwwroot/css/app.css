@@ -4616,6 +4616,20 @@ h1:focus-visible {
 .bi-tabella details { white-space: normal; max-width: 28em; }
 .bi-tabella .bi-note { white-space: normal; min-width: 12em; max-width: 22em; }
 .bi-tabella td.bi-oltre { color: #b52b27; font-weight: 600; }
+
+/* Previsione delle fasi (task #487) */
+.fp-tabella td, .fp-tabella th { white-space: nowrap; }
+.fp-tabella .bi-note { white-space: normal; min-width: 12em; max-width: 22em; }
+.fp-raggiunta { color: var(--ardesia, #5f727f); }
+.fp-vicina { background: #e8f4d6; font-weight: 600; }
+.fp-nessuna { color: #9aa5ad; }
+.fp-vigneti { list-style: none; padding: 0; }
+.fp-vigneti > li { border-bottom: 1px solid #e3e6e8; padding: .6rem 0; }
+.fp-vigneti dl { display: grid; grid-template-columns: auto 1fr; gap: .1rem .8rem; margin: .4rem 0 0; }
+.fp-vigneti dt { color: #5f727f; }
+.fp-vigneti dd { margin: 0; }
+.fp-storia h3 { font-size: 1rem; margin: .8rem 0 .2rem; }
+.fp-cambi { margin: .3rem 0; }
 /* Task #378: riassunto di oggi, schede dei vigneti sul telefono, giorni sopra le caselle, cosa fare. */
 .bi-riassunto { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 8px; }
 .bi-tessera { flex: 1 1 9em; border-radius: 6px; padding: 8px 12px; font-weight: 600; }

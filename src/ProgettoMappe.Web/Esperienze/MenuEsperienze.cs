@@ -54,6 +54,8 @@ public static class MenuEsperienze
         new("avvisi", "Avvisi", "Quello che non va, vigneto per vigneto", V, V, V, Fuori: "/avvisi?azienda={azienda}", FuoriSenzaAzienda: "/avvisi"),
         new("bilancio-idrico", "Bilancio idrico", "Acqua nel suolo e quando irrigare", V, V, V,
             Fuori: "/bilancio-idrico?azienda={azienda}", FuoriSenzaAzienda: "/bilancio-idrico"),
+        new("fenologia", "Previsione delle fasi", "Quando arrivano fioritura, invaiatura e le altre fasi", V, V, V,
+            Fuori: "/fenologia?azienda={azienda}", FuoriSenzaAzienda: "/fenologia", Nota: "task #487"),
         new("bilancio-configurazione", "Configura il bilancio idrico", "Stile del vino, suolo, impianti, irrigazioni", M, N, M,
             Fuori: "/bilancio-idrico/configurazione?azienda={azienda}", FuoriSenzaAzienda: "/bilancio-idrico/configurazione",
             Nota: "abbonati: stile del vino, impianti e irrigazioni; «Per esperti» solo interni"),
@@ -136,7 +138,7 @@ public static class MenuEsperienze
         "Il lavoro: cosa c'è da fare oggi in tutte le aziende che segui.",
         [
             Gruppo("Aziende e vigneti", "🗺", "aziende", "mappa", "vigneti", "galleria", "stampa"),
-            Gruppo("Rilievi e monitoraggio", "🔎", "rilievi", "fallanze", "analisi-uve", "indicatori", "avvisi"),
+            Gruppo("Rilievi e monitoraggio", "🔎", "rilievi", "fenologia", "fallanze", "analisi-uve", "indicatori", "avvisi"),
             Gruppo("Difesa", "🛡", "trattamenti", "bollettini", "linee-difesa", "soglie-trattamenti", "avversita",
                 "irroratrici-azienda", "irroratrici"),
             Gruppo("Nutrizione, acqua e suolo", "🌱", "bilancio-idrico", "bilancio-configurazione", "concimazioni",
@@ -152,7 +154,7 @@ public static class MenuEsperienze
     public static readonly MenuEsperienza Consulenza = new(TipiEsperienza.Consulenza, "Azienda in consulenza", "La mia azienda",
         "Consultazione: com'è la tua azienda, cosa ti consigliamo, i report. Qui si guarda, non si configura.",
         [
-            Gruppo("La mia azienda", "🏡", "mappa", "vigneti", "galleria", "rilievi", "avvisi"),
+            Gruppo("La mia azienda", "🏡", "mappa", "vigneti", "galleria", "rilievi", "fenologia", "avvisi"),
             Gruppo("Difesa", "🛡", "trattamenti", "bollettini", "irroratrici-azienda"),
             Gruppo("Acqua e suolo", "💧", "bilancio-idrico", "concimazioni", "analisi-terreni", "asportazioni"),
             Gruppo("Qualità e vendemmia", "🍇", "indice-bigot", "produzione", "analisi-uve", "fallanze"),
@@ -166,7 +168,7 @@ public static class MenuEsperienze
         [
             Gruppo("In vigna", "✍", "trattamenti", "produzione", "fallanze", "analisi-uve", "analisi-terreni", "galleria"),
             Gruppo("I miei vigneti", "🏡", "vigneti", "mappa", "irroratrici-azienda", "bilancio-configurazione", "concimazioni"),
-            Gruppo("Consulta", "📊", "bilancio-idrico", "indice-bigot", "indice-bigot-cruscotto", "indice-bigot-obiettivi", "indicatori", "avvisi", "bollettini", "linee-difesa",
+            Gruppo("Consulta", "📊", "bilancio-idrico", "fenologia", "indice-bigot", "indice-bigot-cruscotto", "indice-bigot-obiettivi", "indicatori", "avvisi", "bollettini", "linee-difesa",
                 "asportazioni", "rilievi"),
             Gruppo("Report", "📄", "report", "report-settimanale", "report-settimanale-prepara", "report-prepara", "report-meta-stagione", "report-fine-stagione", "report-fine-stagione-2", "report-suolo", "stampa"),
             Gruppo("App e profilo", "📱", "app-suite", "app-potatura", "app-4sprayers", "irroratrici", "account", "guida"),

@@ -45,6 +45,7 @@ M = vede e modifica · V = vede soltanto · — = nascosta (non c'è nel menù).
 | Stampa della mappa | V | V | V | |
 | Avvisi | V | V | V | consulenza/abbonati: solo la propria azienda |
 | Bilancio idrico | V | V | V | |
+| Previsione delle fasi | V | V | V | task #487 |
 | Configura il bilancio idrico | M | — | M | abbonati: stile del vino, impianti, irrigazioni; «Per esperti» solo interni |
 | Indice Bigot | V | V | V | |
 | Obiettivi dell'Indice Bigot (task #419) | M | — | M | predefiniti per tutte le aziende solo dagli interni |

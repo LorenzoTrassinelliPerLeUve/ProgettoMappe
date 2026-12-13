@@ -484,8 +484,9 @@ gancio per l'ECMWF 15 giorni, oggi vuota) → climatologia del punto. Nell'Api: 
 punti `ElaboraMeteo = 1`, `MeteoGiornaliero` `Previsione = 0`, `VistaRilievoBBCH`), punto meteo `CalcoloFenologia.ScegliPunto`,
 giro notturno `Api/Servizi/PrevisioneFenologia` (`Fenologia:OraNotturna` 5, `Fenologia:Modello` = percorsi separati da «;»),
 storico giorno per giorno in SQLite (`ArchivioPrevisioniFenologia`, `Fenologia:Database`), endpoint in
-`PrevisioniFenologiaController` (`api/aziende/{id}/fenologia/previsioni` = dato per bilancio idrico e difesa). Test
-`PrevisioneFenologiaTests`.
+`PrevisioniFenologiaController` (`api/aziende/{id}/fenologia/previsioni` = dato per bilancio idrico e difesa). Web: pagina
+`/fenologia?azienda=&vigneto=` (`PrevisioniFenologia.razor`, `Web/Fenologia/TestiPrevisioni`, voce `fenologia` delle esperienze).
+Test `PrevisioneFenologiaTests`.
 
 **Ultimo rilievo** (task #45, GRANT per colonna del 2026-10-13): `dbo.Rilievo` (IdRilievo,
 Vigneto_IdVigneto, TipoRilievo_idTipoRilievo, IdUtente int NOT NULL, InizioRilievo datetime2 NOT

@@ -43,6 +43,7 @@ builder.Services.AddHttpClient<BilancioIdricoApiClient>(client =>
     ChiaveApi.Configura(client, builder.Configuration);
     client.Timeout = TimeSpan.FromMinutes(3); // «Ricalcola ora» legge da 4Grapes
 });
+builder.Services.AddHttpClient<FenologiaApiClient>(client => ChiaveApi.Configura(client, builder.Configuration));
 builder.Services.AddHttpClient<ProgettoMappe.Web.Portale.PortaleApiClient>(client => ChiaveApi.Configura(client, builder.Configuration));
 // Reportistica (task #416): scelte, commenti e pubblicazioni; pubblicare manda dati e PowerPoint, quindi più tempo.
 builder.Services.AddHttpClient<ReportisticaApiClient>(client =>

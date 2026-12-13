@@ -70,8 +70,15 @@ Come `caratteristiche()` di `04_ml_stagione.py`, con t0 = **ieri** (l'ultimo gio
   `/var/lib/mappe/dati/modello-fenologia.json`, anteprima `~/progetti/mappe/dati/modello-fenologia.json`; nei
   contenitori `/dati/api/modello-fenologia.json` e `/dati/api/fenologia.db`.
 
+## Nel Web (giro 3)
+- Pagina `/fenologia?azienda=` (voce «Fenologia» del menu, voce `fenologia` delle tre esperienze, visibile a tutti):
+  una riga per vigneto con germogliamento, fioritura, invaiatura e rammollimento («30 mag ± 6 gg» o «raggiunta il 6 mag»),
+  in cima chi ha la prossima fase più vicina, in verde le fasi entro 14 giorni, title = come è stata fatta la previsione.
+  La vendemmia resta nei dati ma non in pagina (è una decisione dell'azienda). `&vigneto=` = come è cambiata la previsione
+  di ogni fase giorno per giorno (solo i giorni in cui cambia). Testi in `Web/Fenologia/TestiPrevisioni`, client
+  `Services/FenologiaApiClient`.
+
 ## Cosa resta
-- Pagina nel Web per azienda e vigneto, anteprima (giro 3).
 - Il pacchetto vero: lo produce l'analista con `fenologia/esporta_modello.py` (in questa cartella mancano LightGBM e i dati).
 - ECMWF 15 giorni: quando sarà nel DB, riempire `IngressiFenologia.Previsione` (la #457 è ERA5, storico, non questa).
   Nota: `MeteoGiornaliero` ha anche righe `Previsione = 1` (la previsione già nel DB, fonte da capire): oggi non si usano.

@@ -475,6 +475,12 @@ alta) e le altre fasi con il loro primo giorno. Endpoint `GET api/aziende/{id}/f
 Nel Web `Tematismi/TematismiFenologia`: una classe per codice 0–99 (`SoloSePresente`: in legenda
 solo le fasi presenti, coi nomi dai dati), colori a tappe in `Tematismi:Fenologia` di appsettings
 del Web; **non confrontabile** fra anni (`Tematismo.Confrontabile`) e si apre sull'anno più recente.
+**Previsione delle fasi** (task #487, tutto in `docs/specifiche/fenologia/MAPPE.md`): modello «ML in stagione» dell'analista
+(`docs/specifiche/fenologia/script/04_ml_stagione.py`). Allenato **in Python una volta all'anno** fuori da Mappe
+(`fenologia/esporta_modello.py` → `modello-fenologia.json`, fuori dal repo); Mappe **non allena**: `Infrastructure/Fenologia/`
+legge il pacchetto (`PacchettoFenologia`, alberi LightGBM valutati in C# da `ModelloAlberi`, controllo `ScartoEsempi`) e
+`MotoreFenologia.Prevedi` dà data ± forbice per fase con t0 = ieri; meteo osservato → previsione (`IngressiFenologia.Previsione`,
+gancio per l'ECMWF 15 giorni, oggi vuota) → climatologia del punto. Test `PrevisioneFenologiaTests`.
 
 **Ultimo rilievo** (task #45, GRANT per colonna del 2026-10-13): `dbo.Rilievo` (IdRilievo,
 Vigneto_IdVigneto, TipoRilievo_idTipoRilievo, IdUtente int NOT NULL, InizioRilievo datetime2 NOT

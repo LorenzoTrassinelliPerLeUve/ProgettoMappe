@@ -1,4 +1,6 @@
+using System.Net.Http.Json;
 using System.Text.Json;
+using Microsoft.AspNetCore.Hosting;
 using ProgettoMappe.Infrastructure.Fenologia;
 using Xunit;
 
@@ -132,6 +134,125 @@ public class PrevisioneFenologiaTests
         Assert.Equal(0, p.ScartoEsempi());
         Assert.Equal("Merlot", p.Normalizza("Merlot N."));
         Assert.Equal("Sconosciuto", p.Normalizza(" Sconosciuto "));
+    }
+
+    // --- Giro 2: punto meteo, calcolo su tutti i vigneti, archivio, letture ---
+
+    private static VignetoFenologia V(int id, int ente, double? lat, double? lon, bool punto = false) =>
+        new(id, ente, "Merlot N.", lat, lon, 100, 2010, punto);
+
+    [Fact]
+    public void Punto_SeStessoSeHaDati_AltrimentiIlPiuVicino()
+    {
+        var candidati = new[] { V(7, 1, 46.0, 13.0, true), V(8, 2, 46.1, 13.0, true) };
+        Assert.Equal((7, 0.0), CalcoloFenologia.ScegliPunto(V(7, 1, 46.0, 13.0, true), candidati));
+        var (punto, km) = CalcoloFenologia.ScegliPunto(V(1, 1, 46.09, 13.0), candidati);
+        Assert.Equal(8, punto);
+        Assert.InRange(km!.Value, 1.0, 1.2);                     // 0,01° di latitudine ≈ 1,1 km
+        Assert.Equal((null, null), CalcoloFenologia.ScegliPunto(V(1, 1, null, null), candidati));
+        Assert.Equal((null, null), CalcoloFenologia.ScegliPunto(V(1, 1, 46.0, 13.0), []));
+    }
+
+    [Fact]
+    public void Calcolo_UsaSoloPuntiConDatiRecentiENelPacchetto()
+    {
+        var oggi = new DateOnly(2027, 3, 21);
+        var meteo = new Dictionary<int, List<GiornoMeteo>>
+        {
+            [7] = [new GiornoMeteo(oggi.AddDays(-2), 12, 0)],
+            [8] = [new GiornoMeteo(oggi.AddDays(-60), 12, 0)],   // fermo da due mesi
+            [9] = [new GiornoMeteo(oggi.AddDays(-1), 12, 0)],    // non nel pacchetto
+        };
+        var dati = new DatiFenologia([V(1, 10, 46.01, 13.0), V(2, 10, 46.0, 13.01)],
+            [V(7, 99, 45.5, 13.0, true), V(8, 99, 46.0, 13.0, true), V(9, 99, 46.0, 13.0, true)],
+            new Dictionary<int, List<BbchRilevato>> { [1] = [R(2027, 3, 10, 5)] }, meteo);
+        var righe = CalcoloFenologia.Calcola(Pacchetto(stagione: 10), dati, oggi);
+        Assert.Equal(2, righe.Count);
+        Assert.All(righe, r => Assert.Equal(10, r.IdEnte));
+        Assert.All(righe, r => Assert.Equal(7, r.Previsione.IdPuntoMeteo));
+        Assert.Contains("km", righe[0].Previsione.Avviso);          // il punto 7 è a ~56 km
+    }
+
+    [Fact]
+    public async Task Archivio_SalvaERilegge()
+    {
+        var file = Path.Combine(Path.GetTempPath(), $"fenologia-{Guid.NewGuid():N}.db");
+        try
+        {
+            var archivio = new ArchivioPrevisioniFenologia(file);
+            Assert.Equal((null, null), await archivio.StatoAsync(CancellationToken.None));
+            var p = Pacchetto(stagione: 10);
+            var dati = new DatiFenologia([V(1, 10, 46.0, 13.0), V(2, 11, 46.0, 13.0)], [V(7, 99, 46.0, 13.0, true)],
+                new Dictionary<int, List<BbchRilevato>>(),
+                new Dictionary<int, List<GiornoMeteo>> { [7] = [new GiornoMeteo(new DateOnly(2027, 3, 20), 10, 0)] });
+            foreach (var giorno in new[] { new DateOnly(2027, 3, 20), new DateOnly(2027, 3, 21), new DateOnly(2027, 3, 21) })
+                await archivio.SalvaAsync(giorno, p.CreatoIl, CalcoloFenologia.Calcola(p, dati, giorno), CancellationToken.None);
+            await archivio.SalvaErroreAsync(new DateOnly(2027, 3, 22), p.CreatoIl, "4Grapes non risponde", CancellationToken.None);
+
+            var (ultimo, riuscito) = await archivio.StatoAsync(CancellationToken.None);
+            Assert.Equal("4Grapes non risponde", ultimo!.Errore);
+            Assert.Equal(new DateOnly(2027, 3, 21), riuscito!.Giorno);
+            var azienda = await archivio.AziendaAsync(10, riuscito.Giorno, CancellationToken.None);
+            Assert.Equal(5, azienda.Count);                                         // un vigneto × 5 fasi, una volta sola
+            var dto = ProgettoMappe.Api.Controllers.PrevisioniFenologiaController.PerVigneto(azienda);
+            Assert.Equal(["G09", "F65", "I81", "M85", "V89"], Assert.Single(dto).Fasi.Select(f => f.Fase));
+            var f65 = dto[0].Fasi[1];
+            Assert.Equal(("prevista", new DateOnly(2027, 3, 30), 6), (f65.Stato, f65.DataPrevista, f65.Forbice));
+            var storia = await archivio.StoriaVignetoAsync(10, 1, 2027, CancellationToken.None);
+            Assert.Equal(2, storia.Count(s => s.Fase.Fase == "F65"));               // 20/3 e 21/3
+            Assert.Empty(await archivio.StoriaVignetoAsync(11, 1, 2027, CancellationToken.None)); // vigneto di un'altra azienda
+        }
+        finally
+        {
+            File.Delete(file);
+        }
+    }
+
+    [Fact]
+    public void Letture_RigheSporche()
+    {
+        var t = new System.Data.DataTable();
+        foreach (var c in new[] { "IdVigneto", "IdEnte", "Vitigno", "Latitudine", "Longitudine", "QuotaSLM", "AnnoImpianto",
+                     "ElaboraMeteo", "LatPoligono", "LonPoligono" })
+            t.Columns.Add(c, typeof(object));
+        t.Rows.Add(1, 10, " Merlot N. ", 0m, 0m, 120, 2010, 1, 46.5, 13.5);
+        t.Rows.Add(null, 10, null, null, null, null, null, 0, null, null);
+        using var r = t.CreateDataReader();
+        r.Read();
+        var v = FourGrapesFonteFenologia.LeggiVigneto(r)!;
+        Assert.Equal(("Merlot N.", 46.5, 13.5, true), (v.Vitigno, v.Latitudine, v.Longitudine, v.ElaboraMeteo)); // 0/0 = poligono
+        r.Read();
+        Assert.Null(FourGrapesFonteFenologia.LeggiVigneto(r));
+
+        var m = new System.Data.DataTable();
+        foreach (var c in new[] { "Data", "TemperaturaMin", "TemperaturaMed", "TemperaturaMax", "Precipitazione" })
+            m.Columns.Add(c, typeof(object));
+        m.Rows.Add(new DateTime(2027, 3, 1), 0.0, 0.0, 0.0, 1.5);
+        m.Rows.Add(new DateTime(2027, 3, 2), 4.0, null, 10.0, null);
+        using var rm = m.CreateDataReader();
+        rm.Read();
+        Assert.Equal(new GiornoMeteo(new DateOnly(2027, 3, 1), null, 1.5), FourGrapesFonteFenologia.LeggiMeteo(rm));
+        rm.Read();
+        Assert.Equal(7.0, FourGrapesFonteFenologia.LeggiMeteo(rm)!.Tmed);
+    }
+
+    [Fact]
+    public async Task Api_SenzaQuattroGrapes_RispondeSenzaPrevisioni()
+    {
+        var file = Path.Combine(Path.GetTempPath(), $"fenologia-{Guid.NewGuid():N}.db");
+        await using var api = new Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory<ProgettoMappe.Api.Servizi.ChiaveApiOptions>()
+            .WithWebHostBuilder(b => b.UseSetting("Fenologia:Database", file).UseSetting("ChiaveApi:Valore", ""));
+        var client = api.CreateClient();
+        var stato = await client.GetFromJsonAsync<ProgettoMappe.Contracts.StatoPrevisioniFenologiaDto>("/api/fenologia/previsioni/stato",
+            JsonSerializerOptions.Web);
+        Assert.False(stato!.ModelloPronto);
+        Assert.Equal(System.Net.HttpStatusCode.ServiceUnavailable,
+            (await client.PostAsync("/api/fenologia/previsioni/ricalcola", null)).StatusCode);
+        var azienda = await client.GetAsync("/api/aziende/1/fenologia/previsioni");
+        Assert.True(azienda.IsSuccessStatusCode || azienda.StatusCode == System.Net.HttpStatusCode.NotFound);
+        if (azienda.IsSuccessStatusCode)
+            Assert.False((await azienda.Content.ReadFromJsonAsync<ProgettoMappe.Contracts.PrevisioniAziendaDto>(JsonSerializerOptions.Web))!.Pronto);
+        File.Delete(file);
     }
 
     private static BbchRilevato R(int a, int m, int g, int bbch) => new(new DateOnly(a, m, g), bbch);

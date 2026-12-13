@@ -50,10 +50,28 @@ Come `caratteristiche()` di `04_ml_stagione.py`, con t0 = **ieri** (l'ultimo gio
 - Data stimata della fase raggiunta arrotondata per difetto (`astype(int)` degli script).
 - Nessun controllo che le date previste siano in ordine (fioritura prima dell'invaiatura): il modello è per fase.
 
-## Cosa resta (giri successivi)
-- Lettura da 4Grapes: vigneti del perimetro (vitigno, quota, anno d'impianto, coordinate), rilievi BBCH dell'anno e
-  dell'anno prima (`VistaRilievoBBCH`), meteo osservato del punto (`MeteoGiornaliero`, `Previsione = 0`), punto meteo
-  = il vigneto stesso se ha meteo, altrimenti il più vicino nel pacchetto con dati nell'anno.
-- Calcolo notturno nell'Api, risultati in SQLite, endpoint per azienda e vigneto (anche per bilancio idrico e difesa),
-  pagina nel Web, anteprima.
+## Nell'Api (giro 2)
+- **Letture** (`FourGrapesFonteFenologia`, una volta per tutto il perimetro, solo oggetti già concessi): vigneti non
+  estirpati delle aziende del perimetro e tutti i punti meteo (`ElaboraMeteo = 1`), con nome del vitigno, quota, anno
+  d'impianto e posizione (Latitudine/Longitudine, altrimenti centro del poligono); meteo osservato dei punti da
+  `MeteoGiornaliero` (`Previsione = 0`, dal 1/9 dell'anno prima; Tmin = Tmax = 0 = mancante); rilievi da
+  `VistaRilievoBBCH` dal 1/1 dell'anno prima.
+- **Punto meteo** (`CalcoloFenologia.ScegliPunto`, regola della copertura del dba): il vigneto stesso se è un punto con
+  dati negli ultimi 30 giorni, altrimenti il più vicino fra quelli con dati; solo punti con la climatologia nel pacchetto.
+- **Calcolo** (`Api/Servizi/PrevisioneFenologia`): ogni notte alle `Fenologia:OraNotturna` (5) e all'avvio se oggi manca,
+  anche a comando. Il pacchetto si rilegge quando il file cambia; se gli esempi non tornano non si usa.
+- **Archivio** `ArchivioPrevisioniFenologia` (SQLite `Fenologia:Database`, ripiego `DatabaseRipiego`): `calcoli` (un
+  giro per giorno, con errore) e `previsioni` (giorno × vigneto × fase). Si tengono **tutti i giorni**: storia della
+  previsione e verifica dell'errore a fine stagione.
+- **Endpoint** (`PrevisioniFenologiaController`): `GET api/fenologia/previsioni/stato`, `POST api/fenologia/previsioni/
+  ricalcola` (202 / 409; 503 senza 4Grapes), `GET api/aziende/{id}/fenologia/previsioni` (ultimo giorno calcolato: è il
+  dato per bilancio idrico e difesa), `GET api/aziende/{id}/vigneti/{v}/fenologia/previsioni?anno=` (giorno per giorno).
+- **Configurazione**: `Fenologia:Modello` = uno o più percorsi separati da «;» (vale il primo che esiste): produzione
+  `/var/lib/mappe/dati/modello-fenologia.json`, anteprima `~/progetti/mappe/dati/modello-fenologia.json`; nei
+  contenitori `/dati/api/modello-fenologia.json` e `/dati/api/fenologia.db`.
+
+## Cosa resta
+- Pagina nel Web per azienda e vigneto, anteprima (giro 3).
+- Il pacchetto vero: lo produce l'analista con `fenologia/esporta_modello.py` (in questa cartella mancano LightGBM e i dati).
 - ECMWF 15 giorni: quando sarà nel DB, riempire `IngressiFenologia.Previsione` (la #457 è ERA5, storico, non questa).
+  Nota: `MeteoGiornaliero` ha anche righe `Previsione = 1` (la previsione già nel DB, fonte da capire): oggi non si usano.

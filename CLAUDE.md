@@ -480,7 +480,12 @@ del Web; **non confrontabile** fra anni (`Tematismo.Confrontabile`) e si apre su
 (`fenologia/esporta_modello.py` → `modello-fenologia.json`, fuori dal repo); Mappe **non allena**: `Infrastructure/Fenologia/`
 legge il pacchetto (`PacchettoFenologia`, alberi LightGBM valutati in C# da `ModelloAlberi`, controllo `ScartoEsempi`) e
 `MotoreFenologia.Prevedi` dà data ± forbice per fase con t0 = ieri; meteo osservato → previsione (`IngressiFenologia.Previsione`,
-gancio per l'ECMWF 15 giorni, oggi vuota) → climatologia del punto. Test `PrevisioneFenologiaTests`.
+gancio per l'ECMWF 15 giorni, oggi vuota) → climatologia del punto. Nell'Api: letture `FourGrapesFonteFenologia` (vigneti,
+punti `ElaboraMeteo = 1`, `MeteoGiornaliero` `Previsione = 0`, `VistaRilievoBBCH`), punto meteo `CalcoloFenologia.ScegliPunto`,
+giro notturno `Api/Servizi/PrevisioneFenologia` (`Fenologia:OraNotturna` 5, `Fenologia:Modello` = percorsi separati da «;»),
+storico giorno per giorno in SQLite (`ArchivioPrevisioniFenologia`, `Fenologia:Database`), endpoint in
+`PrevisioniFenologiaController` (`api/aziende/{id}/fenologia/previsioni` = dato per bilancio idrico e difesa). Test
+`PrevisioneFenologiaTests`.
 
 **Ultimo rilievo** (task #45, GRANT per colonna del 2026-10-13): `dbo.Rilievo` (IdRilievo,
 Vigneto_IdVigneto, TipoRilievo_idTipoRilievo, IdUtente int NOT NULL, InizioRilievo datetime2 NOT

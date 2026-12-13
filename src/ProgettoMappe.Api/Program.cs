@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using ProgettoMappe.Infrastructure.BilancioIdrico;
+using ProgettoMappe.Infrastructure.Fenologia;
 using ProgettoMappe.Api.AccessoUnico;
 using ProgettoMappe.Api.Avvisi;
 using ProgettoMappe.Api.Servizi;
@@ -182,6 +183,17 @@ if (!string.IsNullOrWhiteSpace(fourGrapesConnectionString))
         ProgettoMappe.BilancioIdrico.Parametri.Preset(sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<BilancioIdricoOptions>>().Value.Preset)));
     builder.Services.AddSingleton<RicalcoloBilancioIdrico>();
     builder.Services.AddHostedService<AggiornamentoBilancioIdrico>();
+}
+
+// Previsione delle fasi (task #487): pacchetto del modello da Fenologia:Modello, previsioni in un SQLite di Mappe,
+// calcolo ogni notte (Fenologia:OraNotturna) solo con la connessione a 4Grapes.
+builder.Services.Configure<FenologiaOptions>(builder.Configuration.GetSection(FenologiaOptions.Sezione));
+builder.Services.AddSingleton<ArchivioPrevisioniFenologia>();
+if (!string.IsNullOrWhiteSpace(fourGrapesConnectionString))
+{
+    builder.Services.AddSingleton<IFonteFenologia>(new FourGrapesFonteFenologia(fourGrapesConnectionString));
+    builder.Services.AddSingleton<PrevisioneFenologia>();
+    builder.Services.AddHostedService<AggiornamentoPrevisioneFenologia>();
 }
 
 // Vigneti per azienda in memoria per un minuto: elenco/GeoJSON e indici BIGOT fanno una query sola.

@@ -131,6 +131,8 @@ Tutti i valori qui sotto sono **esempi**. I segreti si scrivono solo nelle varia
 | `Disegni__Database` | `/dati/api/filari.db` | Api | Filari disegnati. |
 | `Reportistica__Database` | `/dati/api/reportistica.db` | Api | Reportistica e obiettivi Bigot. |
 | `BilancioIdrico__Database` | `/dati/api/bilancio-idrico.db` | Api | Configurazione e risultati del bilancio idrico. |
+| `Fenologia__Database` | `/dati/api/fenologia.db` | Api | Previsioni delle fasi, una per giorno (task #487). |
+| `Fenologia__Modello` | `/dati/api/modello-fenologia.json` | Api | Pacchetto del modello di fenologia, scritto una volta all'anno dall'analista (`fenologia/esporta_modello.py`); senza, nessuna previsione. |
 | `Avvisi__File` | `/dati/api/avvisi.json` | Api | Avvisi per il boss. |
 | `Posta__Archivio` | `/dati/api/bollettini` | Api | Copia dei bollettini inviati. |
 | `Posta__FileSegreti` | `/dati/segreti/m365-invio.json` | Api | Credenziali Graph. Senza = posta simulata. |

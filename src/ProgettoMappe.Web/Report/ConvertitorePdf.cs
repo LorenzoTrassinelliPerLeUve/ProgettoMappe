@@ -13,6 +13,9 @@ public enum StatoPdf
     Spento,
 }
 
+/// <summary>Una pagina HTML da stampare: il testo e i file che cerca accanto a sé (percorso relativo, per esempio «font/x.ttf»).</summary>
+public sealed record PaginaHtml(string Html, IReadOnlyList<(string Percorso, byte[] Contenuto)> File);
+
 /// <summary>
 /// PDF dei report (task #203): il PowerPoint convertito da LibreOffice senza finestra, così il PDF ha le stesse slide.
 /// LibreOffice è lento sulle tabelle grandi e sul PowerPoint intero di Mirafiore supera i 2 GB di memoria (prove del boss,
@@ -28,6 +31,13 @@ public enum StatoPdf
 ///   <c>systemd-run --user --scope -q -p MemoryMax=1500M soffice</c>. Vuota = PDF spento.</item>
 /// </list>
 /// Ogni conversione usa una cartella temporanea sua (anche per il profilo di LibreOffice, comune ai pezzi) e la cancella alla fine.
+/// <para>
+/// Il report fine stagione 2.0 (task #444, tappa B4) è una pagina HTML del kit di Marco: il PDF lo stampa Chromium senza interfaccia
+/// (<see cref="RichiediHtml"/>, stessa coda e stessa cache), come lo script stampa-pdf.ps1 del kit. <c>Report:Chromium</c> è la riga di
+/// comando (vuota = spento); il programma può essere scritto con «~/» e con un «*» nei nomi (<see cref="TrovaProgramma"/>), così
+/// sull'anteprima si usa il Chromium di Playwright (<c>~/.cache/ms-playwright/chromium-*/chrome-linux64/chrome</c>) senza scrivere la
+/// versione. Nel contenitore è il Chromium dell'immagine.
+/// </para>
 /// </summary>
 public sealed class ConvertitorePdf
 {
@@ -44,6 +54,7 @@ public sealed class ConvertitorePdf
     private static readonly XNamespace P = "http://schemas.openxmlformats.org/presentationml/2006/main";
 
     private readonly string[] _comando;
+    private readonly string[] _chromium;
     private readonly string[] _unisci;
     private readonly int _slidePerPezzo;
     private readonly string _cartella;
@@ -59,14 +70,28 @@ public sealed class ConvertitorePdf
             CartellaScrivibile(configurazione["Report:CartellaPdf"], logger),
             LimitePredefinito, logger,
             configurazione["Report:Pdfunite"] is { Length: > 0 } u ? u : "pdfunite",
-            configurazione.GetValue("Report:SlidePerPezzo", SlidePerPezzoPredefinite))
+            configurazione.GetValue("Report:SlidePerPezzo", SlidePerPezzoPredefinite),
+            configurazione["Report:Chromium"] ?? "")
     {
     }
 
     public ConvertitorePdf(string comando, string cartella, TimeSpan limite, ILogger<ConvertitorePdf> logger,
-        string unisci = "pdfunite", int slidePerPezzo = SlidePerPezzoPredefinite)
+        string unisci = "pdfunite", int slidePerPezzo = SlidePerPezzoPredefinite, string chromium = "")
     {
         _comando = Dividi(comando);
+        _chromium = Dividi(chromium);
+        if (_chromium.Length > 0)
+        {
+            if (TrovaProgramma(_chromium[0]) is { } trovato)
+            {
+                _chromium[0] = trovato;
+            }
+            else
+            {
+                logger.LogWarning("Chromium per i PDF non trovato ({Programma}): PDF del report 2.0 spento", _chromium[0]);
+                _chromium = [];
+            }
+        }
         _unisci = Dividi(unisci);
         _slidePerPezzo = slidePerPezzo > 0 ? slidePerPezzo : SlidePerPezzoPredefinite;
         _cartella = cartella;
@@ -105,6 +130,51 @@ public sealed class ConvertitorePdf
 
     public bool Acceso => _comando.Length > 0;
 
+    /// <summary>Chromium configurato e trovato: si possono stampare le pagine HTML (<see cref="RichiediHtml"/>).</summary>
+    public bool AccesoHtml => _chromium.Length > 0;
+
+    /// <summary>
+    /// Il programma da lanciare: un nome senza «/» resta com'è (lo cerca il sistema nel PATH); un percorso può cominciare con «~/» (la
+    /// cartella di casa) e avere un «*» nei nomi delle cartelle o del file: vince l'ultimo in ordine di nome (la versione più nuova di
+    /// Playwright). Null se il percorso non porta a un file.
+    /// </summary>
+    public static string? TrovaProgramma(string programma, string? casa = null)
+    {
+        if (!programma.Contains('/'))
+        {
+            return programma;
+        }
+        if (programma.StartsWith("~/", StringComparison.Ordinal))
+        {
+            programma = Path.Combine(casa ?? Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), programma[2..]);
+        }
+        if (!programma.Contains('*'))
+        {
+            return File.Exists(programma) ? programma : null;
+        }
+        var pezzi = programma.Split('/', StringSplitOptions.RemoveEmptyEntries);
+        var trovati = new List<string> { programma.StartsWith('/') ? "/" : "." };
+        for (var i = 0; i < pezzi.Length && trovati.Count > 0; i++)
+        {
+            var pezzo = pezzi[i];
+            var ultimo = i == pezzi.Length - 1;
+            trovati = trovati.SelectMany(cartella =>
+            {
+                try
+                {
+                    return pezzo.Contains('*')
+                        ? (ultimo ? Directory.GetFiles(cartella, pezzo) : Directory.GetDirectories(cartella, pezzo))
+                        : [Path.Combine(cartella, pezzo)];
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    return [];
+                }
+            }).Where(p => ultimo ? File.Exists(p) : Directory.Exists(p)).ToList();
+        }
+        return trovati.Order(StringComparer.Ordinal).LastOrDefault();
+    }
+
     /// <summary>Il file della cache per una chiave (lettere, cifre e trattini; il resto diventa «_»).</summary>
     private string File_(string chiave) =>
         Path.Combine(_cartella, string.Concat(chiave.Select(c => char.IsLetterOrDigit(c) || c == '-' ? c : '_')) + ".pdf");
@@ -134,6 +204,39 @@ public sealed class ConvertitorePdf
             return (StatoPdf.Spento, null);
         }
         var contenuto = pptx();
+        return Accoda(chiave, file, () => DaPptxAsync(contenuto));
+    }
+
+    /// <summary>
+    /// Come <see cref="Richiedi"/>, per una pagina HTML stampata da Chromium (<see cref="DaHtmlAsync"/>): spento senza
+    /// <c>Report:Chromium</c>. La pagina si prepara solo se il PDF non è già nella cache.
+    /// </summary>
+    public (StatoPdf Stato, byte[]? Pdf) RichiediHtml(string chiave, Func<PaginaHtml> pagina)
+    {
+        if (!AccesoHtml)
+        {
+            return (StatoPdf.Spento, null);
+        }
+        var file = File_(chiave);
+        if (File.Exists(file))
+        {
+            return (StatoPdf.Pronto, File.ReadAllBytes(file));
+        }
+        if (_inCorso.ContainsKey(chiave))
+        {
+            return (StatoPdf.InPreparazione, null);
+        }
+        if (_falliti.TryGetValue(chiave, out var quando) && DateTimeOffset.UtcNow - quando < AttesaDopoErrore)
+        {
+            return (StatoPdf.Spento, null);
+        }
+        var contenuto = pagina();
+        return Accoda(chiave, file, () => DaHtmlAsync(contenuto));
+    }
+
+    /// <summary>Mette la conversione in coda (una alla volta) e salva il PDF nella cache; risponde subito.</summary>
+    private (StatoPdf Stato, byte[]? Pdf) Accoda(string chiave, string file, Func<Task<byte[]?>> converti)
+    {
         _inCorso.TryAdd(chiave, Task.Run(async () =>
         {
             try
@@ -141,7 +244,7 @@ public sealed class ConvertitorePdf
                 await _uno.WaitAsync();
                 try
                 {
-                    if (await DaPptxAsync(contenuto) is { } pdf)
+                    if (await converti() is { } pdf)
                     {
                         Directory.CreateDirectory(_cartella);
                         var temporaneo = file + ".tmp";
@@ -323,6 +426,77 @@ public sealed class ConvertitorePdf
             catch (IOException)
             {
                 // Una cartella temporanea rimasta non è un problema: la ripulisce il sistema.
+            }
+        }
+    }
+
+    /// <summary>Quanto Chromium lascia girare gli script della pagina prima di stampare (i grafici del kit si disegnano all'apertura).</summary>
+    public const int AttesaPaginaMs = 20000;
+
+    /// <summary>
+    /// Il PDF di una pagina HTML: la pagina e i suoi file (caratteri, immagini) in una cartella temporanea, aperta da Chromium senza
+    /// interfaccia con «?stampa» (il kit mette una slide per pagina, 1600 x 900) e stampata con le opzioni di stampa-pdf.ps1 del kit.
+    /// Null se Chromium manca, non risponde entro <see cref="Limite"/> o non scrive il file.
+    /// </summary>
+    public async Task<byte[]?> DaHtmlAsync(PaginaHtml pagina, CancellationToken ct = default)
+    {
+        if (!AccesoHtml)
+        {
+            return null;
+        }
+        var cartella = Directory.CreateTempSubdirectory("mappe-pdf-").FullName;
+        using var limite = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        limite.CancelAfter(Limite);
+        var inizio = Stopwatch.StartNew();
+        try
+        {
+            var html = Path.Combine(cartella, "report.html");
+            await File.WriteAllTextAsync(html, pagina.Html, ct);
+            foreach (var (percorso, contenuto) in pagina.File)
+            {
+                var destinazione = Path.GetFullPath(Path.Combine(cartella, percorso));
+                if (!destinazione.StartsWith(cartella + Path.DirectorySeparatorChar, StringComparison.Ordinal))
+                {
+                    continue;
+                }
+                Directory.CreateDirectory(Path.GetDirectoryName(destinazione)!);
+                await File.WriteAllBytesAsync(destinazione, contenuto, ct);
+            }
+            var uscita = Path.Combine(cartella, "report.pdf");
+            var esito = await EseguiAsync(_chromium,
+                [
+                    "--headless", "--disable-gpu", "--disable-dev-shm-usage", "--no-first-run", "--no-pdf-header-footer",
+                    "--run-all-compositor-stages-before-draw", $"--virtual-time-budget={AttesaPaginaMs}",
+                    $"--user-data-dir={Path.Combine(cartella, "profilo")}", $"--print-to-pdf={uscita}",
+                    new Uri(html).AbsoluteUri + "?stampa",
+                ], cartella, limite.Token, ct);
+            if (esito is null)
+            {
+                return null;
+            }
+            if (esito.Value.Codice != 0 || !File.Exists(uscita))
+            {
+                _logger.LogWarning("Stampa in PDF di Chromium non riuscita (codice {Codice}): {Errori}", esito.Value.Codice,
+                    esito.Value.Errori.Length > 2000 ? esito.Value.Errori[^2000..] : esito.Value.Errori);
+                return null;
+            }
+            _logger.LogInformation("PDF stampato da Chromium in {Secondi:0} s", inizio.Elapsed.TotalSeconds);
+            return await File.ReadAllBytesAsync(uscita, ct);
+        }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or IOException or UnauthorizedAccessException)
+        {
+            _logger.LogWarning("Stampa in PDF non possibile ({Tipo}: {Messaggio})", ex.GetType().Name, ex.Message);
+            return null;
+        }
+        finally
+        {
+            try
+            {
+                Directory.Delete(cartella, recursive: true);
+            }
+            catch (IOException)
+            {
+                // Come sopra: la ripulisce il sistema.
             }
         }
     }

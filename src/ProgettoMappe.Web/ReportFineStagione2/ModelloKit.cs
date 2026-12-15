@@ -81,6 +81,16 @@ public sealed partial class ModelloKit
         return (memoria.ToArray(), tipo);
     }
 
+    /// <summary>Tutti i caratteri e le immagini del kit con il percorso relativo («font/…», «img/…»): accanto al report da stampare.</summary>
+    public static IReadOnlyList<(string Percorso, byte[] Contenuto)> FileAccanto() =>
+        new[] { "font", "img" }.SelectMany(cartella => typeof(ModelloKit).Assembly.GetManifestResourceNames()
+                .Where(r => r.StartsWith($"ProgettoMappe.Web.rfs2.{cartella}.", StringComparison.Ordinal))
+                .Select(r => r[$"ProgettoMappe.Web.rfs2.{cartella}.".Length..])
+                .Select(nome => (Percorso: cartella + "/" + nome, File: FileKit(cartella, nome))))
+            .Where(f => f.File is not null)
+            .Select(f => (f.Percorso, f.File!.Value.Contenuto))
+            .ToList();
+
     /// <summary>Le slide del modello con quel numero (di solito una; cinque per la 57).</summary>
     public IReadOnlyList<SlideKit> Di(int numero) => Slide.Where(s => s.Numero == numero).ToList();
 

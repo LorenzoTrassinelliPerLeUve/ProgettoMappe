@@ -32,9 +32,16 @@ skill report-fine-stagione, versione 03/12/2026). Richiesta e tappe: `~/progetti
   versione per modifica. Solo chi è entrato (non il client di servizio del boss). Il file scaricato le rimette ma non salva.
 - **B2, da fare**: foto del consulente (copertina e riquadri `foto segnaposto`): caricamento e archivio nell'Api.
 - **B3, da fare**: pubblicazione congelata al cliente (oggi la reportistica pubblica un PowerPoint: va accettato l'HTML).
-- **B4, da fare**: PDF dal server con Chrome senza interfaccia. L'immagine del Web è Ubuntu, dove Chromium c'è solo come snap
-  (non va nei contenitori): serve «Chrome for Testing» scaricato a versione fissa nel Dockerfile. Rilascio di infrastruttura,
-  prima in anteprima (sulla macchina dell'anteprima Chrome non c'è).
+- **B4, fatta (da provare in anteprima)**: `/report-fine-stagione-2/{azienda}/{annata}/pdf` (pulsante «Scarica il PDF» in Prepara,
+  oppure `/report-fine-stagione-2/report?…&pdf=true`). La stessa pagina, con le correzioni salvate, scritta in una cartella
+  temporanea con `font/` e `img/` del kit e stampata da Chromium senza interfaccia con `?stampa` e le opzioni di stampa-pdf.ps1
+  (`ConvertitorePdf.RichiediHtml`/`DaHtmlAsync`): mai dentro la richiesta, coda da uno e cache dei PDF, chiave = impronta della
+  pagina. `Report:Chromium` del Web = riga di comando (vuota o programma non trovato = PDF spento, 503 con «stampa dal browser»).
+  Anteprima: il Chromium di Playwright, `~/.cache/ms-playwright/chromium-*/chrome-linux64/chrome --no-sandbox` (vince la versione
+  più nuova). Contenitore: su Ubuntu `chromium` è uno snap, quindi `Dockerfile.web` scarica la shell senza interfaccia di Chrome for
+  Testing alla stessa versione (build arg `CHROME_VERSIONE`, oggi 153.0.8010.12) e la mette come `chromium`. `--no-sandbox`: la pagina
+  è nostra, e senza i namespace utente (contenitori, AppArmor di Ubuntu) Chrome non parte. Nel recinto Chromium non si può lanciare:
+  la prova vera è in anteprima. Rilascio di infrastruttura (immagine più grande), solo con il ✅.
 
 ## Indirizzi (Web)
 - `/report-fine-stagione-2/report?azienda=ID&annata=AAAA` rimanda a `/report-fine-stagione-2/ID/AAAA/Report fine stagione AAAA.html`,
@@ -43,6 +50,7 @@ skill report-fine-stagione, versione 03/12/2026). Richiesta e tappe: `~/progetti
 - `/report-fine-stagione-2/ID/AAAA/font/…` e `/img/…`: caratteri e immagini del kit (il modello li cerca accanto a sé).
 - Nel report funzionano i tasti del kit: frecce, F, N (note), E (modifica dei testi, Ctrl+S scarica il file corretto),
   `?stampa` + Ctrl+P per il PDF.
+- `/report-fine-stagione-2/ID/AAAA/pdf`: il PDF stampato dal server (`&slide=` come sopra; 202 «in preparazione» finché non è pronto).
 
 ## Tappe
 1. Mappatura: `mappatura.md`. Fatta.

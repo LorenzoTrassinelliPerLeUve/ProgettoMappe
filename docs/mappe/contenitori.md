@@ -143,6 +143,7 @@ Tutti i valori qui sotto sono **esempi**. I segreti si scrivono solo nelle varia
 | `Accesso__AccessoUnico__FileSegreti` | `/dati/accesso/accesso-app.json` | Web | Lo stesso file: segreto del client `mappe`. |
 | `Report__Soffice` | `soffice` | Web | LibreOffice. Vuoto = PDF spento. |
 | `Report__Pdfunite` | `pdfunite` | Web | Unisce i PDF a pezzi. |
+| `Report__Chromium` | `chromium --no-sandbox` | Web | Chrome for Testing senza interfaccia (build arg `CHROME_VERSIONE`) per il PDF del report fine stagione 2.0. Vuoto = PDF spento. |
 | `Report__CartellaPdf` | `/dati/pdf` | Web | Cache dei PDF. |
 | `DataProtection__Cartella` | `/dati/chiavi-web` | Web | Chiavi di cookie e antiforgery. |
 | `IndiceBigot__VeritaQlik` | (vuota) | Web | La verità di Qlik della pagina di parità non c'è in produzione. |

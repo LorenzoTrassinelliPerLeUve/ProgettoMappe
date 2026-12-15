@@ -245,7 +245,10 @@ Difesa e rame (54 interventi, 55 rame per ettaro, 57 quantità) in `SlideDifesa2
 (`LeggiDifesaAsync`, `GET …/report-fine-stagione/difesa`): solo trattamenti **visibili**, suggeriti segnalati con «*», un prodotto
 una volta per trattamento, liquidi 1 l = 1 kg (Marco). Opzione B (15/12): correzioni del tasto E salvate in Mappe per slide
 (`CorrezioniTesti`, commenti `rfs2.testi.N`, POST `…/{azienda}/{annata}/correzioni`; script di Mappe prima delle funzioni del kit,
-selettore uguale al kit: test `Correzioni_StessoSelettoreDelKit`); foto, pubblicazione e PDF dal server in `LEGGIMI.md` (B2-B4).
+selettore uguale al kit: test `Correzioni_StessoSelettoreDelKit`). PDF dal server (B4): `…/{azienda}/{annata}/pdf`, la pagina
+stampata da Chromium con `?stampa` (`ConvertitorePdf.RichiediHtml`, stessa coda e cache; `Report:Chromium` del Web, «~/» e «*» nel
+percorso: in anteprima il Chromium di Playwright, nel contenitore Chrome for Testing a versione fissa perché su Ubuntu `chromium` è
+uno snap). Foto e pubblicazione in `LEGGIMI.md` (B2-B3).
 Test `ReportFineStagione2Tests`; prova contro i report di Marco in `prova-esempi.md` (i report d'esempio sono dati dei clienti:
 **mai** copiarli nel repo; `ReportFineStagione2EsempiTests` li legge dove sono, con `MAPPE_RFS_SNAPSHOT`).
 

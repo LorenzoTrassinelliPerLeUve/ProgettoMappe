@@ -382,8 +382,9 @@ app.MapGet("/report-fine-stagione/{formato:regex(^(powerpoint|pdf)$)}", async (s
 // {nome}.html»: il tasto E del kit salva le correzioni nel browser con il percorso come chiave (con un percorso comune la correzione
 // di un'azienda ricomparirebbe in un'altra, sui testi d'esempio uguali) e Ctrl+S usa l'ultimo pezzo come nome del file. Caratteri e
 // immagini del kit accanto al report (il modello li cerca in font/ e img/).
-app.MapGet("/report-fine-stagione-2/report", (int azienda, int annata, string? slide, bool? scarica) =>
-    Results.Redirect($"/report-fine-stagione-2/{azienda}/{annata}/{Uri.EscapeDataString(ProgettoMappe.Web.ReportFineStagione2.ReportFineStagione2.NomePagina(annata))}" +
+app.MapGet("/report-fine-stagione-2/report", (int azienda, int annata, string? slide, bool? scarica, bool? pdf) =>
+    Results.Redirect($"/report-fine-stagione-2/{azienda}/{annata}/" +
+        (pdf == true ? "pdf" : Uri.EscapeDataString(ProgettoMappe.Web.ReportFineStagione2.ReportFineStagione2.NomePagina(annata))) +
         (string.IsNullOrWhiteSpace(slide) && scarica != true ? "" : "?" + string.Join("&", new[]
         {
             string.IsNullOrWhiteSpace(slide) ? null : "slide=" + Uri.EscapeDataString(slide),
@@ -421,38 +422,51 @@ app.MapGet("/report-fine-stagione-2/{azienda:int}/{annata:int}/{pagina}", async 
     {
         if (!pagina.EndsWith(".html", StringComparison.OrdinalIgnoreCase) || annata is < 2000 or > 2100)
             return Results.NotFound();
-        if ((await aziende.GetAziendeAsync(ct)).FirstOrDefault(a => a.Id == azienda) is not { } scelta)
-            return Results.NotFound("Azienda non disponibile.");
-        var meteo = await api.GetMeteoReportFineStagioneAsync(azienda, ct);
-        var campo = await api.GetCampoReportFineStagioneAsync(azienda, ct);
-        var indice = await api.GetIndiceBigotReportAsync(azienda, ct);
-        var dati = new ProgettoMappe.Web.ReportFineStagione.DatiFineStagione(scelta.Nome, annata, meteo, campo, indice);
-        IEnumerable<int>? scelte = string.IsNullOrWhiteSpace(slide) ? null
-            : slide.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-                .Select(s => int.TryParse(s, out var n) ? n : 0).Where(n => n is >= 1 and <= 83).ToList();
-        var adesso = DateTimeOffset.UtcNow;
-        // Le scelte del consulente (slide, periodo, stazione) dalla pagina «Prepara»; slide= nell'indirizzo le scavalca.
-        var impostazioni = await ProgettoMappe.Web.ReportFineStagione2.ReportFineStagione2.ImpostazioniAsync(reportistica, azienda, annata, logger, ct);
-        var censimenti = await ProgettoMappe.Web.ReportFineStagione2.CensimentiEsca.LeggiAsync(api, azienda, annata, ct);
-        var difesa = await api.GetDifesaReportFineStagioneAsync(azienda, ct);
-        var html = ProgettoMappe.Web.ReportFineStagione2.ReportFineStagione2.Crea(dati, scelte, "", adesso, null, impostazioni, censimenti, difesa);
-        // Opzione B (15/12): le correzioni del tasto E salvate in Mappe; si salvano solo da chi è entrato (non dal client di servizio).
-        var correzioni = await ProgettoMappe.Web.ReportFineStagione2.CorrezioniTesti.LeggiAsync(reportistica, azienda, annata, ct)
-            ?? new Dictionary<string, string>();
+        // Opzione B (15/12): le correzioni del tasto E si salvano in Mappe solo da chi è entrato (non dal client di servizio).
         var puoSalvare = contesto.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier) is not null
             && contesto.User.FindFirst(AccessoServizio.ClaimVia) is null;
-        html = ProgettoMappe.Web.ReportFineStagione2.CorrezioniTesti.Inserisci(html, ProgettoMappe.Web.ReportFineStagione2.CorrezioniTesti.Script(
-            puoSalvare ? $"/report-fine-stagione-2/{azienda}/{annata}/correzioni" : null, correzioni));
+        if (await CreaReport2Async(azienda, annata, slide, puoSalvare, api, aziende, reportistica, logger, ct) is not { } report)
+            return Results.NotFound("Azienda non disponibile.");
         if (scarica == true)
-            return Results.File(System.Text.Encoding.UTF8.GetBytes(html), "text/html; charset=utf-8",
-                ProgettoMappe.Web.ReportFineStagione2.ReportFineStagione2.NomeFile(scelta.Nome, annata, adesso));
-        return Results.Content(html, "text/html; charset=utf-8");
+            return Results.File(System.Text.Encoding.UTF8.GetBytes(report.Html), "text/html; charset=utf-8", report.NomeFile);
+        return Results.Content(report.Html, "text/html; charset=utf-8");
     }
     catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException && !ct.IsCancellationRequested)
     {
         logger.LogWarning("Report fine stagione 2.0 dell'azienda {AziendaId} non riuscito ({Tipo}: {Messaggio})",
             azienda, ex.GetType().Name, ex.Message);
         return Results.Problem("Non riesco a preparare il report adesso, riprova tra poco.", statusCode: StatusCodes.Status502BadGateway);
+    }
+});
+// Il PDF del report 2.0 (opzione B, tappa B4): la stessa pagina, correzioni comprese, stampata da Chromium (Report:Chromium) in coda e
+// in cache come gli altri PDF; la chiave è l'impronta della pagina, quindi cambia con i dati, le slide scelte e le correzioni.
+app.MapGet("/report-fine-stagione-2/{azienda:int}/{annata:int}/pdf", async (int azienda, int annata, string? slide,
+    VignetiApiClient api, AziendeApiClient aziende, ReportisticaApiClient reportistica, ProgettoMappe.Web.Report.ConvertitorePdf pdf,
+    ILogger<Program> logger, CancellationToken ct) =>
+{
+    try
+    {
+        if (annata is < 2000 or > 2100)
+            return Results.NotFound();
+        if (!pdf.AccesoHtml)
+            return Results.Problem("Il PDF dal server non è acceso qui: apri il report con ?stampa e stampa dal browser.",
+                statusCode: StatusCodes.Status503ServiceUnavailable);
+        if (await CreaReport2Async(azienda, annata, slide, false, api, aziende, reportistica, logger, ct) is not { } report)
+            return Results.NotFound("Azienda non disponibile.");
+        var impronta = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(report.Html)))[..16];
+        var (stato, file) = pdf.RichiediHtml($"rfs2-{azienda}-{annata}-{impronta}",
+            () => new ProgettoMappe.Web.Report.PaginaHtml(report.Html, ProgettoMappe.Web.ReportFineStagione2.ModelloKit.FileAccanto()));
+        return stato == ProgettoMappe.Web.Report.StatoPdf.Spento
+            ? Results.Problem("Il PDF non si può preparare adesso: apri il report con ?stampa e stampa dal browser.",
+                statusCode: StatusCodes.Status503ServiceUnavailable)
+            : RispostaPdf(stato, file, Path.ChangeExtension(report.NomeFile, ".pdf"),
+                "Il PDF è in preparazione: questa pagina si ricarica da sola fra 30 secondi.");
+    }
+    catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException && !ct.IsCancellationRequested)
+    {
+        logger.LogWarning("PDF del report fine stagione 2.0 dell'azienda {AziendaId} non riuscito ({Tipo}: {Messaggio})",
+            azienda, ex.GetType().Name, ex.Message);
+        return Results.Problem("Non riesco a preparare il file adesso, riprova tra poco.", statusCode: StatusCodes.Status502BadGateway);
     }
 });
 app.MapGet("/report-fine-stagione-2/{cartella:regex(^(font|img)$)}/{nome}", (string cartella, string nome) =>
@@ -633,6 +647,33 @@ app.MapGet("/report-analisi-suolo/powerpoint", async (int azienda, int? anno, st
         return Results.Problem("Non riesco a preparare il file adesso, riprova tra poco.", statusCode: StatusCodes.Status502BadGateway);
     }
 });
+
+// Il report fine stagione 2.0 (task #444) con le correzioni salvate in Mappe; null se l'azienda non c'è. salvaCorrezioni = lo script
+// manda al server le correzioni nuove (solo per chi è entrato; mai nel PDF).
+static async Task<(string Html, string NomeFile)?> CreaReport2Async(int azienda, int annata, string? slide, bool salvaCorrezioni,
+    VignetiApiClient api, AziendeApiClient aziende, ReportisticaApiClient reportistica, ILogger logger, CancellationToken ct)
+{
+    if ((await aziende.GetAziendeAsync(ct)).FirstOrDefault(a => a.Id == azienda) is not { } scelta)
+        return null;
+    var meteo = await api.GetMeteoReportFineStagioneAsync(azienda, ct);
+    var campo = await api.GetCampoReportFineStagioneAsync(azienda, ct);
+    var indice = await api.GetIndiceBigotReportAsync(azienda, ct);
+    var dati = new ProgettoMappe.Web.ReportFineStagione.DatiFineStagione(scelta.Nome, annata, meteo, campo, indice);
+    IEnumerable<int>? scelte = string.IsNullOrWhiteSpace(slide) ? null
+        : slide.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(s => int.TryParse(s, out var n) ? n : 0).Where(n => n is >= 1 and <= 83).ToList();
+    var adesso = DateTimeOffset.UtcNow;
+    // Le scelte del consulente (slide, periodo, stazione) dalla pagina «Prepara»; slide= nell'indirizzo le scavalca.
+    var impostazioni = await ProgettoMappe.Web.ReportFineStagione2.ReportFineStagione2.ImpostazioniAsync(reportistica, azienda, annata, logger, ct);
+    var censimenti = await ProgettoMappe.Web.ReportFineStagione2.CensimentiEsca.LeggiAsync(api, azienda, annata, ct);
+    var difesa = await api.GetDifesaReportFineStagioneAsync(azienda, ct);
+    var html = ProgettoMappe.Web.ReportFineStagione2.ReportFineStagione2.Crea(dati, scelte, "", adesso, null, impostazioni, censimenti, difesa);
+    var correzioni = await ProgettoMappe.Web.ReportFineStagione2.CorrezioniTesti.LeggiAsync(reportistica, azienda, annata, ct)
+        ?? new Dictionary<string, string>();
+    html = ProgettoMappe.Web.ReportFineStagione2.CorrezioniTesti.Inserisci(html, ProgettoMappe.Web.ReportFineStagione2.CorrezioniTesti.Script(
+        salvaCorrezioni ? $"/report-fine-stagione-2/{azienda}/{annata}/correzioni" : null, correzioni));
+    return (html, ProgettoMappe.Web.ReportFineStagione2.ReportFineStagione2.NomeFile(scelta.Nome, annata, adesso));
+}
 
 // La risposta di un PDF dalla coda dei report: il file, la pagina «in preparazione» che si ricarica, o 503.
 static IResult RispostaPdf(ProgettoMappe.Web.Report.StatoPdf stato, byte[]? file, string nome, string attesa) => stato switch

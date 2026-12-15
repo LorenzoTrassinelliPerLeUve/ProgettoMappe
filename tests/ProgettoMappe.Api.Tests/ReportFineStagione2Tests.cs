@@ -21,6 +21,63 @@ public class ReportFineStagione2Tests
     }
 
     [Fact]
+    public void Pdf_ChromiumTrovatoConAsterisco_VinceLaVersionePiuNuova()
+    {
+        var casa = Directory.CreateTempSubdirectory("rfs2-chromium-").FullName;
+        try
+        {
+            foreach (var versione in new[] { "chromium-1200", "chromium-1243" })
+            {
+                Directory.CreateDirectory(Path.Combine(casa, ".cache/ms-playwright", versione, "chrome-linux64"));
+                File.WriteAllText(Path.Combine(casa, ".cache/ms-playwright", versione, "chrome-linux64/chrome"), "");
+            }
+            Directory.CreateDirectory(Path.Combine(casa, ".cache/ms-playwright/chromium-1300"));
+
+            Assert.Equal(Path.Combine(casa, ".cache/ms-playwright/chromium-1243/chrome-linux64/chrome"),
+                ProgettoMappe.Web.Report.ConvertitorePdf.TrovaProgramma("~/.cache/ms-playwright/chromium-*/chrome-linux64/chrome", casa));
+            Assert.Null(ProgettoMappe.Web.Report.ConvertitorePdf.TrovaProgramma("~/.cache/altro-*/chrome", casa));
+            Assert.Equal("chromium", ProgettoMappe.Web.Report.ConvertitorePdf.TrovaProgramma("chromium", casa));
+        }
+        finally
+        {
+            Directory.Delete(casa, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task Pdf_PaginaStampataDaChromium_ConStampaEFileDelKit()
+    {
+        var cartella = Directory.CreateTempSubdirectory("rfs2-pdf-").FullName;
+        try
+        {
+            // «Chromium» finto: scrive nel PDF l'indirizzo aperto e se accanto alla pagina ci sono i caratteri del kit.
+            var finto = Path.Combine(cartella, "chrome");
+            File.WriteAllText(finto, "#!/bin/sh\nfor a; do case $a in --print-to-pdf=*) out=${a#--print-to-pdf=};; esac; u=$a; done\n" +
+                                     "d=${u#file://}; d=${d%/report.html*}; f=no; [ -f \"$d/font/Montserrat-Bold.ttf\" ] && f=si\n" +
+                                     "printf '%s %s %s' \"$1\" \"${u##*/}\" \"$f\" > \"$out\"\n");
+            File.SetUnixFileMode(finto, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+            var registro = Microsoft.Extensions.Logging.Abstractions.NullLogger<ProgettoMappe.Web.Report.ConvertitorePdf>.Instance;
+            var convertitore = new ProgettoMappe.Web.Report.ConvertitorePdf("", cartella, TimeSpan.FromSeconds(30), registro,
+                chromium: finto + " --no-sandbox");
+
+            var pdf = await convertitore.DaHtmlAsync(new ProgettoMappe.Web.Report.PaginaHtml("<p>prova</p>", ModelloKit.FileAccanto()));
+
+            Assert.Equal("--no-sandbox report.html?stampa si", System.Text.Encoding.UTF8.GetString(pdf!));
+            Assert.Contains(ModelloKit.FileAccanto(), f => f.Percorso == "img/logo-perleuve-marchio.png");
+            // Senza Chromium (o non trovato) il PDF è spento; il PDF del PowerPoint no.
+            var senza = new ProgettoMappe.Web.Report.ConvertitorePdf("soffice", cartella, TimeSpan.FromSeconds(5), registro,
+                chromium: "/non/esiste/chrome");
+            Assert.False(senza.AccesoHtml);
+            Assert.True(senza.Acceso);
+            Assert.Equal(ProgettoMappe.Web.Report.StatoPdf.Spento, senza.RichiediHtml("x", () => throw new InvalidOperationException()).Stato);
+        }
+        finally
+        {
+            Directory.Delete(cartella, recursive: true);
+        }
+    }
+
+    [Fact]
     public void Ordine_EscaDopoLeFallanze()
     {
         int[] scelte = [52, 38, 49, 37, 36, 50];

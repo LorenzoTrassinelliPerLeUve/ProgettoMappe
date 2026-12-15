@@ -57,6 +57,22 @@ RUN apt-get update \
     && command -v soffice \
     && rm -rf /var/lib/apt/lists/* /usr/share/doc/* /usr/share/man/* \
     && mkdir -p /dati && chown "$APP_UID" /dati
+# Chromium senza interfaccia per il PDF del report fine stagione 2.0 (task #444, tappa B4: la pagina HTML del kit stampata come fa
+# stampa-pdf.ps1). Su Ubuntu il pacchetto «chromium» installa uno snap, che nei contenitori non va: si usa la shell senza interfaccia
+# di Chrome for Testing a versione fissa, la stessa del Chromium di Playwright con cui si prova l'anteprima. Le librerie di sistema
+# che vuole vengono da apt; la costruzione si ferma se ne manca una. Si cambia con il build arg CHROME_VERSIONE, dopo una prova.
+ARG CHROME_VERSIONE=153.0.8010.12
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends unzip libnss3 libnspr4 libatk1.0-0t64 libatk-bridge2.0-0t64 libcups2t64 \
+        libdrm2 libxkbcommon0 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libgbm1 libpango-1.0-0 libcairo2 \
+        libasound2t64 libdbus-1-3 libexpat1 libglib2.0-0t64 \
+    && curl -fsSL -o /tmp/chrome.zip \
+        "https://storage.googleapis.com/chrome-for-testing-public/${CHROME_VERSIONE}/linux64/chrome-headless-shell-linux64.zip" \
+    && unzip -q /tmp/chrome.zip -d /opt \
+    && rm /tmp/chrome.zip \
+    && ln -s /opt/chrome-headless-shell-linux64/chrome-headless-shell /usr/local/bin/chromium \
+    && ! ldd /opt/chrome-headless-shell-linux64/chrome-headless-shell | grep "not found" \
+    && rm -rf /var/lib/apt/lists/*
 # I caratteri dei report (ModelloReport: Montserrat, Source Sans 3), gli stessi della pagina.
 COPY src/ProgettoMappe.Web/wwwroot/fonts/*.ttf /usr/local/share/fonts/mappe/
 RUN fc-cache -f
@@ -69,6 +85,7 @@ ENV ASPNETCORE_HTTP_PORTS=8080 \
     TZ=Europe/Rome \
     Report__Soffice=soffice \
     Report__Pdfunite=pdfunite \
+    Report__Chromium="chromium --no-sandbox" \
     Report__CartellaPdf=/dati/pdf \
     DataProtection__Cartella=/dati/chiavi-web \
     Accesso__AccessoUnico__FileSegreti=/dati/accesso/accesso-app.json \

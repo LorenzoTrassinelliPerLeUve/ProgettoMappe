@@ -38,18 +38,37 @@ con il ✅ del proprietario.
 
 ## Il segreto del boss
 
-Il segreto **non passa mai** dalla chat né da un commit. Lo crea Mappe nel file dei segreti delle app; il
-proprietario lo copia, una volta, in `~/segreti/mappe-boss.txt` (permessi 600), che legge solo lo strumento
-del boss (`~/boss/strumenti/mappe.py`). Formato del file: una riga sola, il segreto.
+Il segreto **non passa mai** dalla chat né da un commit. Lo crea Mappe nel file dei segreti delle app, al primo
+avvio dell'Api con il client `boss` in configurazione. Anteprima e produzione hanno **segreti diversi** (file
+diversi), quindi due file sul cervello, permessi 600, letti solo dallo strumento del boss
+(`~/boss/strumenti/mappe.py`). Formato: una riga sola, il segreto.
 
-- Anteprima: il file dei segreti è `/home/agente/progetti/mappe/dati/accesso-app.json` (o
-  `/var/lib/mappe/dati/accesso-app.json` se è quello usato).
-- Produzione (Coolify): `/dati/accesso/accesso-app.json` del volume. Solo dopo il rilascio con il ✅.
+| Dove | File dei segreti delle app | Copia sul cervello |
+|---|---|---|
+| Produzione (Coolify, server 77.42.19.27) | `/home/agente/mappe-dati/accesso/accesso-app.json` (nel contenitore `/dati/accesso/accesso-app.json`) | `~/segreti/mappe-boss.txt` |
+| Anteprima (cervello) | `/home/agente/progetti/mappe/dati/accesso-app.json` (o `/var/lib/mappe/dati/accesso-app.json`) | `~/segreti/mappe-boss-anteprima.txt` |
 
-Comando da lanciare **da SSH** (il segreto non compare a schermo):
+### Produzione (dopo il rilascio)
+
+Da SSH sul cervello, un comando solo (il segreto non compare a schermo, passa da un server all'altro dentro SSH):
 
 ```
-python3 -c "import json,os;p=[f for f in ('/home/agente/progetti/mappe/dati/accesso-app.json','/var/lib/mappe/dati/accesso-app.json') if os.access(f,os.R_OK) and 'boss' in json.load(open(f))][0];os.umask(0o077);open(os.path.expanduser('~/segreti/mappe-boss.txt'),'w').write(json.load(open(p))['boss']+'\n');print('copiato da',p)"
+ssh agente@77.42.19.27 "python3 -c \"import json;print(json.load(open('/home/agente/mappe-dati/accesso/accesso-app.json'))['boss'])\"" | (umask 077; cat > ~/segreti/mappe-boss.txt) && wc -c ~/segreti/mappe-boss.txt
+```
+
+Deve dire `65` (64 caratteri più l'a capo). Se dice `0`:
+- `KeyError: 'boss'`: l'Api di produzione non è ancora ripartita con questa versione (rilascio non fatto);
+- `Permission denied`: il file è dell'utente del contenitore. Stesso comando con `sudo python3` dopo le virgolette
+  (`ssh -t agente@77.42.19.27 "sudo python3 -c …"`): è un comando da amministratore sul server di produzione.
+
+Controllo, senza mostrare il segreto: un token si ottiene (vedi «Esempi», `MAPPE=https://mappe.4grapes.it`).
+
+### Anteprima
+
+Da SSH sul cervello:
+
+```
+python3 -c "import json,os;p=[f for f in ('/home/agente/progetti/mappe/dati/accesso-app.json','/var/lib/mappe/dati/accesso-app.json') if os.access(f,os.R_OK) and 'boss' in json.load(open(f))][0];os.umask(0o077);open(os.path.expanduser('~/segreti/mappe-boss-anteprima.txt'),'w').write(json.load(open(p))['boss']+'\n');print('copiato da',p)"
 ```
 
 Se dice `IndexError`, l'anteprima non ha ancora creato il segreto (va riavviata con questa versione).
@@ -61,6 +80,7 @@ Se dice `IndexError`, l'anteprima non ha ancora creato il segreto (va riavviata 
 
 ```bash
 # 1. Token (valido 60 minuti): il segreto letto dal file, mai scritto nel comando.
+#    Produzione: ~/segreti/mappe-boss.txt; anteprima: ~/segreti/mappe-boss-anteprima.txt.
 TOKEN=$(curl -s "$MAPPE/connect/token" \
   -d grant_type=client_credentials -d client_id=boss -d scope=mappe.lettura \
   --data-urlencode client_secret@<(tr -d '\n' < ~/segreti/mappe-boss.txt) | python3 -c "import json,sys;print(json.load(sys.stdin)['access_token'])")

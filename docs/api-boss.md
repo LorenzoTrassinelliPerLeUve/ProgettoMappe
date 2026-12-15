@@ -46,7 +46,7 @@ diversi), quindi due file sul cervello, permessi 600, letti solo dallo strumento
 | Dove | File dei segreti delle app | Copia sul cervello |
 |---|---|---|
 | Produzione (Coolify, server 77.42.19.27) | `/home/agente/mappe-dati/accesso/accesso-app.json` (nel contenitore `/dati/accesso/accesso-app.json`) | `~/segreti/mappe-boss.txt` |
-| Anteprima (cervello) | `/home/agente/progetti/mappe/dati/accesso-app.json` (o `/var/lib/mappe/dati/accesso-app.json`) | `~/segreti/mappe-boss-anteprima.txt` |
+| Anteprima (cervello) | `/home/agente/progetti/mappe/dati/accesso-app.json`: l'anteprima legge anche `/var/lib/mappe/dati/accesso-app.json` (copia di produzione, solo lettura per lei) e scrive le chiavi nuove nel primo file scrivibile | `~/segreti/mappe-boss-anteprima.txt` |
 
 ### Produzione (dopo il rilascio)
 

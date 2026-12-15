@@ -25,27 +25,55 @@ public sealed class SegretiApp
             return;
         }
 
-        try
+        // Si leggono tutti i file dell'elenco che esistono, il primo vince. Task #479: in anteprima il primo è la copia di
+        // produzione, leggibile ma non scrivibile; i segreti delle app nuove (es. «boss») vanno nel primo file scrivibile
+        // dell'elenco, e da lì si rileggono agli avvii successivi.
+        var elenco = Elenco(opzioni.Value.FileSegreti);
+        foreach (var file in elenco)
         {
-            if (System.IO.File.Exists(percorso))
+            try
             {
-                foreach (var (k, v) in JsonSerializer.Deserialize<Dictionary<string, string>>(System.IO.File.ReadAllText(percorso)) ?? [])
-                    _segreti[k] = v;
+                if (System.IO.File.Exists(file))
+                    foreach (var (k, v) in Leggi(file))
+                        _segreti.TryAdd(k, v);
             }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+            {
+                if (file == percorso)
+                    logger.LogWarning(ex, "Segreti delle app non leggibili in {Percorso}", file);
+            }
+        }
 
-            var mancanti = opzioni.Value.App.Keys.Where(k => !_segreti.ContainsKey(k)).ToList();
-            if (mancanti.Count == 0)
-                return;
-            foreach (var app in mancanti)
-                _segreti[app] = Convert.ToHexString(RandomNumberGenerator.GetBytes(32)).ToLowerInvariant();
-            Scrivi(percorso, _segreti);
-            logger.LogInformation("Segreti creati per le app {App} in {Percorso}", string.Join(", ", mancanti), percorso);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+        var mancanti = opzioni.Value.App.Keys.Where(k => !_segreti.ContainsKey(k)).ToList();
+        if (mancanti.Count == 0)
+            return;
+        var nuovi = mancanti.ToDictionary(a => a, _ => Convert.ToHexString(RandomNumberGenerator.GetBytes(32)).ToLowerInvariant(),
+            StringComparer.OrdinalIgnoreCase);
+        foreach (var file in elenco.Where(f => f == percorso).Concat(elenco.Where(f => f != percorso)))
         {
-            logger.LogWarning(ex, "Segreti delle app non leggibili o non scrivibili in {Percorso}", percorso);
+            try
+            {
+                var contenuto = System.IO.File.Exists(file) ? Leggi(file) : new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                foreach (var (k, v) in nuovi)
+                    contenuto.TryAdd(k, v);
+                Scrivi(file, contenuto);
+                foreach (var (k, v) in nuovi)
+                    _segreti[k] = v;
+                logger.LogInformation("Segreti creati per le app {App} in {Percorso}", string.Join(", ", mancanti), file);
+                return;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+            {
+            }
         }
+        logger.LogWarning("Segreti per le app {App} non creati: nessun file di AccessoUnico:FileSegreti è scrivibile", string.Join(", ", mancanti));
     }
+
+    private static List<string> Elenco(string? percorsi) =>
+        (percorsi ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
+
+    private static Dictionary<string, string> Leggi(string file) =>
+        new(JsonSerializer.Deserialize<Dictionary<string, string>>(System.IO.File.ReadAllText(file)) ?? [], StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Il file usato (null = nessuno).</summary>
     public string? File { get; }

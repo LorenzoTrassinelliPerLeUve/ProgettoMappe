@@ -141,6 +141,45 @@ public sealed class ApiBossTests : IDisposable
     }
 
     [Fact]
+    public void Segreto_di_un_app_nuova_nel_primo_file_scrivibile_se_il_primo_si_puo_solo_leggere()
+    {
+        // L'anteprima: prima la copia di produzione (solo lettura), poi la cartella dati del progetto.
+        var solaLettura = Path.Combine(_cartella, "produzione");
+        var scrivibile = Path.Combine(_cartella, "progetto");
+        Directory.CreateDirectory(solaLettura);
+        Directory.CreateDirectory(scrivibile);
+        var primo = Path.Combine(solaLettura, "accesso-app.json");
+        File.WriteAllText(primo, """{"mappe":"segreto-di-mappe"}""");
+        File.SetUnixFileMode(primo, UnixFileMode.UserRead);
+        File.SetUnixFileMode(solaLettura, UnixFileMode.UserRead | UnixFileMode.UserExecute);
+        try
+        {
+            var opzioni = new AccessoUnicoOptions { FileSegreti = $"{primo};{Path.Combine(scrivibile, "accesso-app.json")}" };
+            opzioni.App["mappe"] = new AppEsternaOptions();
+            opzioni.App["boss"] = new AppEsternaOptions { AgisceCome = Proprietario };
+            var segreti = new SegretiApp(Microsoft.Extensions.Options.Options.Create(opzioni),
+                Microsoft.Extensions.Logging.Abstractions.NullLogger<SegretiApp>.Instance);
+
+            Assert.Equal("segreto-di-mappe", segreti.Di("mappe"));
+            var boss = segreti.Di("boss");
+            Assert.Equal(64, boss?.Length);
+            Assert.Equal("""{"mappe":"segreto-di-mappe"}""", File.ReadAllText(primo));
+            var secondo = JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(Path.Combine(scrivibile, "accesso-app.json")))!;
+            Assert.Equal(boss, secondo["boss"]);
+            Assert.False(secondo.ContainsKey("mappe"));
+
+            // Al riavvio il segreto resta lo stesso.
+            Assert.Equal(boss, new SegretiApp(Microsoft.Extensions.Options.Options.Create(opzioni),
+                Microsoft.Extensions.Logging.Abstractions.NullLogger<SegretiApp>.Instance).Di("boss"));
+        }
+        finally
+        {
+            File.SetUnixFileMode(solaLettura, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+            File.SetUnixFileMode(primo, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+        }
+    }
+
+    [Fact]
     public void Il_client_di_servizio_ha_solo_client_credentials_e_lo_scopo_di_lettura()
     {
         var descrittore = RegistrazioneApp.Descrittore("boss", new AppEsternaOptions { AgisceCome = Proprietario }, "segreto")!;

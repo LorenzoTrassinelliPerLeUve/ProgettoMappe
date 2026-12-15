@@ -67,7 +67,7 @@
             <tr><th title="Acqua disponibile (AW) rispetto alla capacità del suolo (AWC)">Acqua nel suolo</th><td>@TestiBilancio.Acqua(giorno.AwMm, giorno.AwcMm)</td></tr>
             <tr><th title="Acqua che manca per tornare alla riserva voluta">Deficit</th><td>@TestiBilancio.Mm(giorno.DeficitMm)</td></tr>
             <tr><th>Pioggia e irrigazione</th><td>@StoricoBilancio.Acque(giorno)</td></tr>
-            <tr><th>Fenologia</th><td>@(giorno.Bbch is { } bbch ? $"BBCH {bbch}" : "BBCH —")@(giorno.Fase is { } fase ? $" · fase {fase}" : "")</td></tr>
+            <tr><th>Fenologia</th><td>@(giorno.Bbch is { } bbch ? $"BBCH {bbch}" : "BBCH —")@(giorno.Fase is { } fase ? $" · fase {fase}" : "")@(giorno.Bbch is not null && TestiBilancio.OrigineFase(b.FasiPreviste, giorno.Data) is { } origine ? $" · da {origine}" : "")</td></tr>
             <tr><th>Meteo</th><td>@StoricoBilancio.Meteo(giorno)</td></tr>
             @if (StoricoBilancio.Segnali(giorno) is { Length: > 0 } segnali)
             {
@@ -186,6 +186,10 @@
         @if (b.MeteoVicino is { } mv)
         {
             <p class="nota">@TestiBilancio.MeteoVicino(mv)</p>
+        }
+        @if (b.FasiPreviste is { } fp)
+        {
+            <p class="nota">@TestiBilancio.FasiPreviste(fp)</p>
         }
         @if (b.Anomalie.Count > 0)
         {

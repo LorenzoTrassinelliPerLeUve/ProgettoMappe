@@ -45,6 +45,9 @@ public static class VistaBilancio
         Aggiungi("stile", r.SenzaStile, Testi["stile"]);
         Aggiungi("fenologia", r.SenzaFenologia, Testi["fenologia"]);
         Aggiungi("radici", r.SenzaRadici, Testi["radici"]);
+        // Task #500: vigneti senza la previsione delle fasi di Mappe (ripiego sul vecchio modello del 4g).
+        Aggiungi("fase-4grapes", r.FasiPreviste.Where(f => f.Fonte == FasiPrevisteBilancio.FourGrapes).Select(f => f.IdVigneto).ToList(),
+            "Senza la previsione delle fasi di Mappe: dopo l'ultimo rilievo la fase viene dal vecchio modello IA di 4Grapes.");
         Aggiungi("non-attivi", r.InSettoreMaNonAttivi, Testi["non-attivi"]);
         Aggiungi("senza-settore", righe.GroupBy(x => x.IdVigneto).Where(g => g.All(x => x.Settori.Count == 0)).Select(g => g.Key).Order().ToList(),
             Testi["senza-settore"]);
@@ -204,6 +207,11 @@ public static class VistaBilancio
     public static MeteoVicinoBilancioDto? MeteoVicino(RiepilogoCalcolo? r, int idVigneto) =>
         r?.MeteoDaVicini.FirstOrDefault(m => m.IdVigneto == idVigneto) is not { } m ? null
             : new MeteoVicinoBilancioDto(m.IdVignetoFonte, m.DistanzaKm, m.Giorni, m.Fonti, m.Dal, m.Al);
+
+    /// <summary>Task #500: da dove vengono le fasi del vigneto (null nei calcoli salvati prima).</summary>
+    public static FasiPrevisteBilancioDto? FasiPreviste(RiepilogoCalcolo? r, int idVigneto) =>
+        r?.FasiPreviste.FirstOrDefault(f => f.IdVigneto == idVigneto) is not { } f ? null
+            : new FasiPrevisteBilancioDto(f.Fonte, f.CalcolataIl, f.UltimoRilievo);
 
     /// <summary>Tutti i giorni del vigneto con tutte le grandezze; dal giorno di oggi in poi il meteo è previsto.</summary>
     public static List<GiornoBilancioDto> Giorni(IEnumerable<RisultatoVignetoGiorno> righe, DateOnly oggi) =>

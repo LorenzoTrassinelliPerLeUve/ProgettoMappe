@@ -57,6 +57,29 @@ public static class TestiBilancio
         return $"La sua azienda non ha meteo: meteo preso dal vigneto {m.IdVignetoFonte}, a {m.DistanzaKm.ToString("0.0", It)} km, {giorni}{altri}.";
     }
 
+    /// <summary>Task #500: il nome della previsione delle fasi.</summary>
+    public static string? NomePrevisioneFasi(FasiPrevisteBilancioDto f) => f.Fonte switch
+    {
+        "mappe" => "previsione di Mappe" + (f.CalcolataIl is { } c ? $" del {c:d/M}" : ""),
+        "4grapes" => "vecchio modello IA di 4Grapes (manca la previsione di Mappe)",
+        _ => null,
+    };
+
+    /// <summary>
+    /// Task #500: «Fase dai rilievi fino al 10/7; dopo, dalla previsione di Mappe del 14/7.» (o dal vecchio modello di 4Grapes,
+    /// o nessuna previsione).
+    /// </summary>
+    public static string FasiPreviste(FasiPrevisteBilancioDto f)
+    {
+        var rilievi = f.UltimoRilievo is { } u ? $"Fase dai rilievi fino al {u:d/M}; dopo, " : "Nessun rilievo della fase; ";
+        return rilievi + (NomePrevisioneFasi(f) is { } nome ? $"{(f.Fonte == "mappe" ? "dalla" : "dal")} {nome}." : "nessuna previsione della fase.");
+    }
+
+    /// <summary>Task #500: da dove viene la fase di un giorno («rilievo» o il nome della previsione); null senza informazioni.</summary>
+    public static string? OrigineFase(FasiPrevisteBilancioDto? f, DateOnly giorno) => f is null ? null
+        : f.UltimoRilievo is { } u && giorno <= u ? "rilievo"
+        : NomePrevisioneFasi(f);
+
     /// <summary>«Calcolato il 18/11/2026 alle 04:12» in ora italiana.</summary>
     public static string Calcolato(DateTime utc) =>
         TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), FusoItalia).ToString("'il' d/M/yyyy 'alle' HH:mm", It);

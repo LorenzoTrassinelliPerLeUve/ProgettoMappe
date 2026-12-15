@@ -176,7 +176,9 @@ builder.Services.AddSingleton<IPotenzialiMisurati, PotenzialiMisuratiSnapshot>()
 builder.Services.Configure<RicalcoloBilancioOptions>(builder.Configuration.GetSection(BilancioIdricoOptions.Sezione));
 if (!string.IsNullOrWhiteSpace(fourGrapesConnectionString))
 {
-    builder.Services.AddSingleton<IFonteBilancio>(new FourGrapesFonteBilancio(fourGrapesConnectionString));
+    // Task #500: le fasi future dalla previsione di Mappe (#487), con ripiego sulla vista IA del 4g.
+    builder.Services.AddSingleton<IFonteBilancio>(sp => new FourGrapesFonteBilancio(fourGrapesConnectionString,
+        sp.GetRequiredService<ArchivioPrevisioniFenologia>()));
     // Task #349: preset dei parametri da BilancioIdrico:Preset (ComeMatteo, predefinito, o ComeOggi).
     builder.Services.AddSingleton(sp => new CalcoloBilancioAzienda(sp.GetRequiredService<IFonteBilancio>(),
         sp.GetRequiredService<ArchivioConfigurazioneBilancio>(),

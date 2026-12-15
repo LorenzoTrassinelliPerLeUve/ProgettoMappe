@@ -125,6 +125,22 @@ public sealed class ArchivioPrevisioniFenologia
     public Task<IReadOnlyList<RigaPrevisioneFenologia>> AziendaAsync(int idEnte, DateOnly giorno, CancellationToken ct) =>
         LeggiAsync("WHERE id_ente = $ente AND giorno = $g ORDER BY id_vigneto", ct, ("$ente", idEnte), ("$g", Testo(giorno)));
 
+    /// <summary>
+    /// Task #500: l'ultimo giorno con previsioni salvate per l'azienda fra <paramref name="da"/> e <paramref name="a"/> (il dato del
+    /// bilancio idrico); null se non ce n'è nessuno o il file non esiste.
+    /// </summary>
+    public async Task<DateOnly?> UltimoGiornoAsync(int idEnte, DateOnly da, DateOnly a, CancellationToken ct)
+    {
+        if (!File.Exists(_percorso)) return null;
+        await using var conn = await ApriAsync(ct);
+        await using var c = conn.CreateCommand();
+        c.CommandText = "SELECT MAX(giorno) FROM previsioni WHERE id_ente = $ente AND giorno >= $da AND giorno <= $a";
+        c.Parameters.AddWithValue("$ente", idEnte);
+        c.Parameters.AddWithValue("$da", Testo(da));
+        c.Parameters.AddWithValue("$a", Testo(a));
+        return await c.ExecuteScalarAsync(ct) is string g ? DateOnly.Parse(g, CultureInfo.InvariantCulture) : null;
+    }
+
     /// <summary>Tutte le previsioni di un vigneto in un anno, giorno per giorno (la storia della previsione).</summary>
     public Task<IReadOnlyList<RigaPrevisioneFenologia>> StoriaVignetoAsync(int idEnte, int idVigneto, int anno, CancellationToken ct) =>
         LeggiAsync("WHERE id_ente = $ente AND id_vigneto = $v AND giorno >= $da AND giorno < $a ORDER BY giorno", ct,

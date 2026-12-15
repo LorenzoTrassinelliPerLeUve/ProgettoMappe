@@ -81,6 +81,10 @@ Come `caratteristiche()` di `04_ml_stagione.py`, con t0 = **ieri** (l'ultimo gio
   di ogni fase giorno per giorno (solo i giorni in cui cambia). Testi in `Web/Fenologia/TestiPrevisioni`, client
   `Services/FenologiaApiClient`.
 
+## Nel bilancio idrico (task #500)
+Il bilancio usa l'ultimo giorno calcolato di questo archivio per le fasi dopo l'ultimo rilievo (BBCH per giorno da
+`BilancioIdrico/FasiPrevisteBilancio`), con ripiego per vigneto sulla vista IA del 4g: vedi `docs/bilancio-idrico.md`.
+
 ## Cosa resta
 - Il pacchetto vero: lo produce l'analista con `fenologia/esporta_modello.py` (in questa cartella mancano LightGBM e i dati).
 - ECMWF 15 giorni: quando sarà nel DB, riempire `IngressiFenologia.Previsione` (la #457 è ERA5, storico, non questa).

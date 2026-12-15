@@ -321,8 +321,17 @@ radici («AWC su tutto il profilo»), in un settore ma non attivi, **senza setto
 controlli delle quote; per vigneto anche i dati mancanti di oggi. Urgenza: prima IRRIGARE, poi le criticità, poi il margine
 Pdlwp − soglia più piccolo, poi il deficit; in fondo chi non ha soglia.
 
-Dopo l'ultimo rilievo BBCH la fase c'è solo con la previsione IA (`VistaModelloPrevisioneIAFenologiaBBCHGiornaliero`, GRANT
-chiesto nella #334): senza, i giorni dopo l'ultimo rilievo non hanno Kc né soglia e la pagina lo segnala.
+Dopo l'ultimo rilievo BBCH la fase c'è solo con una previsione: senza, i giorni dopo l'ultimo rilievo non hanno Kc né soglia
+e la pagina lo segnala. **Dalla task #500** (decisione del proprietario del 15/12) la previsione è quella di Mappe (#487,
+`ArchivioPrevisioniFenologia`, ultimo giorno calcolato per l'azienda nell'anno), trasformata in un BBCH per giorno da
+`Infrastructure/BilancioIdrico/FasiPrevisteBilancio`: linea retta dall'ultimo rilievo di `ModelloBBCH` alla prossima fase
+prevista (9, 65, 81, 85, 89), poi da fase a fase, dopo l'ultima si tiene; una fase già superata dal rilievo o fuori ordine
+non entra. Vale per il vigneto se ha almeno una fase prevista o ha già raggiunto la vendemmia; **altrimenti ripiego per
+vigneto** sulla vista IA del 4g (`VistaModelloPrevisioneIAFenologiaBBCHGiornaliero`, letta solo se serve, anomalia
+`fase-4grapes`). Rilievi (storico, riporto) come prima: fino all'ultimo rilievo il bilancio non cambia (test
+`FasiPrevisteBilancioTests`). La fonte per vigneto sta in `RiepilogoCalcolo.FasiPreviste` → `BilancioVignetoDto.FasiPreviste`:
+nota nella scheda («Fase dai rilievi fino al …; dopo, dalla previsione di Mappe del …»), «· da …» sulla riga Fenologia del
+giorno, colonna «Fase da» nell'Excel.
 **Soglia vuota con lo stile** (task #340, dba #341): a Satta 17148 `ModelloBBCH` si ferma al 05/10 (BBCH 89), a Ferlat fra
 fine luglio e fine agosto; la vista IA ha solo le date da oggi al 31/12 (una riga al giorno per vigneto). Senza il suo GRANT
 oggi non c'è fase, quindi niente soglia e N_A: è un dato mancante, non un errore del motore. La pagina scrive «senza fase»

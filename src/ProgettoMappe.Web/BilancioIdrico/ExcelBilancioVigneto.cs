@@ -24,6 +24,7 @@ public static class ExcelBilancioVigneto
         ("Pioggia (mm)", (g, _) => N(g.PioggiaMm), "0.0"),
         ("Irrigazione fatta (mm)", (g, _) => g.IrrigazioneMm, "0.0"),
         ("Fase fenologica BBCH", (g, _) => N(g.Bbch), "0"),
+        ("Fase da", (g, b) => g.Bbch is not null && TestiBilancio.OrigineFase(b.FasiPreviste, g.Data) is { } o ? o : Blank.Value, null),
         ("Fase del modello", (g, _) => N(g.Fase), "0"),
         ("Gestione del suolo (codice)", (g, _) => N(g.IdGestioneSuolo), "0"),
         ("Stile del vino", (g, _) => g.IdStileVino is { } s ? ConfigurazioneWeb.StileBreve(s) : Blank.Value, null),
@@ -129,6 +130,8 @@ public static class ExcelBilancioVigneto
         Riga("Settori", b.Settori.Count == 0 ? "nessuno"
             : string.Join(", ", b.Settori.Select(id => b.NomiSettori?.TryGetValue(id, out var n) == true ? n : $"Settore {id}")));
         Riga("Meteo", b.MeteoVicino is { } mv ? TestiBilancio.MeteoVicino(mv) : "dalle stazioni dell'azienda");
+        if (b.FasiPreviste is { } fp)
+            Riga("Fase fenologica", TestiBilancio.FasiPreviste(fp));
         var vicini = b.Giorni.Where(g => g.MeteoDaVigneto is not null).ToList();
         if (vicini.Count > 0)
             Riga("Giorni con il meteo di un vicino", vicini.Count, string.Join(", ", vicini.GroupBy(g => g.MeteoDaVigneto!.Value)

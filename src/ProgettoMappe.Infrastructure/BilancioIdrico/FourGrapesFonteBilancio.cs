@@ -1,6 +1,7 @@
 using System.Data;
 using Microsoft.Data.SqlClient;
 using ProgettoMappe.BilancioIdrico;
+using ProgettoMappe.Infrastructure.Fenologia;
 using ProgettoMappe.Infrastructure.Repositories.FourGrapes;
 
 namespace ProgettoMappe.Infrastructure.BilancioIdrico;
@@ -27,6 +28,9 @@ public sealed record DatiCampoBilancio
     public IReadOnlyList<VignetoCampo> Vigneti { get; init; } = [];
     public IReadOnlyList<MeteoGiorno> Meteo { get; init; } = [];
     public IReadOnlyList<FenologiaGiorno> Fenologia { get; init; } = [];
+
+    /// <summary>Task #500: per vigneto, da dove vengono le fasi dopo l'ultimo rilievo.</summary>
+    public IReadOnlyList<FasiPrevisteVigneto> FasiPreviste { get; init; } = [];
     public IReadOnlyList<AnalisiSuolo> AnalisiSuolo { get; init; } = [];
     public IReadOnlyList<RilievoRadici> Radici { get; init; } = [];
     public IReadOnlyList<RilievoGestioneSuolo> GestioniSuolo { get; init; } = [];
@@ -62,8 +66,9 @@ public interface IFonteBilancio
 /// <list type="bullet">
 /// <item>Meteo: <c>VistaMeteoGiornalieroAzienda</c> (ET0 = EvapotraspirazioneMedia, pioggia = PrecipitazioneMedia); i
 /// giorni da oggi (ora italiana) sono previsione, come nella vista.</item>
-/// <item>Fenologia: <c>ModelloBBCH.IdBBCH_UltimaSettimana</c> (storico) e <c>VistaModelloPrevisioneIAFenologiaBBCHGiornaliero</c>
-/// (previsione IA, solo dopo l'ultimo storico: lo decide il motore).</item>
+/// <item>Fenologia: <c>ModelloBBCH.IdBBCH_UltimaSettimana</c> (storico); dopo l'ultimo storico (lo decide il motore) la
+/// previsione di Mappe (task #500: <see cref="ArchivioPrevisioniFenologia"/>, <see cref="FasiPrevisteBilancio"/>) e, solo per i
+/// vigneti che non l'hanno, la previsione IA del 4g (<c>VistaModelloPrevisioneIAFenologiaBBCHGiornaliero</c>).</item>
 /// <item>Suolo: tutte le analisi 144 (tessitura da TessituraSuolo, altrimenti media di Tessitura; Punteggio di
 /// ProfonditaSuolo e PietrositaSuolo), radici 145, gestione 140.</item>
 /// <item>Vigneti: tutti quelli dell'azienda, con <c>Attivo</c> = <c>Estirpo = 0 AND Carico = 1 AND Vigna.Visibile = 1</c>
@@ -71,7 +76,7 @@ public interface IFonteBilancio
 /// </list>
 /// Un oggetto non concesso (errore SQL 229/230) non ferma la lettura: va in <see cref="DatiCampoBilancio.FontiMancanti"/>.
 /// </summary>
-public sealed class FourGrapesFonteBilancio(string connessione) : IFonteBilancio
+public sealed class FourGrapesFonteBilancio(string connessione, ArchivioPrevisioniFenologia? previsioni = null) : IFonteBilancio
 {
     private const string Vigneti = """
         SELECT v.IdVigneto, v.TraFila, v.SuperficieMisurata, v.SuperficieDichiarata, v.SuperficieCalcolataDaGis, v.Superficie,
@@ -213,11 +218,22 @@ public sealed class FourGrapesFonteBilancio(string connessione) : IFonteBilancio
 
         var storico = await LeggiAsync(conn, FenologiaStorico, idEnte, da.AddDays(-GiorniFenologiaPrima), a, r => Fenologia(r, FonteFenologia.Storico),
             "ModelloBBCH", mancanti, "fenologia storica mancante", ct);
+        // Task #500: prima la previsione di Mappe (#487, ultimo giorno calcolato); la vista del 4g solo per i vigneti senza.
+        DateOnly? calcolataIl = null;
+        Dictionary<int, List<FenologiaGiorno>> daMappe = [];
+        if (previsioni is not null && await previsioni.UltimoGiornoAsync(idEnte, new DateOnly(a.Year, 1, 1), a, ct) is { } giorno)
+        {
+            calcolataIl = giorno;
+            daMappe = FasiPrevisteBilancio.DaMappe(storico, await previsioni.AziendaAsync(idEnte, giorno, ct), da, a);
+        }
+        var scoperti = vigneti.Select(v => v.IdVigneto).Where(id => !daMappe.ContainsKey(id)).ToHashSet();
         // La vista della previsione è lenta (dba, task #340: 163 s per 21 vigneti): tempo più lungo, e se scade il calcolo va
         // avanti senza previsione invece di fallire.
-        var previsione = await LeggiAsync(conn, FenologiaPrevisione, idEnte, da, a, r => Fenologia(r, FonteFenologia.Previsione),
-            "VistaModelloPrevisioneIAFenologiaBBCHGiornaliero", mancanti, "nessuna previsione BBCH dopo l'ultimo rilievo", ct,
+        List<FenologiaGiorno> vecchia = scoperti.Count == 0 ? [] : await LeggiAsync(conn, FenologiaPrevisione, idEnte, da, a,
+            r => Fenologia(r, FonteFenologia.Previsione) is { } f && scoperti.Contains(f.IdVigneto) ? f : null,
+            "VistaModelloPrevisioneIAFenologiaBBCHGiornaliero", mancanti, "nessuna previsione BBCH dopo l'ultimo rilievo nei vigneti senza la previsione di Mappe", ct,
             tempoSecondi: TempoPrevisioneSecondi);
+        var (previsione, fasiPreviste) = FasiPrevisteBilancio.Unisci(vigneti.Select(v => v.IdVigneto), storico, daMappe, calcolataIl, vecchia);
 
         var senzaPunteggi = new List<string>();
         var analisi = await LeggiAsync(conn, SuoloCompleto, idEnte, da, a, Analisi, "PietrositaSuolo/ProfonditaSuolo", senzaPunteggi, "", ct);
@@ -247,6 +263,7 @@ public sealed class FourGrapesFonteBilancio(string connessione) : IFonteBilancio
             Target = target,
             Meteo = meteo.GroupBy(m => m.Data).Select(g => g.First()).OrderBy(m => m.Data).ToList(),
             Fenologia = storico.Concat(previsione).ToList(),
+            FasiPreviste = fasiPreviste,
             AnalisiSuolo = analisi,
             Radici = radici,
             GestioniSuolo = gestioni,

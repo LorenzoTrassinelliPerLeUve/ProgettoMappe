@@ -156,7 +156,14 @@ public sealed record BilancioVignetoDto(
     string? NotaMisurati,
     SuoloBilancioDto? Suolo = null,
     MeteoVicinoBilancioDto? MeteoVicino = null,
-    IReadOnlyDictionary<int, string>? NomiSettori = null);
+    IReadOnlyDictionary<int, string>? NomiSettori = null,
+    FasiPrevisteBilancioDto? FasiPreviste = null);
+
+/// <summary>
+/// Task #500: da dove viene la fase del vigneto. Fino a <c>UltimoRilievo</c> dai rilievi; dopo dalla previsione <c>Fonte</c>:
+/// <c>mappe</c> (modello di Mappe, calcolato il <c>CalcolataIl</c>), <c>4grapes</c> (modello IA del 4g, ripiego) o <c>nessuna</c>.
+/// </summary>
+public sealed record FasiPrevisteBilancioDto(string Fonte, DateOnly? CalcolataIl, DateOnly? UltimoRilievo);
 
 /// <summary>
 /// Task #383: il vigneto ha preso il meteo da un vicino (di un'altra azienda) nei giorni in cui la sua azienda non l'aveva.

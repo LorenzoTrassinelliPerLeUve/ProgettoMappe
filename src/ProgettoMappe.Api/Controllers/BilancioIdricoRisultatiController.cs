@@ -61,7 +61,8 @@ public class BilancioIdricoRisultatiController(PerimetroAziende perimetro, Archi
         return new BilancioVignetoDto(vignetoId, oggi, calcolo, VistaBilancio.Giorni(righe, oggi),
             VistaBilancio.AnomalieVigneto(vignetoId, anomalie, oggiRiga, VistaBilancio.UltimoBbch(righe, oggi)), oggiRiga?.Settori.Select(s => s.IdSettore).ToList() ?? [],
             potenziali, nota, VistaBilancio.Suolo(riuscito.Riepilogo, vignetoId), VistaBilancio.MeteoVicino(riuscito.Riepilogo, vignetoId),
-            (await configurazione.LeggiAsync(aziendaId, ct)).Settori.DistinctBy(s => s.IdSettore).ToDictionary(s => s.IdSettore, s => s.Nome));
+            (await configurazione.LeggiAsync(aziendaId, ct)).Settori.DistinctBy(s => s.IdSettore).ToDictionary(s => s.IdSettore, s => s.Nome),
+            VistaBilancio.FasiPreviste(riuscito.Riepilogo, vignetoId));
     }
 
     /// <summary>Ricalcola subito l'azienda (pochi secondi) e risponde con il calcolo nuovo; 409 se un calcolo è già in corso.</summary>

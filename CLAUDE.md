@@ -894,6 +894,10 @@ sbloccarlo, chiedere all'utente le colonne dell'anagrafica coinvolta, come fatto
   la parità), calibrazione per vigneto (voce `calibrazione`: scheletro, radici, AWC), suolo medio del settore, stile dal target
   di concimazione (`UnitaBaseConcimazione`, corrispondenza `StiliDaTarget` nel modello, da compilare con Matteo), «Suolo e
   radici usati» nella scheda. Tutto in `docs/bilancio-idrico.md`.
+  **Fasi future** (task #500): dopo l'ultimo rilievo la fase viene dalla previsione di Mappe (#487, ultimo giorno calcolato
+  in `ArchivioPrevisioniFenologia`), trasformata in BBCH per giorno da `BilancioIdrico/FasiPrevisteBilancio` (retta dall'ultimo
+  rilievo alla fase prevista, poi da fase a fase); ripiego **per vigneto** sulla vista IA del 4g, letta solo se serve. Fonte
+  nella scheda e nell'Excel (`FasiPrevisteBilancioDto`). Test `FasiPrevisteBilancioTests`.
   **Meteo del vicino** (task #383): nei giorni senza meteo dell'azienda il vigneto prende quello del vigneto attivo più vicino
   di un'altra azienda entro `RaggioMeteoVicinoKm` (15), giorno per giorno (`RipiegoMeteo`, `MeteoDaVigneto` nelle righe,
   `MeteoDaVicini` nel riepilogo, riga nella scheda). I vigneti **non attivi** (291 su 2.978 il 27/11) restano fuori dal calcolo.

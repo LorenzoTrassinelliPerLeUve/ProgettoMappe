@@ -106,6 +106,9 @@ public sealed record RiepilogoCalcolo
     /// <summary>Task #383: i vigneti senza meteo in tutti i giorni fino all'ultimo (né dell'azienda né da un vicino).</summary>
     public IReadOnlyList<int> SenzaMeteo { get; init; } = [];
 
+    /// <summary>Task #500: per vigneto, da dove vengono le fasi dopo l'ultimo rilievo (vuoto nei calcoli di prima).</summary>
+    public IReadOnlyList<FasiPrevisteVigneto> FasiPreviste { get; init; } = [];
+
     public static RiepilogoCalcolo Calcola(DatiCampoBilancio campo, IngressiAzienda ingressi, RisultatoBilancio risultato, Parametri p)
     {
         var righe = risultato.Vigneti;
@@ -140,6 +143,7 @@ public sealed record RiepilogoCalcolo
             Preset = p.Nome,
             Suoli = risultato.Suoli,
             MeteoDaVicini = MeteoVicini(righe),
+            FasiPreviste = campo.FasiPreviste,
             SenzaMeteo = perVigneto.Where(g => g.Where(r => r.Data <= ultimo).All(r => r.MeteoMancante)).Select(g => g.Key).Order().ToList(),
         };
     }

@@ -247,9 +247,12 @@ una volta per trattamento, liquidi 1 l = 1 kg (Marco). Opzione B (15/12): correz
 (`CorrezioniTesti`, commenti `rfs2.testi.N`, POST `…/{azienda}/{annata}/correzioni`; script di Mappe prima delle funzioni del kit,
 selettore uguale al kit: test `Correzioni_StessoSelettoreDelKit`). PDF dal server (B4): `…/{azienda}/{annata}/pdf`, la pagina
 stampata da Chromium con `?stampa` (`ConvertitorePdf.RichiediHtml`, stessa coda e cache; `Report:Chromium` del Web, «~/» e «*» nel
-percorso: in anteprima il Chromium di Playwright, nel contenitore Chrome for Testing a versione fissa perché su Ubuntu `chromium` è
-uno snap). Foto del consulente (B2, `FotoReport2`): tasti nel modo E, tabella `foto` della reportistica (`PUT …/foto`, tipo dai primi
-byte), messe nella pagina come `data:` al posto «{slide}.{i}» / «{slide}.sfondo». Pubblicazione (B3) in `LEGGIMI.md`.
+percorso: in anteprima la **headless shell** di Playwright (il Chromium completo resta appeso), nel contenitore la headless shell
+di Chrome for Testing a versione fissa perché su Ubuntu `chromium` è uno snap; test `Pdf_Vero_ConIlChromiumDellAnteprima`). Foto del
+consulente (B2, `FotoReport2`): tasti nel modo E, tabella `foto` della reportistica (`PUT …/foto`, tipo dai primi byte), messe nella
+pagina come `data:` al posto «{slide}.{i}» / «{slide}.sfondo». Pubblicazione (B3): la pagina congelata (`ReportFineStagione2.PaginaAsync`)
+è il contenuto della pubblicazione `rfs2`, senza PowerPoint (`ReportisticaController.SoloPagina`), servita a `…/pubblicato/{pagina}`
+e `…/pubblicato/pdf`; chi è in consulenza vede solo quella.
 Test `ReportFineStagione2Tests`; prova contro i report di Marco in `prova-esempi.md` (i report d'esempio sono dati dei clienti:
 **mai** copiarli nel repo; `ReportFineStagione2EsempiTests` li legge dove sono, con `MAPPE_RFS_SNAPSHOT`).
 

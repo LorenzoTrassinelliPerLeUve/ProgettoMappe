@@ -26,6 +26,12 @@ public partial class ReportisticaController(ArchivioReportistica archivio, Perim
     /// <summary>Il report dell'analisi del suolo: come la sua pagina, tutte le aziende con analisi (task #317), non il perimetro.</summary>
     public const string ReportSuolo = "suolo";
 
+    /// <summary>
+    /// I report pubblicati come pagina e basta (report fine stagione 2.0, tappa B3): il contenuto è la pagina HTML congelata, con foto e
+    /// correzioni; niente PowerPoint (il PDF lo stampa il Web dalla pagina).
+    /// </summary>
+    public static readonly IReadOnlySet<string> SoloPagina = new HashSet<string> { "rfs2" };
+
     public const int LunghezzaMassimaCommento = 4000;
     public const int LunghezzaMassimaNota = 500;
 
@@ -111,7 +117,7 @@ public partial class ReportisticaController(ArchivioReportistica archivio, Perim
         {
             return BadRequest("Il PowerPoint non è leggibile.");
         }
-        if (pptx.Length == 0 || pptx.Length > PptxMassimo)
+        if ((pptx.Length == 0 && !SoloPagina.Contains(report)) || pptx.Length > PptxMassimo)
             return BadRequest("Il PowerPoint è vuoto o troppo grande.");
 
         var attuale = await archivio.EdizioneAsync(report, aziendaId, edizione, ct);

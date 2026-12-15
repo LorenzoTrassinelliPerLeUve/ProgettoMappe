@@ -55,6 +55,62 @@
         <p class="nota">@_messaggio</p>
     }
 
+    @if (Azienda is { } idAzienda && _edizione is { } ed)
+    {
+        <section class="riquadro-report">
+            <h2>Stato e pubblicazione del @AnnataScelta</h2>
+            <p>Stato: <strong>@StatiReport.Nome(ed.Stato)</strong>@(ed.StatoIl is { } il ? $", dal {Ora(il)} ({ed.StatoAutore})" : "")</p>
+            <p class="nota">Pubblicare congela il report come è adesso: dati, slide, foto e correzioni. Il cliente in consulenza vede solo
+                l'ultima versione pubblicata, anche in PDF. Le modifiche fatte dopo restano fuori finché non ripubblichi.</p>
+            @if (ed.ModificheNonPubblicate && ed.Pubblicazioni.Any(p => p.RitirataIl is null))
+            {
+                <p class="avviso">Ci sono modifiche dopo l'ultima pubblicazione: il cliente non le vede.</p>
+            }
+            @if (StatiReport.Ammesso(ed.Stato, StatiReport.Pronto))
+            {
+                <button class="pulsante" disabled="@(_occupato || _autore is null)" @onclick="() => StatoAsync(StatiReport.Pronto)">Segna pronto</button>
+            }
+            @if (StatiReport.Ammesso(ed.Stato, StatiReport.Bozza))
+            {
+                <button class="pulsante secondario" disabled="@(_occupato || _autore is null)" @onclick="() => StatoAsync(StatiReport.Bozza)">Riapri</button>
+            }
+            @if (StatiReport.SiPuoPubblicare(ed.Stato))
+            {
+                <label>Nota per questa versione (facoltativa)
+                    <input @bind="_notaVersione" maxlength="500" />
+                </label>
+                <button class="pulsante" disabled="@(_occupato || _autore is null)" @onclick="PubblicaAsync">
+                    @(ed.Pubblicazioni.Count > 0 ? "Ripubblica (versione nuova)" : "Pubblica")
+                </button>
+            }
+            @if (ed.Pubblicazioni.Count > 0)
+            {
+                <table class="tabella-report">
+                    <thead><tr><th>Versione</th><th>Pubblicata</th><th>Nota</th><th></th></tr></thead>
+                    <tbody>
+                        @foreach (var p in ed.Pubblicazioni.OrderByDescending(p => p.Versione))
+                        {
+                            var base_ = $"/report-fine-stagione-2/{idAzienda}/{AnnataScelta}/pubblicato/";
+                            <tr class="@(p.RitirataIl is null ? "" : "spenta")">
+                                <td>@p.Versione</td>
+                                <td>@Ora(p.PubblicatoIl) · @p.Autore@(p.RitirataIl is { } r ? $" · ritirata il {Ora(r)} da {p.RitirataDa}" : "")</td>
+                                <td>@p.Nota</td>
+                                <td>
+                                    <a href="@($"{base_}{Uri.EscapeDataString(ReportFineStagione2.NomePagina(AnnataScelta))}?versione={p.Versione}")" target="_blank">Apri</a>
+                                    · <a href="@($"{base_}pdf?versione={p.Versione}")" target="_blank">PDF</a>
+                                    @if (p.RitirataIl is null)
+                                    {
+                                        <text> · </text><button class="pulsante piccolo secondario" disabled="@(_occupato || _autore is null)" @onclick="() => RitiraAsync(p.Versione)">Ritira</button>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            }
+        </section>
+    }
+
     @if (Azienda is not null && _impostazioni is { } imp)
     {
         <section class="riquadro-report">
@@ -127,6 +183,8 @@
 
     private List<VoceAzienda>? _aziende;
     private ImpostazioniReport2? _impostazioni;
+    private EdizioneReportDto? _edizione;
+    private string? _notaVersione;
     private IReadOnlyList<VignetoMeteoReportDto> _vignetiMeteo = [];
     private HashSet<int> _automaticheConDati = [];
     private List<int> _elenco = [];
@@ -204,8 +262,52 @@
         }
     }
 
+    private static string Ora(DateTimeOffset d) =>
+        TimeZoneInfo.ConvertTime(d, ProgettoMappe.Web.Tematismi.TematismiBigot.FusoItalia).ToString("dd/MM/yyyy HH:mm", CultureInfo.InvariantCulture);
+
+    private Task StatoAsync(string stato) =>
+        EseguiAsync(async () =>
+        {
+            var esito = await Reportistica.CambiaStatoAsync(ImpostazioniReport2.Report, Azienda!.Value, Edizione,
+                new CambiaStatoReportDto(stato, _autore), _idUtente);
+            return esito.Valore is null ? esito.Errore ?? "Non salvato." : null;
+        }, stato == StatiReport.Pronto ? "Report segnato pronto: ora si può pubblicare." : "Report riaperto.");
+
+    private Task RitiraAsync(int versione) =>
+        EseguiAsync(async () =>
+        {
+            var esito = await Reportistica.RitiraAsync(ImpostazioniReport2.Report, Azienda!.Value, Edizione, "it", versione,
+                new RitiraReportDto(_autore), _idUtente);
+            return esito.Valore is null ? esito.Errore ?? "Non ritirata." : null;
+        }, $"Versione {versione} ritirata: il cliente vede la precedente, se c'è.");
+
+    /// <summary>Congela la pagina di adesso (senza i tasti per salvare) e la manda all'Api come pubblicazione.</summary>
+    private Task PubblicaAsync() =>
+        EseguiAsync(async () =>
+        {
+            if (await ReportFineStagione2.PaginaAsync(Azienda!.Value, AnnataScelta, null, false, VignetiApiClient, AziendeApiClient, Reportistica,
+                    Logger, CancellationToken.None) is not { } pagina)
+                return "Azienda non disponibile.";
+            var nota = string.IsNullOrWhiteSpace(_notaVersione) ? null : _notaVersione.Trim();
+            var esito = await Reportistica.PubblicaAsync(ImpostazioniReport2.Report, Azienda!.Value, Edizione,
+                new PubblicaReportDto("it", null, nota, pagina.NomeFile, pagina.Html, "", _autore), _idUtente);
+            if (esito.Valore is not { } p)
+                return esito.Errore ?? "Non pubblicato.";
+            _notaVersione = null;
+            return $"Pubblicata la versione {p.Versione}: il cliente la vede da adesso.";
+        }, "");
+
     private async Task LeggiImpostazioniAsync(int id)
     {
+        try
+        {
+            _edizione = await Reportistica.GetEdizioneAsync(ImpostazioniReport2.Report, id, Edizione);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            Logger.LogWarning("Prepara report 2.0: stato dell'azienda {Azienda} non letto ({Messaggio})", id, ex.Message);
+            _edizione = null;
+        }
         _impostazioni = await ReportFineStagione2.ImpostazioniAsync(Reportistica, id, AnnataScelta, Logger, CancellationToken.None);
         _bozzaPeriodo = _impostazioni.Periodo.Codice;
         _bozzaPrimaAnnata = _impostazioni.PrimaAnnata?.ToString(CultureInfo.InvariantCulture);

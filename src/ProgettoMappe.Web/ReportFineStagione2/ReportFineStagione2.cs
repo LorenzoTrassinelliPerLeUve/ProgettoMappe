@@ -114,6 +114,47 @@ public static class ReportFineStagione2
     }
 
     /// <summary>
+    /// La pagina intera come la vede il consulente: dati dall'Api, scelte, foto e correzioni salvate in Mappe; null se l'azienda non
+    /// c'è. <paramref name="salva"/> = lo script manda al server correzioni e foto nuove (solo per chi è entrato; mai nel PDF né
+    /// nella versione pubblicata). <paramref name="slide"/> = «1,5,8» al posto delle scelte salvate.
+    /// </summary>
+    public static async Task<(string Html, string NomeFile)?> PaginaAsync(int azienda, int annata, string? slide, bool salva,
+        ProgettoMappe.Web.Services.VignetiApiClient api, ProgettoMappe.Web.Services.AziendeApiClient aziende,
+        ProgettoMappe.Web.Services.ReportisticaApiClient reportistica, ILogger logger, CancellationToken ct)
+    {
+        if ((await aziende.GetAziendeAsync(ct)).FirstOrDefault(a => a.Id == azienda) is not { } scelta)
+            return null;
+        var meteo = await api.GetMeteoReportFineStagioneAsync(azienda, ct);
+        var campo = await api.GetCampoReportFineStagioneAsync(azienda, ct);
+        var indice = await api.GetIndiceBigotReportAsync(azienda, ct);
+        var dati = new DatiFineStagione(scelta.Nome, annata, meteo, campo, indice);
+        IEnumerable<int>? scelte = string.IsNullOrWhiteSpace(slide) ? null
+            : slide.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Select(s => int.TryParse(s, out var n) ? n : 0).Where(n => n is >= 1 and <= 83).ToList();
+        var adesso = DateTimeOffset.UtcNow;
+        var impostazioni = await ImpostazioniAsync(reportistica, azienda, annata, logger, ct);
+        var censimenti = await CensimentiEsca.LeggiAsync(api, azienda, annata, ct);
+        var difesa = await api.GetDifesaReportFineStagioneAsync(azienda, ct);
+        var html = Crea(dati, scelte, "", adesso, null, impostazioni, censimenti, difesa);
+        // Le foto del consulente (tappa B2) al loro posto, dentro la pagina; i tasti per cambiarle solo per chi può salvare.
+        html = FotoReport2.Applica(html, await FotoReport2.LeggiAsync(reportistica, azienda, annata, ct));
+        var correzioni = await CorrezioniTesti.LeggiAsync(reportistica, azienda, annata, ct) ?? new Dictionary<string, string>();
+        html = CorrezioniTesti.Inserisci(html, CorrezioniTesti.Script(salva ? $"/report-fine-stagione-2/{azienda}/{annata}/correzioni" : null, correzioni)
+            + (salva ? FotoReport2.Script($"/report-fine-stagione-2/{azienda}/{annata}/foto") : ""));
+        return (html, NomeFile(scelta.Nome, annata, adesso));
+    }
+
+    /// <summary>
+    /// La versione pubblicata servita a un altro indirizzo (…/pubblicato/…): caratteri e immagini del kit si cercano accanto alla
+    /// pagina, quindi si dice al browser dove stanno. Solo quando si serve la pagina, non nel testo congelato (il PDF la apre da file).
+    /// </summary>
+    public static string ConBase(string html, int azienda, int annata)
+    {
+        var testa = html.IndexOf("<head>", StringComparison.OrdinalIgnoreCase);
+        return testa < 0 ? html : html.Insert(testa + "<head>".Length, $"\n<base href=\"/report-fine-stagione-2/{azienda}/{annata}/\">");
+    }
+
+    /// <summary>
     /// L'ultimo pezzo dell'indirizzo del report, «Report fine stagione AAAA.html»: senza data, così la chiave delle correzioni del
     /// tasto E (il percorso intero, con azienda e annata) resta la stessa da un giorno all'altro.
     /// </summary>

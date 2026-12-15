@@ -447,16 +447,21 @@ app.MapPost("/report-fine-stagione-2/{azienda:int}/{annata:int}/foto", async (in
     }
 }).WithMetadata(new Microsoft.AspNetCore.Mvc.RequestSizeLimitAttribute(8 * 1024 * 1024));
 app.MapGet("/report-fine-stagione-2/{azienda:int}/{annata:int}/{pagina}", async (int azienda, int annata, string pagina, string? slide, bool? scarica,
-    HttpContext contesto, VignetiApiClient api, AziendeApiClient aziende, ReportisticaApiClient reportistica, ILogger<Program> logger, CancellationToken ct) =>
+    HttpContext contesto, VignetiApiClient api, AziendeApiClient aziende, ReportisticaApiClient reportistica,
+    ProgettoMappe.Web.Portale.PortaleApiClient portale, ILogger<Program> logger, CancellationToken ct) =>
 {
     try
     {
         if (!pagina.EndsWith(".html", StringComparison.OrdinalIgnoreCase) || annata is < 2000 or > 2100)
             return Results.NotFound();
+        // Tappa B3: chi è in consulenza vede solo la versione pubblicata.
+        if (await SoloPubblicatiAsync(contesto, portale, ct))
+            return Results.Redirect($"/report-fine-stagione-2/{azienda}/{annata}/pubblicato/{Uri.EscapeDataString(pagina)}");
         // Opzione B (15/12): le correzioni del tasto E si salvano in Mappe solo da chi è entrato (non dal client di servizio).
         var puoSalvare = contesto.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier) is not null
             && contesto.User.FindFirst(AccessoServizio.ClaimVia) is null;
-        if (await CreaReport2Async(azienda, annata, slide, puoSalvare, api, aziende, reportistica, logger, ct) is not { } report)
+        if (await ProgettoMappe.Web.ReportFineStagione2.ReportFineStagione2.PaginaAsync(azienda, annata, slide, puoSalvare, api, aziende,
+                reportistica, logger, ct) is not { } report)
             return Results.NotFound("Azienda non disponibile.");
         if (scarica == true)
             return Results.File(System.Text.Encoding.UTF8.GetBytes(report.Html), "text/html; charset=utf-8", report.NomeFile);
@@ -471,33 +476,56 @@ app.MapGet("/report-fine-stagione-2/{azienda:int}/{annata:int}/{pagina}", async 
 });
 // Il PDF del report 2.0 (opzione B, tappa B4): la stessa pagina, correzioni comprese, stampata da Chromium (Report:Chromium) in coda e
 // in cache come gli altri PDF; la chiave è l'impronta della pagina, quindi cambia con i dati, le slide scelte e le correzioni.
-app.MapGet("/report-fine-stagione-2/{azienda:int}/{annata:int}/pdf", async (int azienda, int annata, string? slide,
+app.MapGet("/report-fine-stagione-2/{azienda:int}/{annata:int}/pdf", async (int azienda, int annata, string? slide, HttpContext contesto,
     VignetiApiClient api, AziendeApiClient aziende, ReportisticaApiClient reportistica, ProgettoMappe.Web.Report.ConvertitorePdf pdf,
-    ILogger<Program> logger, CancellationToken ct) =>
+    ProgettoMappe.Web.Portale.PortaleApiClient portale, ILogger<Program> logger, CancellationToken ct) =>
 {
     try
     {
         if (annata is < 2000 or > 2100)
             return Results.NotFound();
+        if (await SoloPubblicatiAsync(contesto, portale, ct))
+            return Results.Redirect($"/report-fine-stagione-2/{azienda}/{annata}/pubblicato/pdf");
         if (!pdf.AccesoHtml)
             return Results.Problem("Il PDF dal server non è acceso qui: apri il report con ?stampa e stampa dal browser.",
                 statusCode: StatusCodes.Status503ServiceUnavailable);
-        if (await CreaReport2Async(azienda, annata, slide, false, api, aziende, reportistica, logger, ct) is not { } report)
+        if (await ProgettoMappe.Web.ReportFineStagione2.ReportFineStagione2.PaginaAsync(azienda, annata, slide, false, api, aziende,
+                reportistica, logger, ct) is not { } report)
             return Results.NotFound("Azienda non disponibile.");
-        var impronta = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(report.Html)))[..16];
-        var (stato, file) = pdf.RichiediHtml($"rfs2-{azienda}-{annata}-{impronta}",
-            () => new ProgettoMappe.Web.Report.PaginaHtml(report.Html, ProgettoMappe.Web.ReportFineStagione2.ModelloKit.FileAccanto()));
-        return stato == ProgettoMappe.Web.Report.StatoPdf.Spento
-            ? Results.Problem("Il PDF non si può preparare adesso: apri il report con ?stampa e stampa dal browser.",
-                statusCode: StatusCodes.Status503ServiceUnavailable)
-            : RispostaPdf(stato, file, Path.ChangeExtension(report.NomeFile, ".pdf"),
-                "Il PDF è in preparazione: questa pagina si ricarica da sola fra 30 secondi.");
+        return PdfReport2(pdf, $"rfs2-{azienda}-{annata}", report.Html, report.NomeFile);
     }
     catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException && !ct.IsCancellationRequested)
     {
         logger.LogWarning("PDF del report fine stagione 2.0 dell'azienda {AziendaId} non riuscito ({Tipo}: {Messaggio})",
             azienda, ex.GetType().Name, ex.Message);
         return Results.Problem("Non riesco a preparare il file adesso, riprova tra poco.", statusCode: StatusCodes.Status502BadGateway);
+    }
+});
+// La versione pubblicata (tappa B3): la pagina congelata al momento della pubblicazione (dati, slide, foto e correzioni), l'ultima in
+// vista o quella chiesta con versione=N; il suo PDF con …/pubblicato/pdf. Per il cliente in consulenza è l'unica.
+app.MapGet("/report-fine-stagione-2/{azienda:int}/{annata:int}/pubblicato/{pagina}", async (int azienda, int annata, string pagina, int? versione,
+    ReportisticaApiClient reportistica, ProgettoMappe.Web.Report.ConvertitorePdf pdf, ILogger<Program> logger, CancellationToken ct) =>
+{
+    try
+    {
+        if (annata is < 2000 or > 2100 || !(pagina == "pdf" || pagina.EndsWith(".html", StringComparison.OrdinalIgnoreCase)))
+            return Results.NotFound();
+        var edizione = annata.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        if (await reportistica.GetPubblicataAsync(ProgettoMappe.Web.ReportFineStagione2.ImpostazioniReport2.Report, azienda, edizione, "it",
+                versione, ct) is not { } pubblicata)
+            return Results.Content("<!doctype html><meta charset=\"utf-8\"><title>Report non pubblicato</title><p style=\"font-family:sans-serif\">" +
+                "Il report di fine stagione di questa annata non è ancora pubblicato.</p>", "text/html; charset=utf-8",
+                statusCode: StatusCodes.Status404NotFound);
+        if (pagina == "pdf")
+            return PdfReport2(pdf, $"rfs2p-{azienda}-{annata}-{pubblicata.Pubblicazione.Versione}", pubblicata.Contenuto,
+                pubblicata.Pubblicazione.NomeFile);
+        return Results.Content(ProgettoMappe.Web.ReportFineStagione2.ReportFineStagione2.ConBase(pubblicata.Contenuto, azienda, annata),
+            "text/html; charset=utf-8");
+    }
+    catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException && !ct.IsCancellationRequested)
+    {
+        logger.LogWarning("Report 2.0 pubblicato dell'azienda {AziendaId} non letto ({Messaggio})", azienda, ex.Message);
+        return Results.Problem("Non riesco a leggere il report adesso, riprova tra poco.", statusCode: StatusCodes.Status502BadGateway);
     }
 });
 app.MapGet("/report-fine-stagione-2/{cartella:regex(^(font|img)$)}/{nome}", (string cartella, string nome) =>
@@ -683,36 +711,25 @@ app.MapGet("/report-analisi-suolo/powerpoint", async (int azienda, int? anno, st
     }
 });
 
-// Il report fine stagione 2.0 (task #444) con le correzioni salvate in Mappe; null se l'azienda non c'è. salvaCorrezioni = lo script
-// manda al server le correzioni nuove (solo per chi è entrato; mai nel PDF).
-static async Task<(string Html, string NomeFile)?> CreaReport2Async(int azienda, int annata, string? slide, bool salvaCorrezioni,
-    VignetiApiClient api, AziendeApiClient aziende, ReportisticaApiClient reportistica, ILogger logger, CancellationToken ct)
+// Il PDF del report 2.0 (pagina dal vivo o pubblicata) dalla coda dei PDF; la chiave cambia con l'impronta della pagina.
+static IResult PdfReport2(ProgettoMappe.Web.Report.ConvertitorePdf pdf, string chiave, string html, string nomeFile)
 {
-    if ((await aziende.GetAziendeAsync(ct)).FirstOrDefault(a => a.Id == azienda) is not { } scelta)
-        return null;
-    var meteo = await api.GetMeteoReportFineStagioneAsync(azienda, ct);
-    var campo = await api.GetCampoReportFineStagioneAsync(azienda, ct);
-    var indice = await api.GetIndiceBigotReportAsync(azienda, ct);
-    var dati = new ProgettoMappe.Web.ReportFineStagione.DatiFineStagione(scelta.Nome, annata, meteo, campo, indice);
-    IEnumerable<int>? scelte = string.IsNullOrWhiteSpace(slide) ? null
-        : slide.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-            .Select(s => int.TryParse(s, out var n) ? n : 0).Where(n => n is >= 1 and <= 83).ToList();
-    var adesso = DateTimeOffset.UtcNow;
-    // Le scelte del consulente (slide, periodo, stazione) dalla pagina «Prepara»; slide= nell'indirizzo le scavalca.
-    var impostazioni = await ProgettoMappe.Web.ReportFineStagione2.ReportFineStagione2.ImpostazioniAsync(reportistica, azienda, annata, logger, ct);
-    var censimenti = await ProgettoMappe.Web.ReportFineStagione2.CensimentiEsca.LeggiAsync(api, azienda, annata, ct);
-    var difesa = await api.GetDifesaReportFineStagioneAsync(azienda, ct);
-    var html = ProgettoMappe.Web.ReportFineStagione2.ReportFineStagione2.Crea(dati, scelte, "", adesso, null, impostazioni, censimenti, difesa);
-    var correzioni = await ProgettoMappe.Web.ReportFineStagione2.CorrezioniTesti.LeggiAsync(reportistica, azienda, annata, ct)
-        ?? new Dictionary<string, string>();
-    // Le foto del consulente (tappa B2) al loro posto, dentro la pagina; i tasti per cambiarle solo per chi può salvare.
-    html = ProgettoMappe.Web.ReportFineStagione2.FotoReport2.Applica(html,
-        await ProgettoMappe.Web.ReportFineStagione2.FotoReport2.LeggiAsync(reportistica, azienda, annata, ct));
-    html = ProgettoMappe.Web.ReportFineStagione2.CorrezioniTesti.Inserisci(html, ProgettoMappe.Web.ReportFineStagione2.CorrezioniTesti.Script(
-        salvaCorrezioni ? $"/report-fine-stagione-2/{azienda}/{annata}/correzioni" : null, correzioni)
-        + (salvaCorrezioni ? ProgettoMappe.Web.ReportFineStagione2.FotoReport2.Script($"/report-fine-stagione-2/{azienda}/{annata}/foto") : ""));
-    return (html, ProgettoMappe.Web.ReportFineStagione2.ReportFineStagione2.NomeFile(scelta.Nome, annata, adesso));
+    if (!pdf.AccesoHtml)
+        return Results.Problem("Il PDF dal server non è acceso qui: apri il report con ?stampa e stampa dal browser.",
+            statusCode: StatusCodes.Status503ServiceUnavailable);
+    var impronta = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(html)))[..16];
+    var (stato, file) = pdf.RichiediHtml($"{chiave}-{impronta}",
+        () => new ProgettoMappe.Web.Report.PaginaHtml(html, ProgettoMappe.Web.ReportFineStagione2.ModelloKit.FileAccanto()));
+    return stato == ProgettoMappe.Web.Report.StatoPdf.Spento
+        ? Results.Problem("Il PDF non si può preparare adesso: apri il report con ?stampa e stampa dal browser.",
+            statusCode: StatusCodes.Status503ServiceUnavailable)
+        : RispostaPdf(stato, file, Path.ChangeExtension(nomeFile, ".pdf"), "Il PDF è in preparazione: questa pagina si ricarica da sola fra 30 secondi.");
 }
+
+// Chi è in consulenza (task #499) vede e scarica solo i report pubblicati.
+static async Task<bool> SoloPubblicatiAsync(HttpContext contesto, ProgettoMappe.Web.Portale.PortaleApiClient portale, CancellationToken ct) =>
+    ProgettoMappe.Web.Portale.UtentePortale.IdUtente(contesto.User) is { } idUtente
+    && ProgettoMappe.Contracts.TipiEsperienza.SoloConsultazione((await portale.GetEsperienzaAsync(idUtente, ct)).Dati?.Esperienza);
 
 // La risposta di un PDF dalla coda dei report: il file, la pagina «in preparazione» che si ricarica, o 503.
 static IResult RispostaPdf(ProgettoMappe.Web.Report.StatoPdf stato, byte[]? file, string nome, string attesa) => stato switch

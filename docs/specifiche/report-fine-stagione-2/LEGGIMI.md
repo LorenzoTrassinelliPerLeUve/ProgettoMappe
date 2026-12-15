@@ -37,14 +37,25 @@ skill report-fine-stagione, versione 03/12/2026). Richiesta e tappe: `~/progetti
   SQLite della reportistica, una versione per modifica (vuota = tolta). Posto = «{slide}.{i}» (i-esimo riquadro della slide, «#2» per
   le slide ripetute) o «{slide}.sfondo». Il server mette le foto nella pagina come `data:` al posto dei riquadri tratteggiati, come dice
   il kit (punto 10): valgono anche nel file scaricato e nel PDF. Didascalia e autore si scrivono con E nel testo del riquadro e nella fonte.
-- **B3, da fare**: pubblicazione congelata al cliente (oggi la reportistica pubblica un PowerPoint: va accettato l'HTML).
+- **B3, fatta (da provare in anteprima)**: in Prepara la sezione «Stato e pubblicazione»: Segna pronto / Riapri, Pubblica (con
+  nota), elenco delle versioni con Apri, PDF e Ritira. Pubblicare congela la pagina com'è adesso (`ReportFineStagione2.PaginaAsync`
+  senza i tasti per salvare: dati, slide, foto e correzioni dentro) come contenuto della pubblicazione `rfs2`, senza PowerPoint
+  (`ReportisticaController.SoloPagina`). Indirizzi: `/report-fine-stagione-2/{azienda}/{annata}/pubblicato/Report fine stagione
+  AAAA.html` (ultima in vista, `?versione=N` per le altre; servita con `<base>` verso i caratteri del kit) e `…/pubblicato/pdf`
+  (stampata da Chromium dalla pagina congelata, in cache per versione). Chi è in consulenza (`TipiEsperienza.SoloConsultazione`)
+  dalle pagine dal vivo e dal PDF finisce sempre sulla versione pubblicata; senza pubblicazioni vede «non ancora pubblicato».
+  Le foto cambiate dopo la pubblicazione non accendono l'avviso «modifiche non pubblicate» (lo fanno scelte e correzioni).
+- **PDF vero provato** (15/12, test `Pdf_Vero_ConIlChromiumDellAnteprima`): con il Chromium completo di Playwright la stampa resta
+  appesa (dopo 2 minuti nessun PDF, solo errori di DBus); con la sua **headless shell** (`chromium_headless_shell-*`, la stessa del
+  contenitore) il PDF esce in meno di un secondo, una pagina 1600 × 900 per slide, caratteri e logo giusti (`prova-pdf/`).
 - **B4, fatta (da provare in anteprima)**: `/report-fine-stagione-2/{azienda}/{annata}/pdf` (pulsante «Scarica il PDF» in Prepara,
   oppure `/report-fine-stagione-2/report?…&pdf=true`). La stessa pagina, con le correzioni salvate, scritta in una cartella
   temporanea con `font/` e `img/` del kit e stampata da Chromium senza interfaccia con `?stampa` e le opzioni di stampa-pdf.ps1
   (`ConvertitorePdf.RichiediHtml`/`DaHtmlAsync`): mai dentro la richiesta, coda da uno e cache dei PDF, chiave = impronta della
   pagina. `Report:Chromium` del Web = riga di comando (vuota o programma non trovato = PDF spento, 503 con «stampa dal browser»).
-  Anteprima: il Chromium di Playwright, `~/.cache/ms-playwright/chromium-*/chrome-linux64/chrome --no-sandbox` (vince la versione
-  più nuova). Contenitore: su Ubuntu `chromium` è uno snap, quindi `Dockerfile.web` scarica la shell senza interfaccia di Chrome for
+  Anteprima: la headless shell di Playwright,
+  `~/.cache/ms-playwright/chromium_headless_shell-*/chrome-headless-shell-linux64/chrome-headless-shell --no-sandbox` (vince la
+  versione più nuova). Contenitore: su Ubuntu `chromium` è uno snap, quindi `Dockerfile.web` scarica la shell senza interfaccia di Chrome for
   Testing alla stessa versione (build arg `CHROME_VERSIONE`, oggi 153.0.8010.12) e la mette come `chromium`. `--no-sandbox`: la pagina
   è nostra, e senza i namespace utente (contenitori, AppArmor di Ubuntu) Chrome non parte. Nel recinto Chromium non si può lanciare:
   la prova vera è in anteprima. Rilascio di infrastruttura (immagine più grande), solo con il ✅.

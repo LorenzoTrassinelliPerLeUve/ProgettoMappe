@@ -91,5 +91,23 @@ public sealed class FotoReport2Tests : IDisposable
         Assert.Equal(html, FotoReport2.Applica(html, []));
     }
 
+    [Fact]
+    public async Task Pubblicazione_PaginaSenzaPowerPoint_SoloPerIlReport2()
+    {
+        var controller = Controller(Archivio());
+        foreach (var report in new[] { "rfs2", "rfs" })
+            Assert.IsType<OkObjectResult>((await controller.Stato(report, 1, "2026", new CambiaStatoReportDto(StatiReport.Pronto, "mario"), default)).Result
+                ?? new OkObjectResult(null));
+
+        var pubblicata = await controller.Pubblica("rfs2", 1, "2026",
+            new PubblicaReportDto("it", null, "prima", "20261215 - Prova - Report fine stagione 2026.html", "<html><head></head></html>", "", "mario"), default);
+        Assert.Equal(1, pubblicata.Value?.Versione);
+        Assert.IsType<BadRequestObjectResult>((await controller.Pubblica("rfs", 1, "2026",
+            new PubblicaReportDto("it", null, null, "x.pptx", "{}", "", "mario"), default)).Result);
+
+        var letta = Assert.IsType<ContenutoPubblicatoDto>((await controller.Pubblicata("rfs2", 1, "2026", "it", null, default)).Value);
+        Assert.Equal("<html><head>\n<base href=\"/report-fine-stagione-2/1/2026/\"></head></html>", ReportFineStagione2.ConBase(letta.Contenuto, 1, 2026));
+    }
+
     private static readonly DateTimeOffset Adesso = new(2026, 12, 15, 18, 0, 0, TimeSpan.Zero);
 }

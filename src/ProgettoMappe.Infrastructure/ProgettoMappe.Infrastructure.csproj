@@ -16,6 +16,12 @@
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
+    <!-- Task #499: versioni corrette di due librerie di crittografia portate da SqlClient e IdentityModel, che da sole
+         arriverebbero con vulnerabilità note (GHSA-846f-f764-76mx, GHSA-2fmv-rv2c-59x7, GHSA-jhxf-6qff-p2jg). Valgono anche
+         per l'Api e gli altri progetti che usano Infrastructure. Si possono togliere quando i pacchetti che le portano le
+         richiedono già così (controllo: «dotnet package list» con le opzioni vulnerable e include-transitive). -->
+    <PackageReference Include="System.Security.Cryptography.Pkcs" Version="10.0.16" />
+    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
   </ItemGroup>
 
   <ItemGroup>

@@ -545,8 +545,15 @@ della password prima dell'hash assunta UTF-8 (da confermare). Si entra solo se *
 ha la password giusta. Logica in `Repositories/VerificaPassword` (testata),
 `FourGrapesUtentiRepository`, `AccessoController` (Api interna) e nel Web `Accesso/` (cookie,
 `LimiteTentativi`: 5 errori per nome utente in 15 min). `Accesso:Abilitato` (Web) è spento per
-default. Il collegamento `Utente_Ente` esiste ma non si usa ancora: tutti gli utenti vedono tutte
-le aziende (il filtro è una task a parte). `ProgettoMappe_ReadOnly` ha SELECT **per colonna**:
+default. **Solo le proprie aziende** (task #499, decisione del proprietario 15/12): gli interni Perleuve vedono
+tutto il perimetro, i clienti (abbonati, consulenza) solo le aziende abbinate in `Utente_Ente` (`StatoEntita = 1`), chi è
+fuori nessuna, anche in mappa, report, export e scritture di Mappe. Il Web mette l'utente in `X-Mappe-Utente` su **ogni**
+chiamata all'Api (`Web/Esperienze/UtenteVersoApi`, dal circuito o dalla richiesta); nell'Api `Api/Portale/ControlloAziende`
+(middleware: azienda nella rotta `api/aziende/{id}`, `bilancio-idrico/aziende/{id}`, `reportistica/…/aziende/{id}`,
+`report-analisi-suolo/aziende/{id}` o nel parametro `azienda` → 404; ricariche, ricalcoli generali e LAORE solo interni → 403)
+e `AziendeUtenti` (5 minuti in memoria; elenchi filtrati nei controller con `SoloDellUtenteAsync`). Senza intestazione nessuna
+restrizione (lavori in background, accesso spento); `ControlloAziende:UtenteObbligatorio` rifiuta le scritture senza utente.
+Il Portale ha i suoi controlli e resta fuori. Test `AziendeUtentiTests`. `ProgettoMappe_ReadOnly` ha SELECT **per colonna**:
 `Utente` (idUtente, LoginName, Nome, Cognome, ShaPassword, StatoEntita, IsAppEnabled) e
 `Utente_Ente` (Ente_IdEnte, Utente_idUtente, StatoEntita); le altre colonne restano chiuse.
 **Accesso unico per le app esterne** (task #234, le app di Jan; tutto in `docs/accesso-unico.md`): `POST api/accesso/token`

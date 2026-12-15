@@ -292,6 +292,20 @@ generalizzare le email personali.
 - Nessuna prova dal vivo (browser, anteprima): i punti 4 e 15 vanno confermati con una prova.
 - Configurazione reale di produzione (Coolify) e anteprima non letta: i punti 14 e 19 dipendono da lì.
 
+## Correzioni (task #499, 15/12/2026)
+- **1 e 3** — chiusi. `Api/Portale/ControlloAziende` (middleware) + `AziendeUtenti`: interni tutto il perimetro, clienti solo le
+  aziende di `Utente_Ente`, fuori nessuna; rotte con l'azienda → 404, rotte di tutte le aziende (ricariche, ricalcoli generali,
+  LAORE) → 403 ai clienti; elenchi (aziende, riepilogo, meteo, dispositivi, avvisi, gruppi, suolo) filtrati; obiettivi con
+  l'azienda nel corpo controllati nel controller; tabelle comuni del modello del bilancio idrico solo interni. Il Web manda
+  l'utente su ogni chiamata (`Web/Esperienze/UtenteVersoApi`). Test `AziendeUtentiTests`.
+- **2** — chiuso. `System.Security.Cryptography.Pkcs` e `Microsoft.Bcl.Cryptography` 10.0.16 fissati in Infrastructure.
+- **4** — chiuso. `RitornoSicuro` rifiuta ogni carattere di controllo (test con il tab).
+- **5** — chiuso. `/report-settimanale/powerpoint|pdf` risponde 403 a chi è in consulenza; i pubblicati di altre aziende li
+  ferma l'Api (punto 1).
+- **8** — chiuso. Un MasterUser o SysAdmin lo cambia o lo elimina solo un MasterUser/SysAdmin; il ruolo MasterUser lo dà solo
+  lui. Resta: chi ha ABILITAZIONI può ancora dare `IsUtentePerleuve` (che rende «interno»), come il vecchio portale.
+- **15** — in parte: `ControlloAziende:UtenteObbligatorio` (spento di predefinito) rifiuta le scritture senza utente.
+
 ## Da decidere (proprietario)
 1. **Letture fra aziende (punto 3)**: i clienti esterni (abbonati, consulenza) devono vedere solo le loro aziende anche
    nella mappa e nei report? Se sì, lo stesso filtro chiude anche il punto 1.

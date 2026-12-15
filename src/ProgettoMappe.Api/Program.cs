@@ -199,6 +199,9 @@ if (!string.IsNullOrWhiteSpace(fourGrapesConnectionString))
 // Vigneti per azienda in memoria per un minuto: elenco/GeoJSON e indici BIGOT fanno una query sola.
 builder.Services.AddMemoryCache();
 builder.Services.AddScoped<ProgettoMappe.Api.Portale.EsperienzeUtenti>();
+// Task #499: i clienti vedono e cambiano solo le loro aziende (ControlloAziende e gli elenchi dei controller).
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<ProgettoMappe.Api.Portale.AziendeUtenti>();
 
 // Portale (task #225): scritture su 4Grapes solo con ConnectionStrings:FourGrapesScrittura e Portale:Scritture:Modo
 // = prova (tutto annullato alla fine) o vere. Vuota = spente. Vedi docs/portale/LEGGIMI.md.
@@ -270,6 +273,8 @@ app.UseCors(webAppCorsPolicy);
 app.UseMiddleware<ControlloChiaveApi>();
 // Consultazione e account non attivi (task #401): niente scritture, anche fuori dal menù.
 app.UseMiddleware<ProgettoMappe.Api.Portale.ControlloConsultazione>();
+// Clienti (abbonati, consulenza): solo le aziende abbinate, anche nelle letture (task #499).
+app.UseMiddleware<ProgettoMappe.Api.Portale.ControlloAziende>();
 if (!oidcAttivo)
 {
     // Senza database dell'accesso: niente OpenID Connect né pagine Perleuve, tranne la password dimenticata (non usa OIDC).

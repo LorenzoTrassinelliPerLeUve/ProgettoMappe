@@ -40,7 +40,8 @@ public class MeteoController : ControllerBase
         }
 
         var aziende = ammesse ?? letto.Meteo.Giorni.Select(g => g.AziendaId).Concat(letto.Meteo.Infezioni.Select(i => i.AziendaId)).ToHashSet();
-        return Ok(new MeteoAziendeDto(letto.Meteo.Oggi, aziende.Order().Select(id => Componi(id, letto.Meteo)).ToList(), letto.Letto));
+        return Ok(new MeteoAziendeDto(letto.Meteo.Oggi,
+            await this.SoloDellUtenteAsync(aziende.Order().Select(id => Componi(id, letto.Meteo)), m => m.AziendaId, ct), letto.Letto));
     }
 
     /// <summary>Una sola azienda, dalla stessa lettura; fuori perimetro: senza meteo, come un'azienda senza stazione.</summary>

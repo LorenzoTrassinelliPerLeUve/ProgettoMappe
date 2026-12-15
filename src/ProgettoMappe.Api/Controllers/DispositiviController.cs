@@ -41,7 +41,8 @@ public class DispositiviController : ControllerBase
             return StatusCode(StatusCodes.Status503ServiceUnavailable);
         }
 
-        return Ok(Riepiloga(letti.Dispositivi, MeteoController.Oggi(_orologio.GetUtcNow()), letti.Letti));
+        var riepilogo = Riepiloga(letti.Dispositivi, MeteoController.Oggi(_orologio.GetUtcNow()), letti.Letti);
+        return Ok(riepilogo with { Aziende = await this.SoloDellUtenteAsync(riepilogo.Aziende, a => a.AziendaId, ct) });
     }
 
     /// <summary>I segnaposti di un'azienda; fuori perimetro nessuno (come un'azienda inesistente).</summary>

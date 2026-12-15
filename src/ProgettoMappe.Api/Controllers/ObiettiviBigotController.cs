@@ -79,7 +79,8 @@ public class ObiettiviBigotController(ArchivioReportistica archivio, PerimetroAz
     {
         if (idEnte == 0)
             return await InternoAsync(ct) ? null : StatusCode(StatusCodes.Status403Forbidden, MessaggioPredefiniti);
-        if (!await perimetro.ContieneAsync(idEnte, ct))
+        if (!await perimetro.ContieneAsync(idEnte, ct)
+            || await this.AziendeDellUtenteAsync(ct) is { } sue && !sue.Contains(idEnte))
             return NotFound();
         if (idVigneto == 0)
             return null;

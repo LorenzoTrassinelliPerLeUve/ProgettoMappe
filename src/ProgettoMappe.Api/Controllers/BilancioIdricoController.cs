@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Microsoft.AspNetCore.Mvc;
+using ProgettoMappe.Api.Portale;
 using ProgettoMappe.Api.Servizi;
 using ProgettoMappe.Contracts;
 using ProgettoMappe.Infrastructure.BilancioIdrico;
@@ -51,6 +52,9 @@ public class BilancioIdricoController(PerimetroAziende perimetro, ArchivioConfig
             return NotFound();
         if (VoceConfigurazione.DaJson(tipo, aziendaId, richiesta.Dati) is not { } voce)
             return BadRequest($"Voce «{tipo}» non valida per l'azienda {aziendaId}.");
+        // Task #499: le tabelle del modello valgono per tutte le aziende («Per esperti»): solo gli interni.
+        if (voce.Tipo == TipiVoce.Modello && await this.AziendeDellUtenteAsync(ct) is not null)
+            return StatusCode(StatusCodes.Status403Forbidden, ControlloAziende.MessaggioSoloInterni);
         // Fase 3 (task #335, pagine di configurazione): numero 0 = settore, shift o irrigazione nuovi, il numero lo dà l'archivio.
         if (!richiesta.Elimina)
             voce = voce.Dati switch

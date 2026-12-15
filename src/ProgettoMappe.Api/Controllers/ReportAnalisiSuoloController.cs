@@ -27,7 +27,8 @@ public class ReportAnalisiSuoloController : ControllerBase
     {
         try
         {
-            return Ok((await _letture.AziendeAsync(ct)).OrderBy(a => a.RagioneSociale, StringComparer.CurrentCultureIgnoreCase).ToList());
+            return Ok(await this.SoloDellUtenteAsync(
+                (await _letture.AziendeAsync(ct)).OrderBy(a => a.RagioneSociale, StringComparer.CurrentCultureIgnoreCase), a => a.IdAzienda, ct));
         }
         catch (SqlException ex)
         {

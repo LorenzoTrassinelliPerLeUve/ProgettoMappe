@@ -35,22 +35,31 @@ builder.Services.AddSingleton(sp => ProgettoMappe.Web.Tematismi.CatalogoTematism
         .Get<ProgettoMappe.Web.Tematismi.TematismiOptions>() ?? new(),
     sp.GetRequiredService<ILogger<ProgettoMappe.Web.Tematismi.CatalogoTematismi>>()));
 
-// Ogni chiamata all'Api porta la chiave condivisa (vedi ChiaveApi).
-builder.Services.AddHttpClient<AziendeApiClient>(client => ChiaveApi.Configura(client, builder.Configuration));
-builder.Services.AddHttpClient<VignetiApiClient>(client => ChiaveApi.Configura(client, builder.Configuration));
+// Ogni chiamata all'Api porta la chiave condivisa (vedi ChiaveApi) e l'utente entrato (UtenteVersoApi, task #499: l'Api dà
+// ai clienti solo le loro aziende).
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddSingleton<ProgettoMappe.Web.Esperienze.ServiziDelCircuito>();
+builder.Services.AddScoped<Microsoft.AspNetCore.Components.Server.Circuits.CircuitHandler, ProgettoMappe.Web.Esperienze.ServiziDelCircuitoHandler>();
+builder.Services.AddTransient<ProgettoMappe.Web.Esperienze.UtenteVersoApi>();
+builder.Services.AddHttpClient<AziendeApiClient>(client => ChiaveApi.Configura(client, builder.Configuration))
+    .AddHttpMessageHandler<ProgettoMappe.Web.Esperienze.UtenteVersoApi>();
+builder.Services.AddHttpClient<VignetiApiClient>(client => ChiaveApi.Configura(client, builder.Configuration))
+    .AddHttpMessageHandler<ProgettoMappe.Web.Esperienze.UtenteVersoApi>();
 builder.Services.AddHttpClient<BilancioIdricoApiClient>(client =>
 {
     ChiaveApi.Configura(client, builder.Configuration);
     client.Timeout = TimeSpan.FromMinutes(3); // «Ricalcola ora» legge da 4Grapes
-});
-builder.Services.AddHttpClient<FenologiaApiClient>(client => ChiaveApi.Configura(client, builder.Configuration));
-builder.Services.AddHttpClient<ProgettoMappe.Web.Portale.PortaleApiClient>(client => ChiaveApi.Configura(client, builder.Configuration));
+}).AddHttpMessageHandler<ProgettoMappe.Web.Esperienze.UtenteVersoApi>();
+builder.Services.AddHttpClient<FenologiaApiClient>(client => ChiaveApi.Configura(client, builder.Configuration))
+    .AddHttpMessageHandler<ProgettoMappe.Web.Esperienze.UtenteVersoApi>();
+builder.Services.AddHttpClient<ProgettoMappe.Web.Portale.PortaleApiClient>(client => ChiaveApi.Configura(client, builder.Configuration))
+    .AddHttpMessageHandler<ProgettoMappe.Web.Esperienze.UtenteVersoApi>();
 // Reportistica (task #416): scelte, commenti e pubblicazioni; pubblicare manda dati e PowerPoint, quindi più tempo.
 builder.Services.AddHttpClient<ReportisticaApiClient>(client =>
 {
     ChiaveApi.Configura(client, builder.Configuration);
     client.Timeout = TimeSpan.FromMinutes(2);
-});
+}).AddHttpMessageHandler<ProgettoMappe.Web.Esperienze.UtenteVersoApi>();
 
 // Login (sezione Accesso, spento per default). Il cookie di sessione esiste sempre; solo con
 // Accesso:Abilitato tutte le pagine (e il circuito Blazor) richiedono un utente autenticato.
@@ -545,10 +554,14 @@ app.MapGet("/report-meta-stagione/{formato:regex(^(powerpoint|pdf)$)}", async (s
 // 12 ENG; il PDF passa dalla stessa coda e cache del fine stagione.
 app.MapGet("/report-settimanale/{formato:regex(^(powerpoint|pdf)$)}", async (string formato, int azienda, string? settimana, string? lingua,
     VignetiApiClient api, AziendeApiClient aziende, ReportisticaApiClient reportistica, ProgettoMappe.Web.Report.ConvertitorePdf pdf,
-    ILogger<Program> logger, CancellationToken ct) =>
+    ProgettoMappe.Web.Portale.PortaleApiClient portale, HttpContext contesto, ILogger<Program> logger, CancellationToken ct) =>
 {
     try
     {
+        // Task #499 (punto 5 della revisione #497): chi è in consulenza scarica solo i pubblicati, come nella pagina.
+        if (ProgettoMappe.Web.Portale.UtentePortale.IdUtente(contesto.User) is { } idUtente
+            && ProgettoMappe.Contracts.TipiEsperienza.SoloConsultazione((await portale.GetEsperienzaAsync(idUtente, ct)).Dati?.Esperienza))
+            return Results.Text(ProgettoMappe.Web.Esperienze.RichiestaConUtente.MessaggioSoloPubblicati, statusCode: StatusCodes.Status403Forbidden);
         if ((await aziende.GetAziendeAsync(ct)).FirstOrDefault(a => a.Id == azienda) is not { } scelta)
             return Results.NotFound("Azienda non disponibile.");
         if (ProgettoMappe.Web.ReportSettimanale.SettimanaReport.DaCodice(settimana) is not { } sett)

@@ -282,6 +282,9 @@ public sealed class OidcPerleuveTests : IDisposable
         Assert.Equal("/perleuve/ingresso", OidcController.RitornoSicuro("https://altro.esempio/"));
         Assert.Equal("/perleuve/ingresso", OidcController.RitornoSicuro("//altro.esempio/"));
         Assert.Equal("/perleuve/ingresso", OidcController.RitornoSicuro("/\\altro.esempio/"));
+        // Task #499: il browser toglie il tab, «/\t/altro» diventerebbe «//altro».
+        Assert.Equal("/perleuve/ingresso", OidcController.RitornoSicuro("/\t/altro.esempio/"));
+        Assert.Equal("/perleuve/ingresso", OidcController.RitornoSicuro("/\u000b/altro.esempio/"));
         Assert.Equal("/connect/authorize?x=1", OidcController.RitornoSicuro("/connect/authorize?x=1"));
     }
 

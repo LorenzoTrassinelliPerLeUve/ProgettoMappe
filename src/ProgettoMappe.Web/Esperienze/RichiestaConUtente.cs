@@ -11,6 +11,8 @@ public static class RichiestaConUtente
 {
     public const string Intestazione = "X-Mappe-Utente";
 
+    public const string MessaggioSoloPubblicati = "Il tuo accesso è di consultazione: puoi scaricare solo i report pubblicati.";
+
     public static HttpRequestMessage Crea<T>(HttpMethod metodo, string indirizzo, T corpo, int? idUtente)
     {
         var richiesta = new HttpRequestMessage(metodo, indirizzo) { Content = JsonContent.Create(corpo) };

@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using ProgettoMappe.Api.Portale;
 using ProgettoMappe.Api.Servizi;
 using ProgettoMappe.Contracts;
 using ProgettoMappe.Infrastructure.Repositories;
@@ -24,9 +25,9 @@ public class AziendeController : ControllerBase
         var aziende = await _aziende.GetAziendeAsync(ct);
         var ammesse = await _perimetro.GetAziendeAsync(ct);
 
-        return Ok(aziende
+        return Ok(await this.SoloDellUtenteAsync(aziende
             .Where(a => ammesse is null || ammesse.Contains(a.Id))
             .OrderBy(a => a.Nome)
-            .Select(a => new AziendaDto(a.Id, a.Nome, a.Comune, a.Provincia)));
+            .Select(a => new AziendaDto(a.Id, a.Nome, a.Comune, a.Provincia)), a => a.Id, ct));
     }
 }

@@ -25,7 +25,8 @@ public class AvvisiController : ControllerBase
 
     /// <summary>Tutti gli avvisi delle aziende del perimetro, ordinati per azienda.</summary>
     [HttpGet("avvisi")]
-    public ActionResult<AvvisiDto> GetTutti() => Ok(_calcolo.Ultimi);
+    public async Task<ActionResult<AvvisiDto>> GetTutti(CancellationToken ct) =>
+        Ok(_calcolo.Ultimi with { Avvisi = await this.SoloDellUtenteAsync(_calcolo.Ultimi.Avvisi, a => a.AziendaId, ct) });
 
     /// <summary>Gli avvisi di un'azienda; fuori perimetro nessuno (come un'azienda inesistente).</summary>
     [HttpGet("aziende/{aziendaId:int}/avvisi")]

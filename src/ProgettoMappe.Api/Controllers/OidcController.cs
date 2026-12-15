@@ -312,7 +312,8 @@ public class OidcController : Controller
 
     /// <summary>Solo percorsi di questo sito: niente rimandi verso altri domini.</summary>
     public static string RitornoSicuro(string? ritorno) =>
-        ritorno is { Length: > 1 } r && r[0] == '/' && r[1] is not '/' and not '\\' && !r.Contains('\r') && !r.Contains('\n')
+        // Nessun carattere di controllo (task #499): il browser toglie tab e a capo, e «/\t/sito» diventerebbe «//sito».
+        ritorno is { Length: > 1 } r && r[0] == '/' && r[1] is not '/' and not '\\' && !r.Any(char.IsControl)
             ? r
             : "/perleuve/ingresso";
 

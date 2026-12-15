@@ -108,6 +108,17 @@ public partial class PortaleAmministrazioneController : PortaleControllerBase
         return errori;
     }
 
+    public const string MessaggioSoloMasterUser = "Solo un MasterUser può cambiare un MasterUser o dare questo ruolo.";
+
+    /// <summary>Chi può toccare MasterUser e SysAdmin: un MasterUser o un SysAdmin (task #499).</summary>
+    private static bool Superiore(PermessiUtente utente) => utente.IsMasterUser || utente.IsSysAdmin;
+
+    /// <summary>La riga di <c>Utente</c> è di un MasterUser o di un SysAdmin (task #499).</summary>
+    public static bool Protetto(IReadOnlyList<KeyValuePair<string, object?>> riga) =>
+        riga.Any(c => (string.Equals(c.Key, "IsMasterUser", StringComparison.OrdinalIgnoreCase)
+                       || string.Equals(c.Key, "IsSysAdmin", StringComparison.OrdinalIgnoreCase))
+                      && c.Value is true);
+
     /// <summary>SHA-256 in esadecimale maiuscolo dei byte UTF-8, come <c>Utils.ComputeHash</c> del portale.</summary>
     public static string HashPassword(string password) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(password)));
 
@@ -148,6 +159,9 @@ public partial class PortaleAmministrazioneController : PortaleControllerBase
 
         if (id is not null && id == utente.IdUtente && conAbilitazioni && !dati.Attivo)
             return NonValido(new Dictionary<string, string[]> { [nameof(dati.Attivo)] = ["Non puoi disattivare te stesso."] });
+        // Task #499 (punto 8 della revisione #497): il ruolo MasterUser lo dà solo un MasterUser.
+        if (conAbilitazioni && dati.IsMasterUser && !Superiore(utente))
+            return NonValido(new Dictionary<string, string[]> { [nameof(dati.IsMasterUser)] = [MessaggioSoloMasterUser] });
 
         return await ScriviAsync(utente, async op =>
         {
@@ -170,9 +184,15 @@ public partial class PortaleAmministrazioneController : PortaleControllerBase
                 return await op.InserisciAsync(TabelleScrivibili.Utente, valori);
             }
 
-            if (await op.LeggiAsync(TabelleScrivibili.Utente, id.Value) is null)
+            if (await op.LeggiAsync(TabelleScrivibili.Utente, id.Value) is not { } riga)
             {
                 throw new ConflittoScritturaException("L'utente non c'è più");
+            }
+
+            // Task #499: login, password e ruoli di un MasterUser o SysAdmin li cambia solo un MasterUser.
+            if (!Superiore(utente) && Protetto(riga))
+            {
+                throw new RifiutoPortaleException(MessaggioSoloMasterUser);
             }
 
             await op.AggiornaAsync(TabelleScrivibili.Utente, id.Value, valori);
@@ -192,9 +212,14 @@ public partial class PortaleAmministrazioneController : PortaleControllerBase
         if (id == utente!.IdUtente) return Errore(StatusCodes.Status400BadRequest, "Non puoi eliminare te stesso.");
         return await ScriviAsync(utente, async op =>
         {
-            if (await op.LeggiAsync(TabelleScrivibili.Utente, id) is null)
+            if (await op.LeggiAsync(TabelleScrivibili.Utente, id) is not { } riga)
             {
                 throw new ConflittoScritturaException("L'utente non c'è più");
+            }
+
+            if (!Superiore(utente) && Protetto(riga))
+            {
+                throw new RifiutoPortaleException(MessaggioSoloMasterUser);
             }
 
             await op.EliminaAsync(TabelleScrivibili.Utente, id);

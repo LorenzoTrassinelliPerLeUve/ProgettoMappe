@@ -146,6 +146,34 @@ public class PortaleAmministrazioneTests
     }
 
     [Fact]
+    public async Task Utenti_UnMasterUserLoCambiaSoloUnMasterUser()
+    {
+        // Task #499 (punto 8 della revisione #497): con il solo UTENTI non si prende l'account di un MasterUser o SysAdmin.
+        var (api, db) = AvviaAmministrazione();
+        await using var _ = api;
+        db.Metti("Utente", 50, new() { ["idUtente"] = 50, ["LoginName"] = "capo@esempio.it", ["IsMasterUser"] = true, ["IsSysAdmin"] = false });
+        db.Metti("Utente", 51, new() { ["idUtente"] = 51, ["LoginName"] = "admin@esempio.it", ["IsMasterUser"] = false, ["IsSysAdmin"] = true });
+        var soloUtenti = Client(api, PermessiFinti.SoloUtenti);
+
+        foreach (var id in new[] { 50, 51 })
+        {
+            var modifica = await soloUtenti.PutAsJsonAsync($"api/portale/utenti/{id}",
+                Mario(password: "rubata12345") with { LoginName = "ladro@esempio.it" });
+            Assert.Equal(HttpStatusCode.BadRequest, modifica.StatusCode);
+            Assert.Equal(PortaleAmministrazioneController.MessaggioSoloMasterUser, await TitoloAsync(modifica));
+            Assert.Equal(HttpStatusCode.BadRequest, (await soloUtenti.DeleteAsync($"api/portale/utenti/{id}")).StatusCode);
+        }
+
+        Assert.Equal("capo@esempio.it", db.Tabella("Utente")[50]["LoginName"]);
+        Assert.Equal(2, db.Tabella("Utente").Count);
+
+        // Un MasterUser sì.
+        var master = Client(api, PermessiFinti.AmministratoreCompleto);
+        Assert.Equal(HttpStatusCode.OK, (await master.PutAsJsonAsync("api/portale/utenti/50",
+            Mario(password: null) with { LoginName = "capo@esempio.it", IsMasterUser = true, Attivo = true })).StatusCode);
+    }
+
+    [Fact]
     public async Task Amministrazione_PermessoNegato()
     {
         var (api, _) = AvviaAmministrazione();

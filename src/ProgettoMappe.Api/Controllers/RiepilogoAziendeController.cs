@@ -42,7 +42,8 @@ public class RiepilogoAziendeController : ControllerBase
         var vigneti = await _vigneti.GetSuperficiAsync(ammesse, ct);
         var indici = await _indici.GetPerVignetiAsync(vigneti.Select(v => v.IdVigneto).ToList(), ct);
 
-        return Ok(Calcola(aziende, vigneti, indici, DateTime.Today.Year));
+        var riepilogo = Calcola(aziende, vigneti, indici, DateTime.Today.Year);
+        return Ok(riepilogo with { Aziende = await this.SoloDellUtenteAsync(riepilogo.Aziende, a => a.Id, ct) });
     }
 
     /// <summary>

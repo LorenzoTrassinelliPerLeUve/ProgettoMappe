@@ -21,6 +21,12 @@ public class GruppiController : ControllerBase
     {
         var oggi = DateOnly.FromDateTime(DateTime.Today);
         var gruppi = await _perimetro.GetGruppiAsync(ct);
+        // Task #499: un cliente vede solo i gruppi delle sue aziende, e in ognuno solo le sue.
+        if (await this.AziendeDellUtenteAsync(ct) is { } sue)
+        {
+            gruppi = gruppi.Select(g => g with { AziendeIds = g.AziendeIds.Where(sue.Contains).ToList() })
+                .Where(g => g.AziendeIds.Count > 0).ToList();
+        }
 
         return Ok(gruppi
             .OrderBy(g => g.Nome, StringComparer.CurrentCultureIgnoreCase)

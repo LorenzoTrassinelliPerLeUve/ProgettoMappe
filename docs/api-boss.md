@@ -46,7 +46,7 @@ diversi), quindi due file sul cervello, permessi 600, letti solo dallo strumento
 | Dove | File dei segreti delle app | Copia sul cervello |
 |---|---|---|
 | Produzione (Coolify, server 77.42.19.27) | `/home/agente/mappe-dati/accesso/accesso-app.json` (nel contenitore `/dati/accesso/accesso-app.json`) | `~/segreti/mappe-boss.txt` |
-| Anteprima (cervello) | `/home/agente/progetti/mappe/dati/accesso-app.json`: l'anteprima legge anche `/var/lib/mappe/dati/accesso-app.json` (copia di produzione, solo lettura per lei) e scrive le chiavi nuove nel primo file scrivibile | `~/segreti/mappe-boss-anteprima.txt` |
+| Anteprima (cervello) | `/home/agente/.aspnet/mappe-accesso/accesso-app.json` (`AccessoUnico__FileSegreti` del servizio `mappe-prova-api`; **non** `/var/lib/mappe/dati`, che è la copia ferma del vecchio server) | `~/segreti/mappe-boss-anteprima.txt` |
 
 ### Produzione (dopo il rilascio)
 
@@ -68,10 +68,11 @@ Controllo, senza mostrare il segreto: un token si ottiene (vedi «Esempi», `MAP
 Da SSH sul cervello:
 
 ```
-python3 -c "import json,os;p=[f for f in ('/home/agente/progetti/mappe/dati/accesso-app.json','/var/lib/mappe/dati/accesso-app.json') if os.access(f,os.R_OK) and 'boss' in json.load(open(f))][0];os.umask(0o077);open(os.path.expanduser('~/segreti/mappe-boss-anteprima.txt'),'w').write(json.load(open(p))['boss']+'\n');print('copiato da',p)"
+python3 -c "import json,os;s=json.load(open('/home/agente/.aspnet/mappe-accesso/accesso-app.json'))['boss'];os.umask(0o077);open(os.path.expanduser('~/segreti/mappe-boss-anteprima.txt'),'w').write(s+'\n')" && wc -c ~/segreti/mappe-boss-anteprima.txt
 ```
 
-Se dice `IndexError`, l'anteprima non ha ancora creato il segreto (va riavviata con questa versione).
+Deve dire `65`. Se dice `KeyError: 'boss'`, l'anteprima non ha ancora creato il segreto: va riavviata
+(`systemctl --user restart mappe-prova-api`), la crea all'avvio.
 
 ## Esempi
 

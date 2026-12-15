@@ -415,6 +415,28 @@ app.MapPost("/report-fine-stagione-2/{azienda:int}/{annata:int}/correzioni", asy
         return Results.Problem("Non riesco a salvare adesso.", statusCode: StatusCodes.Status502BadGateway);
     }
 });
+app.MapPost("/report-fine-stagione-2/{azienda:int}/{annata:int}/foto", async (int azienda, int annata,
+    ProgettoMappe.Web.ReportFineStagione2.FotoReport2.Inviata corpo, HttpContext contesto, ReportisticaApiClient reportistica, ILogger<Program> logger, CancellationToken ct) =>
+{
+    // Le foto del consulente del report 2.0 (tappa B2): già rimpicciolite dal browser; tipo e grandezza li controlla l'Api.
+    var autore = contesto.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+    if (string.IsNullOrWhiteSpace(autore) || contesto.User.FindFirst(AccessoServizio.ClaimVia) is not null)
+        return Results.StatusCode(StatusCodes.Status403Forbidden);
+    if (annata is < 2000 or > 2100 || string.IsNullOrWhiteSpace(corpo.Posto))
+        return Results.BadRequest();
+    try
+    {
+        var esito = await reportistica.SalvaFotoAsync(ProgettoMappe.Web.ReportFineStagione2.ImpostazioniReport2.Report, azienda,
+            annata.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            new ProgettoMappe.Contracts.SalvaFotoReportDto(corpo.Posto, "", corpo.Dati ?? "", autore), ProgettoMappe.Web.Portale.UtentePortale.IdUtente(contesto.User), ct);
+        return esito.Valore is not null ? Results.NoContent() : Results.BadRequest(esito.Errore);
+    }
+    catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException && !ct.IsCancellationRequested)
+    {
+        logger.LogWarning("Foto del report 2.0 dell'azienda {AziendaId} non salvata ({Messaggio})", azienda, ex.Message);
+        return Results.Problem("Non riesco a salvare adesso.", statusCode: StatusCodes.Status502BadGateway);
+    }
+}).WithMetadata(new Microsoft.AspNetCore.Mvc.RequestSizeLimitAttribute(8 * 1024 * 1024));
 app.MapGet("/report-fine-stagione-2/{azienda:int}/{annata:int}/{pagina}", async (int azienda, int annata, string pagina, string? slide, bool? scarica,
     HttpContext contesto, VignetiApiClient api, AziendeApiClient aziende, ReportisticaApiClient reportistica, ILogger<Program> logger, CancellationToken ct) =>
 {
@@ -670,8 +692,12 @@ static async Task<(string Html, string NomeFile)?> CreaReport2Async(int azienda,
     var html = ProgettoMappe.Web.ReportFineStagione2.ReportFineStagione2.Crea(dati, scelte, "", adesso, null, impostazioni, censimenti, difesa);
     var correzioni = await ProgettoMappe.Web.ReportFineStagione2.CorrezioniTesti.LeggiAsync(reportistica, azienda, annata, ct)
         ?? new Dictionary<string, string>();
+    // Le foto del consulente (tappa B2) al loro posto, dentro la pagina; i tasti per cambiarle solo per chi può salvare.
+    html = ProgettoMappe.Web.ReportFineStagione2.FotoReport2.Applica(html,
+        await ProgettoMappe.Web.ReportFineStagione2.FotoReport2.LeggiAsync(reportistica, azienda, annata, ct));
     html = ProgettoMappe.Web.ReportFineStagione2.CorrezioniTesti.Inserisci(html, ProgettoMappe.Web.ReportFineStagione2.CorrezioniTesti.Script(
-        salvaCorrezioni ? $"/report-fine-stagione-2/{azienda}/{annata}/correzioni" : null, correzioni));
+        salvaCorrezioni ? $"/report-fine-stagione-2/{azienda}/{annata}/correzioni" : null, correzioni)
+        + (salvaCorrezioni ? ProgettoMappe.Web.ReportFineStagione2.FotoReport2.Script($"/report-fine-stagione-2/{azienda}/{annata}/foto") : ""));
     return (html, ProgettoMappe.Web.ReportFineStagione2.ReportFineStagione2.NomeFile(scelta.Nome, annata, adesso));
 }
 

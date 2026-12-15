@@ -30,7 +30,13 @@ skill report-fine-stagione, versione 03/12/2026). Richiesta e tappe: `~/progetti
   `POST /report-fine-stagione-2/{azienda}/{annata}/correzioni`, raggruppate per slide (numero del catalogo, «#2» per le slide
   ripetute, indice dell'elemento nella slide). Salvate come commenti `rfs2.testi.N` della reportistica (edizione = annata), una
   versione per modifica. Solo chi è entrato (non il client di servizio del boss). Il file scaricato le rimette ma non salva.
-- **B2, da fare**: foto del consulente (copertina e riquadri `foto segnaposto`): caricamento e archivio nell'Api.
+- **B2, fatta (da provare in anteprima)**: foto del consulente (`FotoReport2`). Con il tasto E, su ogni riquadro `figure.foto` compaiono
+  «Metti una foto» / «Togli» e sulle slide con foto di sfondo (copertina, 68, 79) «Foto di sfondo». Il browser rimpicciolisce la foto
+  (lato lungo 2400 px, JPEG) e la manda a `POST /report-fine-stagione-2/{azienda}/{annata}/foto`; l'Api (`PUT …/edizioni/{annata}/foto`
+  della reportistica) controlla posto, tipo dai primi byte (JPEG, PNG, WebP) e grandezza (4 MB) e la tiene nella tabella `foto` del
+  SQLite della reportistica, una versione per modifica (vuota = tolta). Posto = «{slide}.{i}» (i-esimo riquadro della slide, «#2» per
+  le slide ripetute) o «{slide}.sfondo». Il server mette le foto nella pagina come `data:` al posto dei riquadri tratteggiati, come dice
+  il kit (punto 10): valgono anche nel file scaricato e nel PDF. Didascalia e autore si scrivono con E nel testo del riquadro e nella fonte.
 - **B3, da fare**: pubblicazione congelata al cliente (oggi la reportistica pubblica un PowerPoint: va accettato l'HTML).
 - **B4, fatta (da provare in anteprima)**: `/report-fine-stagione-2/{azienda}/{annata}/pdf` (pulsante «Scarica il PDF» in Prepara,
   oppure `/report-fine-stagione-2/report?…&pdf=true`). La stessa pagina, con le correzioni salvate, scritta in una cartella

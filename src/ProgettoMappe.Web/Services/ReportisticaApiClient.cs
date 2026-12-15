@@ -65,6 +65,21 @@ public class ReportisticaApiClient(HttpClient http)
         return await risposta.Content.ReadAsByteArrayAsync(ct);
     }
 
+    /// <summary>Le foto del consulente dell'edizione (ultima versione, con i file se <paramref name="conDati"/>); vuota se non ci sono.</summary>
+    public async Task<IReadOnlyList<FotoReportDto>> GetFotoAsync(string report, int azienda, string edizione, bool conDati,
+        CancellationToken ct = default)
+    {
+        using var risposta = await http.GetAsync($"{Base(report, azienda, edizione)}/foto?dati={(conDati ? "true" : "false")}", ct);
+        if (risposta.StatusCode == System.Net.HttpStatusCode.NotFound)
+            return [];
+        risposta.EnsureSuccessStatusCode();
+        return await risposta.Content.ReadFromJsonAsync<List<FotoReportDto>>(ct) ?? [];
+    }
+
+    public Task<EsitoFilari<List<FotoReportDto>>> SalvaFotoAsync(string report, int azienda, string edizione, SalvaFotoReportDto richiesta,
+        int? idUtente, CancellationToken ct = default) =>
+        InviaAsync<List<FotoReportDto>, SalvaFotoReportDto>(HttpMethod.Put, Base(report, azienda, edizione) + "/foto", richiesta, idUtente, ct);
+
     /// <summary>Gli obiettivi Bigot dell'annata (task #419): predefiniti e, con l'azienda, i suoi; null se l'azienda è fuori perimetro.</summary>
     public async Task<ObiettiviBigotDto?> GetObiettiviBigotAsync(int anno, int? azienda, CancellationToken ct = default)
     {

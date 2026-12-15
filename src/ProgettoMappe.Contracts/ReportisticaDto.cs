@@ -70,5 +70,15 @@ public record PubblicaReportDto(string Lingua, DateTimeOffset? DatiAl, string? N
 
 public record RitiraReportDto(string? Autore);
 
+/// <summary>
+/// Una foto del consulente in un report (report fine stagione 2.0, opzione B, tappa B2): <c>Posto</c> = dove sta nel report
+/// (per esempio «12.0» = primo riquadro foto della slide 12, «1.sfondo» = sfondo della copertina), <c>Tipo</c> = image/jpeg, png o
+/// webp. Senza dati (<c>DatiBase64</c> vuoto) nel salvataggio = foto tolta.
+/// </summary>
+public record SalvaFotoReportDto(string Posto, string Tipo, string DatiBase64, string? Autore);
+
+/// <summary>L'ultima versione di una foto; <c>DatiBase64</c> solo se chiesti.</summary>
+public record FotoReportDto(string Posto, int Versione, string Tipo, int Byte, string Autore, DateTimeOffset CreatoIl, string? DatiBase64);
+
 /// <summary>Una pubblicazione con i suoi dati congelati.</summary>
 public record ContenutoPubblicatoDto(PubblicazioneReportDto Pubblicazione, string Contenuto);

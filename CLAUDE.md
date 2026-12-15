@@ -248,7 +248,8 @@ una volta per trattamento, liquidi 1 l = 1 kg (Marco). Opzione B (15/12): correz
 selettore uguale al kit: test `Correzioni_StessoSelettoreDelKit`). PDF dal server (B4): `…/{azienda}/{annata}/pdf`, la pagina
 stampata da Chromium con `?stampa` (`ConvertitorePdf.RichiediHtml`, stessa coda e cache; `Report:Chromium` del Web, «~/» e «*» nel
 percorso: in anteprima il Chromium di Playwright, nel contenitore Chrome for Testing a versione fissa perché su Ubuntu `chromium` è
-uno snap). Foto e pubblicazione in `LEGGIMI.md` (B2-B3).
+uno snap). Foto del consulente (B2, `FotoReport2`): tasti nel modo E, tabella `foto` della reportistica (`PUT …/foto`, tipo dai primi
+byte), messe nella pagina come `data:` al posto «{slide}.{i}» / «{slide}.sfondo». Pubblicazione (B3) in `LEGGIMI.md`.
 Test `ReportFineStagione2Tests`; prova contro i report di Marco in `prova-esempi.md` (i report d'esempio sono dati dei clienti:
 **mai** copiarli nel repo; `ReportFineStagione2EsempiTests` li legge dove sono, con `MAPPE_RFS_SNAPSHOT`).
 

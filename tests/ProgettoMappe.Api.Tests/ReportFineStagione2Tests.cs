@@ -77,6 +77,55 @@ public class ReportFineStagione2Tests
         }
     }
 
+    /// <summary>
+    /// Il PDF vero del report 2.0 (richiesta del proprietario, 15/12): la pagina stampata dal Chromium di Playwright della macchina
+    /// (lo stesso dell'anteprima, <c>Report:Chromium</c> di appsettings.json, o <c>MAPPE_CHROMIUM</c>). Senza Chromium non fa niente.
+    /// Con il Chromium completo (non la headless shell) la stampa resta appesa: il 15/12 nel recinto, dopo 2 minuti, nessun PDF.
+    /// </summary>
+    [Fact]
+    public async Task Pdf_Vero_ConIlChromiumDellAnteprima()
+    {
+        var comando = Environment.GetEnvironmentVariable("MAPPE_CHROMIUM") is { Length: > 0 } c ? c
+            : "~/.cache/ms-playwright/chromium_headless_shell-*/chrome-headless-shell-linux64/chrome-headless-shell --no-sandbox";
+        if (ProgettoMappe.Web.Report.ConvertitorePdf.TrovaProgramma(comando.Split(' ')[0]) is null)
+            return;
+        var cartella = Directory.CreateTempSubdirectory("rfs2-pdf-vero-").FullName;
+        try
+        {
+            var registro = new RegistroPdf();
+            var convertitore = new ProgettoMappe.Web.Report.ConvertitorePdf("", cartella, TimeSpan.FromSeconds(40), registro, chromium: comando);
+            var slide = new[] { 1, 5, 8, 81 };
+            var html = ReportFineStagione2.Crea(new DatiFineStagione("Prova", 2026, null, null, null), slide, "", Adesso, null);
+            html = CorrezioniTesti.Inserisci(html, CorrezioniTesti.Script(null, new Dictionary<string, string>()));
+
+            var pdf = await convertitore.DaHtmlAsync(new ProgettoMappe.Web.Report.PaginaHtml(html, ModelloKit.FileAccanto()));
+
+            Assert.True(pdf is not null, string.Join("\n", registro.Messaggi));
+            Assert.Equal("%PDF", System.Text.Encoding.ASCII.GetString(pdf!, 0, 4));
+            // Una slide per pagina (@page 1600 x 900 del kit).
+            var pagine = Regex.Matches(System.Text.Encoding.Latin1.GetString(pdf!), @"/Type\s*/Page[^s]").Count;
+            Assert.Equal(html.Split("<section class=\"slide").Length - 1, pagine);
+            // L'ultimo PDF resta nella cartella temporanea, per guardarlo.
+            await File.WriteAllBytesAsync(Path.Combine(Path.GetTempPath(), "report-fine-stagione-2-prova.pdf"), pdf!);
+        }
+        finally
+        {
+            Directory.Delete(cartella, recursive: true);
+        }
+    }
+
+    private sealed class RegistroPdf : Microsoft.Extensions.Logging.ILogger<ProgettoMappe.Web.Report.ConvertitorePdf>
+    {
+        public List<string> Messaggi { get; } = [];
+
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+
+        public bool IsEnabled(Microsoft.Extensions.Logging.LogLevel logLevel) => true;
+
+        public void Log<TState>(Microsoft.Extensions.Logging.LogLevel logLevel, Microsoft.Extensions.Logging.EventId eventId, TState state,
+            Exception? exception, Func<TState, Exception?, string> formatter) => Messaggi.Add(formatter(state, exception));
+    }
+
     [Fact]
     public void Ordine_EscaDopoLeFallanze()
     {

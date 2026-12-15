@@ -519,8 +519,8 @@ public sealed class ConvertitorePdf
         avvio.Environment["TMPDIR"] = cartella;
 
         using var processo = Process.Start(avvio)!;
-        var errori = processo.StandardError.ReadToEndAsync(limite);
-        _ = processo.StandardOutput.ReadToEndAsync(limite);
+        var errori = processo.StandardError.ReadToEndAsync(ct);
+        _ = processo.StandardOutput.ReadToEndAsync(ct);
         try
         {
             await processo.WaitForExitAsync(limite);
@@ -528,7 +528,10 @@ public sealed class ConvertitorePdf
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
             processo.Kill(entireProcessTree: true);
-            _logger.LogWarning("Conversione in PDF interrotta dopo {Secondi} s ({Programma})", Limite.TotalSeconds, comando[0]);
+            // Gli ultimi errori del programma dicono dove si è fermato (finiscono quando il processo è chiuso).
+            var ultimi = await Task.WhenAny(errori, Task.Delay(TimeSpan.FromSeconds(5), ct)) == errori ? (await errori).Trim() : "";
+            _logger.LogWarning("Conversione in PDF interrotta dopo {Secondi} s ({Programma}): {Errori}", Limite.TotalSeconds, comando[0],
+                ultimi.Length > 2000 ? ultimi[^2000..] : ultimi);
             return null;
         }
         return (processo.ExitCode, (await errori).Trim());

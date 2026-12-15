@@ -241,8 +241,11 @@ stato idrico negli anni (28), stima/vendemmia (29), q/ha (30), componenti IB (32
 ripartiti (24) ed esca per tipo (51) in `SlideAltre2`. Il report vero sta a `/report-fine-stagione-2/{azienda}/{annata}/Report fine
 stagione AAAA.html` (`/report` rimanda lì): il tasto E del kit salva le correzioni con il **percorso** come chiave, quindi uno per
 azienda e annata.
-Difesa e rame (54, 55, 57) **non** fatti: i trattamenti non sono nello snapshot e il titolo del rame non è concesso (dba, in
-`mappatura.md`).
+Difesa e rame (54 interventi, 55 rame per ettaro, 57 quantità) in `SlideDifesa2` dalle tabelle del dba #446 dello snapshot
+(`LeggiDifesaAsync`, `GET …/report-fine-stagione/difesa`): solo trattamenti **visibili**, suggeriti segnalati con «*», un prodotto
+una volta per trattamento, liquidi 1 l = 1 kg (Marco). Opzione B (15/12): correzioni del tasto E salvate in Mappe per slide
+(`CorrezioniTesti`, commenti `rfs2.testi.N`, POST `…/{azienda}/{annata}/correzioni`; script di Mappe prima delle funzioni del kit,
+selettore uguale al kit: test `Correzioni_StessoSelettoreDelKit`); foto, pubblicazione e PDF dal server in `LEGGIMI.md` (B2-B4).
 Test `ReportFineStagione2Tests`; prova contro i report di Marco in `prova-esempi.md` (i report d'esempio sono dati dei clienti:
 **mai** copiarli nel repo; `ReportFineStagione2EsempiTests` li legge dove sono, con `MAPPE_RFS_SNAPSHOT`).
 

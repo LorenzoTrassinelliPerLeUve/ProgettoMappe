@@ -393,8 +393,29 @@ app.MapGet("/report-fine-stagione-2/{azienda:int}/{annata:int}/{cartella:regex(^
     ProgettoMappe.Web.ReportFineStagione2.ModelloKit.FileKit(cartella, nome) is { } file
         ? Results.File(file.Contenuto, file.Tipo)
         : Results.NotFound());
+app.MapPost("/report-fine-stagione-2/{azienda:int}/{annata:int}/correzioni", async (int azienda, int annata,
+    System.Text.Json.JsonElement corpo, HttpContext contesto, ReportisticaApiClient reportistica, ILogger<Program> logger, CancellationToken ct) =>
+{
+    // Le correzioni dei testi del report 2.0 (tasto E del kit), una versione per slide nella reportistica (CorrezioniTesti).
+    var autore = contesto.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+    if (string.IsNullOrWhiteSpace(autore) || contesto.User.FindFirst(AccessoServizio.ClaimVia) is not null)
+        return Results.StatusCode(StatusCodes.Status403Forbidden);
+    if (annata is < 2000 or > 2100 || ProgettoMappe.Web.ReportFineStagione2.CorrezioniTesti.Leggi(corpo) is not { } nuove)
+        return Results.BadRequest();
+    try
+    {
+        var errore = await ProgettoMappe.Web.ReportFineStagione2.CorrezioniTesti.SalvaAsync(reportistica, azienda, annata, nuove, autore,
+            ProgettoMappe.Web.Portale.UtentePortale.IdUtente(contesto.User), ct);
+        return errore is null ? Results.NoContent() : Results.BadRequest(errore);
+    }
+    catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException && !ct.IsCancellationRequested)
+    {
+        logger.LogWarning("Correzioni del report 2.0 dell'azienda {AziendaId} non salvate ({Messaggio})", azienda, ex.Message);
+        return Results.Problem("Non riesco a salvare adesso.", statusCode: StatusCodes.Status502BadGateway);
+    }
+});
 app.MapGet("/report-fine-stagione-2/{azienda:int}/{annata:int}/{pagina}", async (int azienda, int annata, string pagina, string? slide, bool? scarica,
-    VignetiApiClient api, AziendeApiClient aziende, ReportisticaApiClient reportistica, ILogger<Program> logger, CancellationToken ct) =>
+    HttpContext contesto, VignetiApiClient api, AziendeApiClient aziende, ReportisticaApiClient reportistica, ILogger<Program> logger, CancellationToken ct) =>
 {
     try
     {
@@ -415,6 +436,13 @@ app.MapGet("/report-fine-stagione-2/{azienda:int}/{annata:int}/{pagina}", async 
         var censimenti = await ProgettoMappe.Web.ReportFineStagione2.CensimentiEsca.LeggiAsync(api, azienda, annata, ct);
         var difesa = await api.GetDifesaReportFineStagioneAsync(azienda, ct);
         var html = ProgettoMappe.Web.ReportFineStagione2.ReportFineStagione2.Crea(dati, scelte, "", adesso, null, impostazioni, censimenti, difesa);
+        // Opzione B (15/12): le correzioni del tasto E salvate in Mappe; si salvano solo da chi è entrato (non dal client di servizio).
+        var correzioni = await ProgettoMappe.Web.ReportFineStagione2.CorrezioniTesti.LeggiAsync(reportistica, azienda, annata, ct)
+            ?? new Dictionary<string, string>();
+        var puoSalvare = contesto.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier) is not null
+            && contesto.User.FindFirst(AccessoServizio.ClaimVia) is null;
+        html = ProgettoMappe.Web.ReportFineStagione2.CorrezioniTesti.Inserisci(html, ProgettoMappe.Web.ReportFineStagione2.CorrezioniTesti.Script(
+            puoSalvare ? $"/report-fine-stagione-2/{azienda}/{annata}/correzioni" : null, correzioni));
         if (scarica == true)
             return Results.File(System.Text.Encoding.UTF8.GetBytes(html), "text/html; charset=utf-8",
                 ProgettoMappe.Web.ReportFineStagione2.ReportFineStagione2.NomeFile(scelta.Nome, annata, adesso));

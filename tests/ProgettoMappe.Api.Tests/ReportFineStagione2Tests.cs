@@ -494,6 +494,48 @@ public class ReportFineStagione2Tests
         }
     }
 
+    [Fact]
+    public void Correzioni_StessoSelettoreDelKit()
+    {
+        var modello = ModelloKit.LeggiRisorsa(ModelloKit.Risorsa);
+        Assert.Contains($"var SEL=\"{CorrezioniTesti.Selettore}\";", modello);
+        Assert.Contains("var CHIAVE=\"correzioni:\"+decodeURIComponent(location.pathname)", modello);
+    }
+
+    [Fact]
+    public void Correzioni_ChiaviLetturaEScript()
+    {
+        Assert.Equal("rfs2.testi.57-2", CorrezioniTesti.IdSezione("57#2"));
+        Assert.Equal("rfs2.testi.66", CorrezioniTesti.IdSezione("66"));
+        Assert.Null(CorrezioniTesti.IdSezione("x"));
+        Assert.Equal("57#2", CorrezioniTesti.Chiave("rfs2.testi.57-2"));
+        Assert.Null(CorrezioniTesti.Chiave("rfs2.slide.57"));
+
+        using var corpo = System.Text.Json.JsonDocument.Parse("""{"66":{"0":{"o":"a","n":"b"}},"57#2":{},"cattivo":{"0":1},"10":"no"}""");
+        var lette = CorrezioniTesti.Leggi(corpo.RootElement)!;
+        Assert.Equal(["57#2", "66"], lette.Keys.Order());
+        Assert.Equal("", lette["57#2"]); // correzioni tolte: si salva vuoto
+        Assert.Contains("\"o\":\"a\"", lette["66"]);
+
+        var ora = Adesso;
+        var edizione = new EdizioneReportDto("rfs2", 1, "2026", "bozza", null, null, [],
+            [new CommentoReportDto("rfs2.testi.66", "it", "{\"0\":{\"o\":\"a\",\"n\":\"b\"}}", 1, "m", ora),
+             new CommentoReportDto("rfs2.testi.66", "it", "{\"0\":{\"o\":\"a\",\"n\":\"c\"}}", 2, "m", ora),
+             new CommentoReportDto("rfs2.testi.57", "it", "", 1, "m", ora),
+             new CommentoReportDto("rfs2.impostazioni.periodo", "it", "1/04-30/08", 1, "m", ora)], [], false);
+        var salvate = CorrezioniTesti.Da(edizione);
+        Assert.Equal("66", Assert.Single(salvate).Key);
+        Assert.Contains("\"n\":\"c\"", salvate["66"]); // l'ultima versione
+
+        var html = ReportFineStagione2.Crea(new DatiFineStagione("Cantina", 2026, null, null, null), [66], "", Adesso);
+        var conScript = CorrezioniTesti.Inserisci(html, CorrezioniTesti.Script("/salva", salvate));
+        var posizione = conScript.IndexOf("window.MAPPE_RFS2", StringComparison.Ordinal);
+        Assert.True(posizione > conScript.IndexOf("var DATI = ", StringComparison.Ordinal)); // dopo i dati
+        Assert.True(posizione < conScript.IndexOf("3. FUNZIONI GRAFICHE", StringComparison.Ordinal)); // prima delle funzioni del kit
+        Assert.Contains("\"salva\":\"/salva\"", conScript);
+        Assert.DoesNotContain("__SEL__", conScript);
+    }
+
     private static string Json(object o) => System.Text.Json.JsonSerializer.Serialize(o);
 
     [Theory]

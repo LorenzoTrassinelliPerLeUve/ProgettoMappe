@@ -24,6 +24,18 @@ skill report-fine-stagione, versione 03/12/2026). Richiesta e tappe: `~/progetti
 - Per annata (o per tutte le annate): mostra/nascondi di ogni slide `rfs2.slide.N`; senza scelta vale la proposta.
 - Meteo, giorno per giorno: vigneto scelto → vigneti con serie storica → altri vigneti dell'azienda (`ClimaReport2.Giorni`).
 
+## Opzione B (decisione del proprietario, 15/12): testi e foto in Mappe, pubblicazione, PDF dal server
+- **B1, fatta**: le correzioni del tasto E si salvano in Mappe da sole (`CorrezioniTesti`): uno script di Mappe, messo fra i
+  dati e le funzioni del kit (il kit non cambia), le mette nel localStorage all'apertura e dopo ogni modifica le manda a
+  `POST /report-fine-stagione-2/{azienda}/{annata}/correzioni`, raggruppate per slide (numero del catalogo, «#2» per le slide
+  ripetute, indice dell'elemento nella slide). Salvate come commenti `rfs2.testi.N` della reportistica (edizione = annata), una
+  versione per modifica. Solo chi è entrato (non il client di servizio del boss). Il file scaricato le rimette ma non salva.
+- **B2, da fare**: foto del consulente (copertina e riquadri `foto segnaposto`): caricamento e archivio nell'Api.
+- **B3, da fare**: pubblicazione congelata al cliente (oggi la reportistica pubblica un PowerPoint: va accettato l'HTML).
+- **B4, da fare**: PDF dal server con Chrome senza interfaccia. L'immagine del Web è Ubuntu, dove Chromium c'è solo come snap
+  (non va nei contenitori): serve «Chrome for Testing» scaricato a versione fissa nel Dockerfile. Rilascio di infrastruttura,
+  prima in anteprima (sulla macchina dell'anteprima Chrome non c'è).
+
 ## Indirizzi (Web)
 - `/report-fine-stagione-2/report?azienda=ID&annata=AAAA` rimanda a `/report-fine-stagione-2/ID/AAAA/Report fine stagione AAAA.html`,
   il report vero; `&slide=1,5,8,10` sceglie le slide; `&scarica=true` scarica il file «AAAAMMGG - Azienda - Report fine stagione

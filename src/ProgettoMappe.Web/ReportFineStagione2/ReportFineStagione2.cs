@@ -1,3 +1,4 @@
+using ProgettoMappe.Contracts;
 using Microsoft.Extensions.Logging;
 using ProgettoMappe.Web.ReportFineStagione;
 
@@ -13,7 +14,7 @@ public static class ReportFineStagione2
 {
     /// <summary>Le slide automatiche dell'azienda e dell'annata che hanno i dati, per numero.</summary>
     public static IReadOnlyDictionary<int, SlidePronta> Automatiche(DatiFineStagione dati, ImpostazioniReport2? impostazioni = null,
-        IReadOnlyList<CensimentoEsca>? censimenti = null)
+        IReadOnlyList<CensimentoEsca>? censimenti = null, DifesaReportFineStagioneDto? difesa = null)
     {
         var clima = SlideAutomatiche2.LeggiClima(dati.Meteo, dati.Annata, impostazioni);
         var pronte = new List<SlidePronta?>
@@ -39,6 +40,9 @@ public static class ReportFineStagione2
             SlideAutomatiche2.Fallanze(dati.Campo, dati.Annata),
             SlideAutomatiche2.EscaCorpi(dati.Campo, dati.Annata, censimenti),
             SlideAutomatiche2.QuadroSanitario(dati.Campo, dati.Annata),
+            SlideAutomatiche2.StrategiaDifesa(difesa, dati.Campo, dati.Annata),
+            SlideAutomatiche2.RameAnni(difesa, dati.Campo, dati.Annata),
+            SlideAutomatiche2.QuantitaProdotti(difesa, dati.Campo, dati.Annata),
             SlideAutomatiche2.Malattia(dati.Campo, dati.Annata, SlideAutomatiche2.Peronospora),
             SlideAutomatiche2.Malattia(dati.Campo, dati.Annata, SlideAutomatiche2.Oidio),
             SlideAutomatiche2.SanitaGrappoli(dati.Campo, dati.Annata),
@@ -65,10 +69,10 @@ public static class ReportFineStagione2
     /// non c'è anche se scelta; una del modello che non esiste si ignora.
     /// </summary>
     public static string Crea(DatiFineStagione dati, IEnumerable<int>? scelte, string luogo, DateTimeOffset adesso, ModelloKit? modello = null,
-        ImpostazioniReport2? impostazioni = null, IReadOnlyList<CensimentoEsca>? censimenti = null)
+        ImpostazioniReport2? impostazioni = null, IReadOnlyList<CensimentoEsca>? censimenti = null, DifesaReportFineStagioneDto? difesa = null)
     {
         modello ??= ModelloKit.Kit;
-        var automatiche = Automatiche(dati, impostazioni, censimenti);
+        var automatiche = Automatiche(dati, impostazioni, censimenti, difesa);
         var proposta = Proposta(automatiche);
         var elenco = (scelte ?? impostazioni?.Elenco(proposta) ?? proposta).Distinct().OrderBy(CatalogoSlide2.Ordine).ToList();
         var html = new List<string>();

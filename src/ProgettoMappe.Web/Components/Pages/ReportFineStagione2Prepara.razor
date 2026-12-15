@@ -190,8 +190,9 @@
             await LeggiImpostazioniAsync(id);
             var nome = _aziende?.FirstOrDefault(a => a.Id == id)?.Nome ?? $"Azienda {id}";
             var censimenti = await CensimentiEsca.LeggiAsync(VignetiApiClient, id, AnnataScelta, CancellationToken.None);
+            var difesa = await VignetiApiClient.GetDifesaReportFineStagioneAsync(id);
             _automaticheConDati = ReportFineStagione2.Automatiche(new DatiFineStagione(nome, AnnataScelta, meteo, campo, indice), _impostazioni,
-                censimenti).Keys.ToHashSet();
+                censimenti, difesa).Keys.ToHashSet();
             Aggiorna();
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)

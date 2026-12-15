@@ -56,6 +56,16 @@ public class VignetiApiClient
             : await risposta.Content.ReadFromJsonAsync<CampoReportFineStagioneDto>(ct);
     }
 
+    /// <summary>Trattamenti, prodotti e rame dell'azienda per il report 2.0 (task #444); null senza snapshot.</summary>
+    public async Task<DifesaReportFineStagioneDto?> GetDifesaReportFineStagioneAsync(int aziendaId, CancellationToken ct = default)
+    {
+        using var risposta = await _http.GetAsync($"api/aziende/{aziendaId}/report-fine-stagione/difesa", ct);
+        risposta.EnsureSuccessStatusCode();
+        return risposta.StatusCode == System.Net.HttpStatusCode.NoContent
+            ? null
+            : await risposta.Content.ReadFromJsonAsync<DifesaReportFineStagioneDto>(ct);
+    }
+
     /// <summary>Rilievi dell'azienda fra due date per il report settimanale (task #213); null se fuori perimetro.</summary>
     public async Task<RilieviSettimanaDto?> GetRilieviSettimanaAsync(int aziendaId, DateOnly da, DateOnly a, CancellationToken ct = default)
     {

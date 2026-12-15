@@ -977,6 +977,102 @@ public sealed class SnapshotReportFineStagione
                 System.Globalization.CultureInfo.InvariantCulture, out var v) ? v : null
             : r.GetDouble(i);
 
+    /// <summary>
+    /// Difesa e rame dell'azienda (task #446 del dba, report 2.0 #444): trattamenti visibili, prodotti usati con sostanze e titolo
+    /// del rame, rame per vigneto e anno. Null se lo snapshot non c'è; liste vuote se non ha ancora le tabelle.
+    /// </summary>
+    public async Task<DifesaReportFineStagioneDto?> LeggiDifesaAsync(int aziendaId, CancellationToken ct = default)
+    {
+        if (Percorso is not { } percorso)
+        {
+            return null;
+        }
+        try
+        {
+            await using var connessione = await ApriAsync(percorso, ct);
+            var snapshot = await CostruitoIlAsync(connessione, ct);
+            if (!await TabellaAsync(connessione, "Trattamento", ct) || !await TabellaAsync(connessione, "ProdottoFitosanitario", ct))
+            {
+                return new DifesaReportFineStagioneDto([], [], [], snapshot);
+            }
+            var trattamenti = new List<TrattamentoFineStagioneDto>();
+            await using (var comando = Comando(connessione, """
+                SELECT IdTrattamento, Data, Anno, IdVigneto, Effettivo, IdAvversitaDaTrattare, NumReg, DosePerEttaro
+                FROM Trattamento WHERE IdEnte = $azienda AND Visibile = 1 AND Data IS NOT NULL
+                """, aziendaId))
+            await using (var r = await comando.ExecuteReaderAsync(ct))
+            {
+                while (await r.ReadAsync(ct))
+                {
+                    if (Giorno(r.GetValue(1)) is not { } data)
+                        continue;
+                    trattamenti.Add(new TrattamentoFineStagioneDto(r.GetInt32(0), data, r.IsDBNull(2) ? data.Year : r.GetInt32(2), r.GetInt32(3),
+                        !r.IsDBNull(4) && r.GetInt32(4) == 1, r.IsDBNull(5) ? null : r.GetInt32(5),
+                        r.IsDBNull(6) ? null : Convert.ToString(r.GetValue(6), CultureInfo.InvariantCulture)?.Trim(), NumeroDaTesto(r, 7)));
+                }
+            }
+
+            var sostanze = new Dictionary<string, List<string>>();
+            if (await TabellaAsync(connessione, "ProdottoSostanzaAttiva", ct))
+            {
+                await using var comando = Comando(connessione, """
+                    SELECT NumReg, SostanzaAttiva FROM ProdottoSostanzaAttiva
+                    WHERE NumReg IN (SELECT DISTINCT NumReg FROM Trattamento WHERE IdEnte = $azienda) AND SostanzaAttiva IS NOT NULL
+                    """, aziendaId);
+                await using var r = await comando.ExecuteReaderAsync(ct);
+                while (await r.ReadAsync(ct))
+                {
+                    var numReg = Convert.ToString(r.GetValue(0), CultureInfo.InvariantCulture)!.Trim();
+                    (sostanze.TryGetValue(numReg, out var l) ? l : sostanze[numReg] = []).Add(r.GetString(1).Trim());
+                }
+            }
+            var prodotti = new List<ProdottoFineStagioneDto>();
+            await using (var comando = Comando(connessione, """
+                SELECT NumReg, NomeCommerciale, UnitaFormulato, Bio, PercRame FROM ProdottoFitosanitario
+                WHERE NumReg IN (SELECT DISTINCT NumReg FROM Trattamento WHERE IdEnte = $azienda)
+                """, aziendaId))
+            await using (var r = await comando.ExecuteReaderAsync(ct))
+            {
+                while (await r.ReadAsync(ct))
+                {
+                    var numReg = Convert.ToString(r.GetValue(0), CultureInfo.InvariantCulture)!.Trim();
+                    prodotti.Add(new ProdottoFineStagioneDto(numReg, r.IsDBNull(1) ? null : r.GetString(1).Trim(),
+                        r.IsDBNull(2) ? null : r.GetString(2), !r.IsDBNull(3) && r.GetInt32(3) == 1, NumeroDaTesto(r, 4),
+                        sostanze.GetValueOrDefault(numReg) ?? []));
+                }
+            }
+
+            var rame = new List<RameVignetoAnnoDto>();
+            if (await TabellaAsync(connessione, "RameVignetoAnno", ct))
+            {
+                await using var comando = Comando(connessione, """
+                    SELECT Anno, IdVigneto, RameKgHa, RameKgHaSoloEffettivi, TrattamentiConRame, RigheSuggerite
+                    FROM RameVignetoAnno WHERE IdEnte = $azienda
+                    """, aziendaId);
+                await using var r = await comando.ExecuteReaderAsync(ct);
+                while (await r.ReadAsync(ct))
+                {
+                    rame.Add(new RameVignetoAnnoDto(r.GetInt32(0), r.GetInt32(1), NumeroDaTesto(r, 2) ?? 0, NumeroDaTesto(r, 3) ?? 0,
+                        r.IsDBNull(4) ? 0 : r.GetInt32(4), r.IsDBNull(5) ? 0 : r.GetInt32(5)));
+                }
+            }
+            return new DifesaReportFineStagioneDto(trattamenti, prodotti, rame, snapshot);
+        }
+        catch (SqliteException ex)
+        {
+            _logger.LogWarning("Difesa del report fine stagione {Percorso} non leggibile: {Messaggio}", percorso, ex.Message);
+            return null;
+        }
+    }
+
+    /// <summary>Una data dello snapshot (testo «AAAA-MM-GG…» o giorno giuliano), null se non leggibile.</summary>
+    private static DateOnly? Giorno(object valore) => valore switch
+    {
+        string s when s.Length >= 10 && DateOnly.TryParseExact(s[..10], "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d) => d,
+        DateTime dt => DateOnly.FromDateTime(dt),
+        _ => null,
+    };
+
     /// <summary>I controlli del dba sui dati, con le sole righe dell'azienda; null se lo snapshot non c'è.</summary>
     public async Task<IReadOnlyList<ControlloReport>?> LeggiControlliAsync(int aziendaId, CancellationToken ct = default)
     {

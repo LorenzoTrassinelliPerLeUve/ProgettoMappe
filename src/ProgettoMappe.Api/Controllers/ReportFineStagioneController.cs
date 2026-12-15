@@ -95,6 +95,18 @@ public class ReportFineStagioneController : ControllerBase
                 s.Fasi.Select(x => new FaseFenologicaDto(x.IdVigneto, x.Anno, x.Fase, x.Giorno)).ToList()));
     }
 
+    /// <summary>Trattamenti, prodotti e rame dell'azienda (snapshot, task #446 per il report 2.0); 204 se lo snapshot non c'è.</summary>
+    [HttpGet("difesa")]
+    public async Task<ActionResult<DifesaReportFineStagioneDto>> GetDifesa(int aziendaId, CancellationToken ct)
+    {
+        if (!await _perimetro.ContieneAsync(aziendaId, ct))
+        {
+            return NotFound();
+        }
+
+        return await _snapshot.LeggiDifesaAsync(aziendaId, ct) is { } d ? Ok(d) : NoContent();
+    }
+
     /// <summary>I controlli del dba sui dati (snapshot); lista vuota se lo snapshot non c'è.</summary>
     [HttpGet("controlli")]
     public async Task<ActionResult<IReadOnlyList<ControlloReportDto>>> GetControlli(int aziendaId, CancellationToken ct)

@@ -99,9 +99,10 @@ public class ReportFineStagione2Tests
     public void Scelte_SoloQuelleChieste()
     {
         var dati = new DatiFineStagione("Cantina Prova", 2026, Meteo(2015, 2026), Campo(), null);
-        var html = ReportFineStagione2.Crea(dati, [12, 1, 57], "", Adesso);
+        // 57 è automatica: senza trattamenti non c'è anche se scelta; 66 è del consulente (dal modello).
+        var html = ReportFineStagione2.Crea(dati, [12, 1, 57, 66], "", Adesso);
         var numeri = Regex.Matches(html, "data-scheda=\"(\\d+)").Select(m => int.Parse(m.Groups[1].Value)).ToList();
-        Assert.Equal([1, 12, 57, 57, 57, 57, 57], numeri);
+        Assert.Equal([1, 12, 66], numeri);
     }
 
     [Fact]
@@ -420,6 +421,77 @@ public class ReportFineStagione2Tests
         Assert.Contains("\"base\":[200]", json);
         Assert.Contains("\"valori\":[[4,6]]", json);
         Assert.Contains("Colpo apoplettico", json);
+    }
+
+    private static DifesaReportFineStagioneDto Difesa() => new(
+        [
+            // Stesso trattamento, stesso prodotto ripetuto per due avversità: conta una volta.
+            new TrattamentoFineStagioneDto(1, new DateOnly(2026, 5, 10), 2026, 1, false, 12, "R1", 3),
+            new TrattamentoFineStagioneDto(1, new DateOnly(2026, 5, 10), 2026, 1, false, 11, "R1", 3),
+            new TrattamentoFineStagioneDto(2, new DateOnly(2026, 5, 10), 2026, 2, false, 12, "S1", 5),
+            new TrattamentoFineStagioneDto(3, new DateOnly(2025, 6, 1), 2025, 1, true, 12, "R1", 2),
+        ],
+        [new ProdottoFineStagioneDto("R1", "Rame Uno", "kg", true, 20, ["RAME"]), new ProdottoFineStagioneDto("S1", "Zolfo Due", "kg", true, null, ["ZOLFO"])],
+        [new RameVignetoAnnoDto(2026, 1, 0.6, 0, 1, 2), new RameVignetoAnnoDto(2025, 1, 0.4, 0.4, 1, 0)],
+        Adesso);
+
+    [Fact]
+    public void Difesa_RameStrategiaQuantita()
+    {
+        // Superfici: vigneto 1 = 2 ha, vigneto 2 = 1 ha, azienda 3 ha.
+        var rame = SlideAutomatiche2.RameAnni(Difesa(), Campo(), 2026)!;
+        var json = Json(rame.Dati["rameAnni"]);
+        Assert.Contains("\"categorie\":[\"2025\",\"2026*\"]", json); // il 2026 solo suggerito
+        Assert.Contains("\"valori\":[0.27,0.4]", json); // 0,4×2/3 e 0,6×2/3
+        Assert.Contains("+50", rame.Html);
+        var strategia = SlideAutomatiche2.StrategiaDifesa(Difesa(), Campo(), 2026)!;
+        Assert.Contains("<td>10/05*</td><td class=\"n\">2</td><td>Rame Uno, Zolfo Due</td><td class=\"n\">sì</td>", strategia.Html);
+        var quantita = Json(SlideAutomatiche2.QuantitaProdotti(Difesa(), Campo(), 2026)!.Dati["fitoQuantita"]);
+        // Rame Uno: 3 kg/ha × 2 ha = 6 kg su 3 ha = 2 kg/ha (una volta sola); Zolfo Due: 5 × 1 / 3.
+        Assert.Contains("\"nome\":\"Rame Uno\",\"unita\":\"kg/ha\",\"decimali\":1,\"valori\":[0,1.33,2]", quantita);
+        Assert.Contains("\"6 kg\"", quantita);
+        Assert.Null(SlideAutomatiche2.RameAnni(Difesa(), Campo(), 2024));
+    }
+
+    [Fact]
+    public async Task Difesa_LettaDalloSnapshot()
+    {
+        var file = Path.Combine(Path.GetTempPath(), $"rfs-difesa-{Guid.NewGuid():N}.sqlite");
+        try
+        {
+            using (var c = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={file};Pooling=False"))
+            {
+                c.Open();
+                using var cmd = c.CreateCommand();
+                cmd.CommandText = """
+                    CREATE TABLE _snapshot (costruito_il TEXT); INSERT INTO _snapshot VALUES ('2026-12-15T03:10:00');
+                    CREATE TABLE Trattamento (IdTrattamento INT, Data TEXT, Anno INT, IdVigneto INT, IdEnte INT, Effettivo INT, Visibile INT,
+                      IdAvversitaDaTrattare INT, NumReg TEXT, DosePerEttaro REAL);
+                    INSERT INTO Trattamento VALUES (1, '2026-05-10', 2026, 1, 7, 1, 1, 12, '12345', 2.5), (2, '2026-05-11', 2026, 1, 7, 0, 0, 12, '12345', 2.5),
+                      (3, '2026-05-12', 2026, 9, 8, 1, 1, 12, '12345', 1);
+                    CREATE TABLE ProdottoFitosanitario (NumReg TEXT, NomeCommerciale TEXT, UnitaFormulato TEXT, Bio INT, PercRame REAL);
+                    INSERT INTO ProdottoFitosanitario VALUES ('12345', 'Cuprico', 'l', 1, 25);
+                    CREATE TABLE ProdottoSostanzaAttiva (NumReg TEXT, SostanzaAttiva TEXT); INSERT INTO ProdottoSostanzaAttiva VALUES ('12345', 'RAME');
+                    CREATE TABLE RameVignetoAnno (Anno INT, IdVigneto INT, IdEnte INT, RameKgHa REAL, RameKgHaSoloEffettivi REAL, TrattamentiConRame INT,
+                      RigheSuggerite INT);
+                    INSERT INTO RameVignetoAnno VALUES (2026, 1, 7, 0.625, 0.625, 1, 0);
+                    """;
+                cmd.ExecuteNonQuery();
+            }
+            var snapshot = new ProgettoMappe.Infrastructure.Repositories.ReportFineStagione.SnapshotReportFineStagione(
+                Microsoft.Extensions.Options.Options.Create(new ProgettoMappe.Infrastructure.Repositories.ReportFineStagione.ReportFineStagioneOptions { Snapshot = file }),
+                Microsoft.Extensions.Logging.Abstractions.NullLogger<ProgettoMappe.Infrastructure.Repositories.ReportFineStagione.SnapshotReportFineStagione>.Instance);
+            var difesa = (await snapshot.LeggiDifesaAsync(7))!;
+            var t = Assert.Single(difesa.Trattamenti); // il suggerito nascosto e l'altra azienda no
+            Assert.Equal((new DateOnly(2026, 5, 10), "12345", 2.5), (t.Data, t.NumReg, t.DosePerEttaro));
+            var p = Assert.Single(difesa.Prodotti);
+            Assert.Equal(("Cuprico", "l", 25.0, "RAME"), (p.Nome, p.UnitaFormulato, p.PercRame, p.Sostanze[0]));
+            Assert.Equal(0.625, Assert.Single(difesa.Rame).RameKgHa);
+        }
+        finally
+        {
+            File.Delete(file);
+        }
     }
 
     private static string Json(object o) => System.Text.Json.JsonSerializer.Serialize(o);

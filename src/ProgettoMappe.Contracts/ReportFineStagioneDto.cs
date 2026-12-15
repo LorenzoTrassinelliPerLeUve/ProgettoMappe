@@ -90,3 +90,26 @@ public sealed record GiornoMeteoReportDto(
     decimal? TemperaturaMin,
     decimal? TemperaturaMed,
     decimal? TemperaturaMax);
+
+/// <summary>
+/// Trattamenti, prodotti e rame dell'azienda dallo snapshot del dba (task #446, per il report 2.0 della #444): solo i trattamenti
+/// visibili (effettivi e suggeriti non ancora confermati; i suggeriti nascosti sono già diventati effettivi). Vuoto se lo snapshot
+/// non ha le tabelle.
+/// </summary>
+public sealed record DifesaReportFineStagioneDto(
+    IReadOnlyList<TrattamentoFineStagioneDto> Trattamenti,
+    IReadOnlyList<ProdottoFineStagioneDto> Prodotti,
+    IReadOnlyList<RameVignetoAnnoDto> Rame,
+    DateTimeOffset? Snapshot);
+
+/// <summary>Una riga di trattamento × prodotto × avversità; dose per ettaro = <c>Dosaggio_Rif_Perleuve</c> (kg o l secondo il formulato).</summary>
+public sealed record TrattamentoFineStagioneDto(int IdTrattamento, DateOnly Data, int Anno, int IdVigneto, bool Effettivo,
+    int? IdAvversita, string? NumReg, double? DosePerEttaro);
+
+/// <summary>Un prodotto: unità del formulato («kg» o «l»), biologico, percentuale di rame e sostanze attive.</summary>
+public sealed record ProdottoFineStagioneDto(string NumReg, string? Nome, string? UnitaFormulato, bool Bio, double? PercRame,
+    IReadOnlyList<string> Sostanze);
+
+/// <summary>Rame metallo kg/ha per vigneto e anno (i liquidi contati 1 l = 1 kg, regola di Marco), con le righe suggerite.</summary>
+public sealed record RameVignetoAnnoDto(int Anno, int IdVigneto, double RameKgHa, double RameKgHaSoloEffettivi, int TrattamentiConRame,
+    int RigheSuggerite);

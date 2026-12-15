@@ -98,7 +98,8 @@ public static partial class RotteBoss
             var impostazioni = await ReportFineStagione2.ReportFineStagione2.ImpostazioniAsync(reportistica, azienda, anno,
                 log.CreateLogger(typeof(RotteBoss)), ct);
             var censimenti = await ReportFineStagione2.CensimentiEsca.LeggiAsync(api, azienda, anno, ct);
-            return Results.Ok(DatiFineStagione(dati, ReportFineStagione2.ReportFineStagione2.Automatiche(dati, impostazioni, censimenti)));
+            var difesa = await api.GetDifesaReportFineStagioneAsync(azienda, ct);
+            return Results.Ok(DatiFineStagione(dati, ReportFineStagione2.ReportFineStagione2.Automatiche(dati, impostazioni, censimenti, difesa)));
         });
 
         // I file dei report per l'azienda: indirizzi pronti da scaricare con lo stesso token.

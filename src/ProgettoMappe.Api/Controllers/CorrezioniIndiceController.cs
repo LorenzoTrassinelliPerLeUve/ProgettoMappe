@@ -68,6 +68,41 @@ public class CorrezioniIndiceController(ArchivioReportistica archivio, Perimetro
         return await archivio.CorrezioniAsync(richiesta.IdEnte, richiesta.Anno, ct);
     }
 
+    /// <summary>Le vendemmie reali caricate in Mappe (punto 3), ultime versioni.</summary>
+    [HttpGet("/api/indice-bigot/vendemmie")]
+    public async Task<ActionResult<VendemmieCaricateDto>> Vendemmie(int azienda, int anno, CancellationToken ct)
+    {
+        if (!await InternoAsync(ct))
+            return StatusCode(StatusCodes.Status403Forbidden, SoloInterni);
+        if (anno is < ObiettiviBigot.AnnoDa or > ObiettiviBigot.AnnoA)
+            return BadRequest("Annata non valida.");
+        if (!await perimetro.ContieneAsync(azienda, ct))
+            return NotFound();
+        return await archivio.VendemmieAsync(azienda, anno, ct);
+    }
+
+    /// <summary>Carica (o toglie, con righe vuote) le vendemmie: tutte le righe o nessuna; i vigneti devono essere dell'azienda.</summary>
+    [HttpPut("/api/indice-bigot/vendemmie")]
+    public async Task<ActionResult<VendemmieCaricateDto>> SalvaVendemmie(SalvaVendemmieDto richiesta, CancellationToken ct)
+    {
+        if (!await InternoAsync(ct))
+            return StatusCode(StatusCodes.Status403Forbidden, SoloInterni);
+        if (string.IsNullOrWhiteSpace(richiesta.Autore))
+            return StatusCode(StatusCodes.Status403Forbidden, "Serve un utente entrato per caricare le vendemmie.");
+        if (VendemmieCaricate.Controlla(richiesta) is { } errore)
+            return BadRequest(errore);
+        if (!await perimetro.ContieneAsync(richiesta.IdEnte, ct))
+            return NotFound();
+        if (await snapshot.AziendaAsync(richiesta.IdEnte, ct) is not { } dati)
+            return Conflict("I dati dell'indice non sono ancora pronti: riprova fra qualche minuto.");
+        var suoi = dati.Vigneti.Select(v => v.Id).ToHashSet();
+        if (richiesta.Righe.FirstOrDefault(r => !suoi.Contains(r.IdVigneto)) is { } fuori)
+            return BadRequest($"Il vigneto {fuori.IdVigneto} non è di questa azienda.");
+
+        await archivio.SalvaVendemmieAsync(richiesta, richiesta.Autore.Trim(), _orologio.GetUtcNow(), ct);
+        return await archivio.VendemmieAsync(richiesta.IdEnte, richiesta.Anno, ct);
+    }
+
     /// <summary>L'utente di <c>X-Mappe-Utente</c> è un interno Perleuve (senza il servizio delle esperienze, solo nei test: sì).</summary>
     private async Task<bool> InternoAsync(CancellationToken ct)
     {

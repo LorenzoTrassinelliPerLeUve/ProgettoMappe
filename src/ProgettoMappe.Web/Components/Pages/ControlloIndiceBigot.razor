@@ -187,6 +187,80 @@
                 </div>
             </section>
 
+            <section class="ib-sezione ib-vendemmie">
+                <h2>Vendemmie reali caricate in Mappe · @AnnoScelto</h2>
+                <p class="nota">
+                    Archivio provvisorio di Mappe, non il database 4Grapes. Carica il file «Vendemmie da compilare» (colonne L–O, ID del vigneto in P):
+                    per i vigneti caricati gli avvisi di vendemmia e produzione spariscono, e nel dettaglio del vigneto puoi usare la produzione per
+                    vite come correzione dell'indice.
+                </p>
+                <div class="ib-filtri">
+                    <label>
+                        <span>File Excel</span>
+                        <InputFile accept=".xlsx" OnChange="LeggiFileAsync" disabled="@_occupato" />
+                    </label>
+                </div>
+                @if (_lettura is { } l)
+                {
+                    <div class="ib-anteprima-file" role="status">
+                        <p>
+                            <strong>@_nomeFile</strong>: @l.Righe.Count righe da caricare per @NomeAzienda@(l.Vuote > 0 ? $", {l.Vuote} vuote" : "")@(l.AltreAziende > 0 ? $", {l.AltreAziende} di altre aziende (caricale dalla loro pagina)" : "").
+                        </p>
+                        @if (l.Scartate.Count > 0)
+                        {
+                            <p class="ib-attenzione">@l.Scartate.Count righe scartate:</p>
+                            <ul>
+                                @foreach (var s in l.Scartate.Take(30))
+                                {
+                                    <li>@s</li>
+                                }
+                            </ul>
+                        }
+                        @if (l.Righe.Count > 0)
+                        {
+                            <button type="button" class="pulsante-secondario" disabled="@_occupato" @onclick="CaricaVendemmieAsync">Carica @l.Righe.Count vendemmie</button>
+                        }
+                        <button type="button" class="pulsante-link" @onclick="() => _lettura = null">Annulla</button>
+                    </div>
+                }
+                @if (_vendemmie?.Vendemmie.Where(x => !x.Vuota).ToList() is { Count: > 0 } caricate)
+                {
+                    <div class="ib-tabella-scorre">
+                        <table class="ib-tabella">
+                            <thead>
+                                <tr><th>Vigneto</th><th>Produzione (kg)</th><th>Data</th><th>Peso grappolo (g)</th><th>kg per vite</th><th>Da dove</th><th></th></tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var x in caricate)
+                                {
+                                    var vigneto = VignetoCampo(x.IdVigneto);
+                                    var viti = VendemmieExcel.Viti(vigneto);
+                                    <tr>
+                                        <td>@NomeVigneto(x.IdVigneto)</td>
+                                        <td>@(x.ProduzioneKg?.ToString("#,0.#", Cultura) ?? "—")</td>
+                                        <td>@(x.Data?.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture) ?? "—")</td>
+                                        <td>@(x.PesoGrappoloG?.ToString("0.#", Cultura) ?? "—")</td>
+                                        <td>
+                                            @(VendemmieExcel.KgPerVite(x, vigneto)?.ToString("0.00", Cultura) ?? "—")
+                                            @if (viti is { } vv)
+                                            {
+                                                <br /><small class="nota">@vv.Viti.ToString("#,0", Cultura) viti (@vv.Fonte)</small>
+                                            }
+                                        </td>
+                                        <td>@x.Fonte<br /><small class="nota">@x.Autore · @Ora(x.CreatoIl)@(x.Note.Length > 0 ? $" · «{x.Note}»" : "")</small></td>
+                                        <td><button type="button" class="pulsante-link" disabled="@_occupato" @onclick="() => TogliVendemmiaAsync(x.IdVigneto)">Togli</button></td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+                else
+                {
+                    <p class="nota">Nessuna vendemmia caricata per questa annata.</p>
+                }
+            </section>
+
             <details class="ib-sezione ib-equazione">
                 <summary>L'equazione dell'indice (riservata)</summary>
                 <p class="nota">
@@ -231,6 +305,9 @@
     private CorrezioniIndiceDto? _correzioni;
     private IReadOnlyList<ControlloVigneto>? _controllo;
     private CampoReportFineStagioneDto? _campo;
+    private VendemmieCaricateDto? _vendemmie;
+    private LetturaVendemmie? _lettura;
+    private string? _nomeFile;
     private IReadOnlyList<AvvisoQualita> _avvisi = [];
     private (int?, int?)? _caricati;
     private string? _errore;
@@ -321,6 +398,11 @@
                             {
                                 <br /><small class="ib-attenzione">Da confermare: nel @(AnnoScelto - 1) forzato a @Numero(id, prima.Valore) («@prima.Motivo»).</small>
                                 <button type="button" class="pulsante-link" disabled="@_occupato" @onclick="() => ConfermaAsync(v.IdVigneto, id, prima)">Usalo anche nel @AnnoScelto</button>
+                            }
+                            @if (id == "PRODUZIONE" && Vendemmia(v.IdVigneto) is { } vend && VendemmieExcel.KgPerVite(vend, VignetoCampo(v.IdVigneto)) is { } kgVite)
+                            {
+                                <br /><small class="nota">Vendemmia caricata: @vend.ProduzioneKg!.Value.ToString("#,0", Cultura) kg = @kgVite.ToString("0.00", Cultura) kg/vite.</small>
+                                <button type="button" class="pulsante-link" disabled="@_occupato" @onclick="() => UsaVendemmiaAsync(v.IdVigneto, vend, kgVite)">Usala come produzione</button>
                             }
                             <br /><small class="nota">scala @Scala(id)</small>
                         </td>
@@ -426,15 +508,101 @@
         _correzioni = await Reportistica.GetCorrezioniIndiceAsync(id, AnnoScelto);
         if (_correzioni is null)
             _errore = "Non riesco a leggere le correzioni (serve un utente Perleuve).";
+        _vendemmie = await Reportistica.GetVendemmieCaricateAsync(id, AnnoScelto);
+        _lettura = null;
         Calcola(r);
     }
 
     private void Calcola(IndiceBigotReportDto r)
     {
         _controllo = ControlloIndice.Vigneti(r.Righe, AnnoScelto, _correzioni?.Correzioni ?? [], r.Vigneti.ToDictionary(v => v.Id, v => v.Nome));
+        // Una vendemmia caricata con produzione e data toglie gli avvisi di vendemmia e produzione.
+        var caricate = (_vendemmie?.Vendemmie ?? []).Where(x => x.ProduzioneKg is > 0 && x.Data is not null).Select(x => x.IdVigneto).ToHashSet();
         _avvisi = _campo is { } campo
-            ? QualitaIndice.Avvisi(campo, AnnoScelto, _controllo.Where(v => v.NumParametriDb > 0).Select(v => v.IdVigneto))
+            ? QualitaIndice.Avvisi(campo, AnnoScelto, _controllo.Where(v => v.NumParametriDb > 0).Select(v => v.IdVigneto), caricate)
             : [];
+    }
+
+    private string NomeVigneto(int id) => _report?.Vigneti.FirstOrDefault(v => v.Id == id)?.Nome ?? $"Vigneto {id}";
+
+    private VignetoFineStagioneDto? VignetoCampo(int id) => _campo?.Vigneti.FirstOrDefault(v => v.IdVigneto == id);
+
+    private VendemmiaCaricataDto? Vendemmia(int id) => _vendemmie?.Vendemmie.FirstOrDefault(x => x.IdVigneto == id && !x.Vuota);
+
+    private async Task LeggiFileAsync(InputFileChangeEventArgs e)
+    {
+        _messaggio = null;
+        _lettura = null;
+        if (_report is not { } r)
+            return;
+        try
+        {
+            await using var flusso = e.File.OpenReadStream(10_000_000);
+            using var copia = new MemoryStream();
+            await flusso.CopyToAsync(copia);
+            copia.Position = 0;
+            _nomeFile = e.File.Name;
+            var suoi = r.Vigneti.Select(v => v.Id).ToHashSet();
+            _lettura = VendemmieExcel.Leggi(copia, AnnoScelto, suoi.Contains);
+        }
+        catch (Exception ex) when (ex is IOException or FormatException or InvalidOperationException or ArgumentException)
+        {
+            Logger.LogWarning("Controllo indice: file delle vendemmie non letto ({Messaggio})", ex.Message);
+            _messaggio = ex is FormatException ? ex.Message : "Non riesco a leggere il file: serve un Excel .xlsx (massimo 10 MB).";
+        }
+    }
+
+    private Task CaricaVendemmieAsync() =>
+        _lettura is { Righe.Count: > 0 } l
+            ? SalvaVendemmieAsync(new SalvaVendemmieDto(Azienda ?? 0, AnnoScelto, $"File «{_nomeFile}»", l.Righe, _autore),
+                $"Caricate {l.Righe.Count} vendemmie.")
+            : Task.CompletedTask;
+
+    private Task TogliVendemmiaAsync(int vigneto) =>
+        SalvaVendemmieAsync(new SalvaVendemmieDto(Azienda ?? 0, AnnoScelto, "Tolta a mano", [new(vigneto, null, null, null, null)], _autore),
+            $"{NomeVigneto(vigneto)}: vendemmia tolta.");
+
+    private async Task SalvaVendemmieAsync(SalvaVendemmieDto richiesta, string fatto)
+    {
+        _messaggio = null;
+        if (VendemmieCaricate.Controlla(richiesta) is { } errore)
+        {
+            _messaggio = errore;
+            return;
+        }
+        _occupato = true;
+        try
+        {
+            var esito = await Reportistica.SalvaVendemmieAsync(richiesta, _idUtente);
+            if (esito.Valore is { } nuove && _report is { } r)
+            {
+                _vendemmie = nuove;
+                _lettura = null;
+                Calcola(r);
+                _messaggio = fatto;
+            }
+            else
+            {
+                _messaggio = esito.Errore;
+            }
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            Logger.LogWarning("Controllo indice: vendemmie non salvate ({Messaggio})", ex.Message);
+            _messaggio = "Non sono riuscito a salvare: riprova fra poco.";
+        }
+        finally
+        {
+            _occupato = false;
+        }
+    }
+
+    private Task UsaVendemmiaAsync(int vigneto, VendemmiaCaricataDto v, double kgVite)
+    {
+        var viti = VendemmieExcel.Viti(VignetoCampo(vigneto));
+        return ScriviAsync(new SalvaCorrezioneIndiceDto(Azienda ?? 0, vigneto, AnnoScelto, "PRODUZIONE", kgVite,
+            $"Vendemmia reale caricata in Mappe: {v.ProduzioneKg!.Value.ToString("#,0", Cultura)} kg ÷ {viti?.Viti.ToString("#,0", Cultura)} viti ({viti?.Fonte}), {v.Fonte}",
+            _autore));
     }
 
     private void Cambia(int? azienda, int? anno) =>

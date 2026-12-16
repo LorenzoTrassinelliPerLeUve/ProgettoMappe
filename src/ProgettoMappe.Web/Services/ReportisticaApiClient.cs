@@ -122,6 +122,19 @@ public class ReportisticaApiClient(HttpClient http)
     public Task<EsitoFilari<CorrezioniIndiceDto>> SalvaCorrezioneIndiceAsync(SalvaCorrezioneIndiceDto richiesta, int? idUtente, CancellationToken ct = default) =>
         InviaAsync<CorrezioniIndiceDto, SalvaCorrezioneIndiceDto>(HttpMethod.Put, "api/indice-bigot/correzioni", richiesta, idUtente, ct);
 
+    /// <summary>Le vendemmie reali caricate in Mappe (task #501); null se l'azienda non c'è o l'utente non è interno.</summary>
+    public async Task<VendemmieCaricateDto?> GetVendemmieCaricateAsync(int azienda, int anno, CancellationToken ct = default)
+    {
+        using var risposta = await http.GetAsync($"api/indice-bigot/vendemmie?azienda={azienda}&anno={anno}", ct);
+        if (risposta.StatusCode is System.Net.HttpStatusCode.NotFound or System.Net.HttpStatusCode.Forbidden)
+            return null;
+        risposta.EnsureSuccessStatusCode();
+        return await risposta.Content.ReadFromJsonAsync<VendemmieCaricateDto>(ct);
+    }
+
+    public Task<EsitoFilari<VendemmieCaricateDto>> SalvaVendemmieAsync(SalvaVendemmieDto richiesta, int? idUtente, CancellationToken ct = default) =>
+        InviaAsync<VendemmieCaricateDto, SalvaVendemmieDto>(HttpMethod.Put, "api/indice-bigot/vendemmie", richiesta, idUtente, ct);
+
     private async Task<EsitoFilari<T>> InviaAsync<T, TCorpo>(HttpMethod metodo, string indirizzo, TCorpo corpo, int? idUtente, CancellationToken ct)
         where T : class
     {

@@ -141,6 +141,88 @@ public class ControlloIndiceTests(ITestOutputHelper uscita)
     }
 
     [Fact]
+    public void Vendemmie_LeggeIlFileDaCompilare()
+    {
+        using var libro = new ClosedXML.Excel.XLWorkbook();
+        libro.AddWorksheet("Leggimi");
+        var f = libro.AddWorksheet("Vendemmie 2026");
+        f.Cell(1, 12).Value = "Produzione totale vera (kg)";
+        f.Cell(1, 16).Value = "ID (non toccare)";
+        void Riga(int r, object? kg, object? data, object? peso, object id)
+        {
+            if (kg is not null) f.Cell(r, 12).Value = ClosedXML.Excel.XLCellValue.FromObject(kg);
+            if (data is not null) f.Cell(r, 13).Value = ClosedXML.Excel.XLCellValue.FromObject(data);
+            if (peso is not null) f.Cell(r, 14).Value = ClosedXML.Excel.XLCellValue.FromObject(peso);
+            f.Cell(r, 16).Value = ClosedXML.Excel.XLCellValue.FromObject(id);
+        }
+        Riga(2, 12500, new DateTime(2026, 9, 15), 180, 10);
+        Riga(3, "12.500,5", "16/09/2026", null, "11");
+        Riga(4, null, null, null, 12);              // vuota
+        Riga(5, "tanti", null, null, 13);           // scartata
+        Riga(6, 100, new DateTime(2025, 9, 1), null, 14); // data fuori annata
+        Riga(7, 100, null, null, 99);               // altra azienda
+        using var flusso = new MemoryStream();
+        libro.SaveAs(flusso);
+        flusso.Position = 0;
+
+        var l = VendemmieExcel.Leggi(flusso, 2026, new HashSet<int> { 10, 11, 12, 13, 14 }.Contains);
+
+        Assert.Equal([10, 11], l.Righe.Select(r => r.IdVigneto));
+        Assert.Equal(12500.5, l.Righe[1].ProduzioneKg);
+        Assert.Equal(new DateOnly(2026, 9, 16), l.Righe[1].Data);
+        Assert.Equal(180, l.Righe[0].PesoGrappoloG);
+        Assert.Equal(1, l.Vuote);
+        Assert.Equal(1, l.AltreAziende);
+        Assert.Equal(2, l.Scartate.Count);
+
+        var vigneto = new VignetoFineStagioneDto(10, "V", null, null, null, 10000, NumeroPianteContate: 5000);
+        var caricata = new VendemmiaCaricataDto(7, 10, 2026, 12500, null, null, "", "file", 1, "io", DateTimeOffset.UtcNow);
+        Assert.Equal(2.5, VendemmieExcel.KgPerVite(caricata, vigneto));
+        Assert.Equal(4000, VendemmieExcel.Viti(vigneto with { NumeroPianteContate = null, SullaFila = 100, TraFila = 250 })!.Value.Viti);
+    }
+
+    /// <summary>Il file vero di Cusumano (dati del cliente: letto dove sta, mai copiato nel repository).</summary>
+    [Fact]
+    public void Vendemmie_FileCusumano_SiLegge()
+    {
+        var file = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
+            "progetti/lavori/2026-12-15-cusumano-vendemmie-2026/dati/20261215 - Cusumano - Vendemmie 2026 da compilare.xlsx");
+        if (!File.Exists(file))
+            return;
+        using var flusso = File.OpenRead(file);
+        var l = VendemmieExcel.Leggi(flusso, 2026, _ => true);
+        Assert.Empty(l.Scartate);
+        Assert.True(141 == l.Righe.Count + l.Vuote, $"{l.Righe.Count} righe, {l.Vuote} vuote, {l.AltreAziende} altre");
+    }
+
+    [Fact]
+    public async Task Archivio_Vendemmie_VersioniETolte()
+    {
+        var file = Path.Combine(Path.GetTempPath(), $"vendemmie-{Guid.NewGuid():N}.db");
+        try
+        {
+            var archivio = new ArchivioReportistica(Options.Create(new ReportisticaOptions { Database = file }));
+            var adesso = DateTimeOffset.UtcNow;
+            await archivio.SalvaVendemmieAsync(new(7, 2026, "file", [new(1, 1000, new DateOnly(2026, 9, 1), 150, "x"), new(2, 500, null, null, null)], "io"),
+                "io", adesso, CancellationToken.None);
+            await archivio.SalvaVendemmieAsync(new(7, 2026, "a mano", [new(2, null, null, null, null)], "io"), "io", adesso, CancellationToken.None);
+
+            var dto = await archivio.VendemmieAsync(7, 2026, CancellationToken.None);
+
+            Assert.Equal(new DateOnly(2026, 9, 1), dto.Vendemmie.Single(v => v.IdVigneto == 1).Data);
+            Assert.True(dto.Vendemmie.Single(v => v.IdVigneto == 2).Vuota);
+            Assert.Equal(2, dto.Vendemmie.Single(v => v.IdVigneto == 2).Versione);
+            Assert.Equal("Il vigneto 1 compare più volte.",
+                VendemmieCaricate.Controlla(new(7, 2026, "f", [new(1, 1, null, null, null), new(1, 2, null, null, null)], "io")));
+        }
+        finally
+        {
+            SqliteConnection.ClearAllPools();
+            File.Delete(file);
+        }
+    }
+
+    [Fact]
     public void Vigneti_CorrezioneTolta_ValeIlDatoDelDatabase()
     {
         var righe = new List<RigaIndiceParametroDto> { Riga(1, "SFE", 2.5) };

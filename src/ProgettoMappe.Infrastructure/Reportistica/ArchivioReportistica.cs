@@ -62,6 +62,11 @@ public sealed partial class ArchivioReportistica(IOptions<ReportisticaOptions> o
             id_ente INTEGER NOT NULL, id_vigneto INTEGER NOT NULL, anno INTEGER NOT NULL, parametro TEXT NOT NULL, versione INTEGER NOT NULL,
             valore REAL, motivo TEXT NOT NULL, autore TEXT NOT NULL, creato_il TEXT NOT NULL,
             PRIMARY KEY (id_ente, id_vigneto, anno, parametro, versione));
+        CREATE TABLE IF NOT EXISTS vendemmie_caricate (
+            id_ente INTEGER NOT NULL, id_vigneto INTEGER NOT NULL, anno INTEGER NOT NULL, versione INTEGER NOT NULL,
+            produzione_kg REAL, data_vendemmia TEXT, peso_grappolo_g REAL, note TEXT NOT NULL, fonte TEXT NOT NULL,
+            autore TEXT NOT NULL, creato_il TEXT NOT NULL,
+            PRIMARY KEY (id_ente, id_vigneto, anno, versione));
         CREATE TABLE IF NOT EXISTS foto (
             report TEXT NOT NULL, id_ente INTEGER NOT NULL, edizione TEXT NOT NULL, posto TEXT NOT NULL, versione INTEGER NOT NULL,
             tipo TEXT NOT NULL, dati BLOB NOT NULL, autore TEXT NOT NULL, creato_il TEXT NOT NULL,

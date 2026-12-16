@@ -151,6 +151,10 @@ public static class RicostruzioneIndice
         {
             motivi.Add("non irriguo");
         }
+        else if (irriguo is null)
+        {
+            motivi.Add("irrigazione non indicata nel bilancio idrico");
+        }
         valore = Math.Clamp(valore, 0, 4);
         if (rilevato is { } r && r > valore)
         {

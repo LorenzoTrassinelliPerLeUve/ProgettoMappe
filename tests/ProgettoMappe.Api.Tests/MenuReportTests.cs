@@ -43,6 +43,19 @@ public class MenuReportTests
         Assert.Contains(MenuReport.Percorso, pagine);
     }
 
+    /// <summary>Task #501: «Analisi e controllo dell'indice» nel gruppo Indice Bigot, solo per gli interni, anche con i report nascosti.</summary>
+    [Fact]
+    public void AnalisiEControllo_SoloPerGliInterni()
+    {
+        static bool HaControllo(IEnumerable<GruppoReport> gruppi) =>
+            gruppi.Single(g => g.Titolo == "Indice Bigot").Voci.Any(v => v.Indirizzo == "/indice-bigot/controllo");
+
+        Assert.True(HaControllo(MenuReport.Per(interno: true)));
+        Assert.False(HaControllo(MenuReport.Per(interno: false)));
+        var filtro = new VisibilitaReport(["/indice-bigot", "/report-fine-stagione-2"]);
+        Assert.True(HaControllo(filtro.Gruppi(MenuReport.Per(interno: true))));
+    }
+
     [Fact]
     public void LeVociInArrivo_HannoLaLoroTappa_ELeAltreNo()
     {

@@ -7,7 +7,7 @@ public enum TipoVoceReport { Dati, Report, Territorio }
 /// Una voce del menù Report. <paramref name="Indirizzo"/> null = non ancora fatta: si vede solo nella pagina «Report» come
 /// «in arrivo» con la sua <paramref name="Tappa"/> del progetto (docs/specifiche/reportistica/PROGETTO.md §6), mai nella tendina.
 /// </summary>
-public sealed record VoceReport(string Titolo, TipoVoceReport Tipo, string? Indirizzo, string? Tappa = null)
+public sealed record VoceReport(string Titolo, TipoVoceReport Tipo, string? Indirizzo, string? Tappa = null, bool SoloInterni = false)
 {
     public bool Pronta => Indirizzo is not null;
 }
@@ -53,6 +53,8 @@ public static class MenuReport
             new("Prepara il report Indice Bigot", D, "/report/prepara?report=ib"),
             new("Obiettivi dei parametri", D, "/indice-bigot/obiettivi"),
             new("A che punto sono", D, "/indice-bigot/cruscotto"),
+            // Task #501: mostra equazione e pesi dell'indice, solo per Perleuve.
+            new("Analisi e controllo dell'indice", D, "/indice-bigot/controllo", SoloInterni: true),
         ]),
         new("Report settimanale", "🗓", "La settimana in vigna, per azienda o per territorio",
         [
@@ -78,6 +80,10 @@ public static class MenuReport
             new("Archivio per azienda", D, null, "R2"),
         ]),
     ];
+
+    /// <summary>I gruppi senza le voci riservate agli interni, se l'utente non lo è.</summary>
+    public static IReadOnlyList<GruppoReport> Per(bool interno) =>
+        interno ? Gruppi : Gruppi.Select(g => g with { Voci = g.Voci.Where(v => !v.SoloInterni).ToList() }).Where(g => g.Voci.Count > 0).ToList();
 
     /// <summary>Le pagine che oggi stanno sotto «Report», per accendere la voce nella barra.</summary>
     public static IEnumerable<string> Indirizzi =>

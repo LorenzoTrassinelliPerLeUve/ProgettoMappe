@@ -2,8 +2,8 @@
 
 Il boss (l'agente del proprietario, dal telefono) usa Mappe con un **client di servizio** dell'accesso unico:
 chiede un token con `client_credentials` e chiama il Web **come il proprietario** (utente 4Grapes 10058), con i
-suoi permessi di adesso. In questa tappa **solo lettura**: report e portale. Le scritture verranno dopo, sempre
-con il ✅ del proprietario.
+suoi permessi di adesso. Report e portale **solo in lettura**; l'unica scrittura è l'archivio provvisorio di Mappe
+(task #511, sezione in fondo), con uno scopo a parte.
 
 ## Come funziona
 
@@ -153,7 +153,117 @@ utenti, abilitazioni, gruppi, notifiche, impostazioni, account, bollettini.
 | `/portale/vigneti/excel` · `/portale/concimazioni/excel` | `azienda` (+ `anno` per le concimazioni) |
 | `/bilancio-idrico/excel` | `azienda`, `vigneto` |
 
+## Archivio provvisorio: l'unica scrittura (task #511)
+
+I dati che non stanno nel 4g (correzioni a mano, ricostruzioni, vendemmie reali, uva sana, conferme, testi del consulente) vanno
+nell'**archivio provvisorio di Mappe**: una tabella `archivio_dati` nel SQLite della reportistica (`Reportistica:Database`).
+**Nel 4g non si scrive niente**, e il resto di Mappe resta in sola lettura per i client di servizio.
+
+- **Chi scrive**: i client di servizio con `"ScriveArchivio": true` in `AccessoUnico:App`: `boss` (come il proprietario, 10058) e
+  `giovanni` (l'agente di Giovanni Bigot, come giovanni@perleuve.it = utente 24). Solo interni Perleuve.
+- **Token**: lo stesso `client_credentials`, con lo scopo `mappe.archivio` (anche insieme: `scope=mappe.lettura mappe.archivio`).
+  Un token con il solo `mappe.lettura` sulle rotte dell'archivio prende 403.
+- **Dove**: sull'Api attraverso il Web, `$MAPPE/api/app/archivio` (inoltrato come le altre API per le app).
+- **Storia completa**: niente si cancella né si modifica. Un dato con la stessa chiave sostituisce il precedente, che resta con
+  `stato = "sostituito"`. Valore e testo vuoti = dato tolto (torna a valere il database).
+- **Log**: ogni invio ha un codice (`boss-20261216…`), scritto in ogni riga (`invio`) e nel log dell'Api con entrati/invariati/scartati.
+  Ogni riga tiene autore (l'email della persona), `via` (il client), data, tipo, fonte, motivo.
+
+Il segreto di `giovanni` lo crea Mappe come quello del boss, nello stesso file (`accesso-app.json`, chiave `"giovanni"`); per
+copiarlo valgono i comandi della sezione «Il segreto del boss», con `['giovanni']` al posto di `['boss']` e un file suo
+(`~/segreti/mappe-giovanni.txt`). Revoca: `AccessoUnico__App__giovanni__Abilitata=false`; solo la scrittura:
+`AccessoUnico__App__boss__ScriveArchivio=false`.
+
+### Un dato
+
+| Campo | Obbligatorio | Cosa |
+|---|---|---|
+| `idEnte` | sì | l'azienda (del perimetro di Mappe) |
+| `idVigneto` | no | il vigneto dell'azienda; 0 o assente = tutta l'azienda |
+| `anno` | sì | l'annata |
+| `parametro` | sì | i nove dell'indice con il nome di 4Grapes (`VIGORIA`, `MORFOLOGIA`, `SFE`, `PRODUZIONE`, `SFEKg`, `REGIME IDRICO`, `AMPELOPATIE`, `BIODIVERSITA`, `ETA VIGNETO`; maiuscole libere) oppure un nome libero (`uvaSana`, `kgForzato`, `certificato`…: lettere, cifre, spazi, `_-./%`, al massimo 60) |
+| `periodo` | no | vuoto = l'annata; `S27` = settimana; `2026-07-15` = giorno |
+| `valore` / `testo` | uno dei due | numero / testo (al massimo 500); tutti e due vuoti = dato tolto |
+| `tipo` | sì (o nell'invio) | `rilevato`, `ricostruito`, `forzato`, `da_confermare` |
+| `fonte` | sì (o nell'invio) | `pagina_mappe`, `agente_giovanni`, `pagina_satta`, `excel_azienda` |
+| `motivo` | per `ricostruito`/`forzato` con un valore | perché (al massimo 500) |
+
+Chiave = azienda + vigneto + annata + parametro + periodo. **I nove parametri dell'indice sull'annata, con il vigneto, sono
+correzioni dell'indice**: valore nella **scala della pagina di controllo** (vigoria 1–10, sanità `AMPELOPATIE` in %, età in classe 1–4,
+biodiversità 0–9…), altrimenti la riga si scarta. Le usa subito tutto Mappe: indice corretto, pagina «Analisi e controllo dell'indice»
+(avvisi compresi: una correzione sul parametro dell'avviso lo sistema), report fine stagione 2.0; l'anno dopo la pagina le ripropone
+«da confermare». I dati `da_confermare` restano nell'archivio ma **non** cambiano l'indice. Gli altri dati (per settimana, per
+giorno, nomi liberi) per ora si conservano e si leggono via API: nessun calcolo di Mappe li usa ancora.
+
+### Rotte
+
+| Rotta | Cosa |
+|---|---|
+| `GET /api/app/archivio?azienda=` | i dati attivi dell'azienda; facoltativi `anno`, `vigneto`, `parametro`, `storia=true` (anche i sostituiti) |
+| `POST /api/app/archivio` | import in blocco `{ "tipo": …, "fonte": …, "dati": [ … ] }` (al massimo 5.000 righe; tipo e fonte dell'invio valgono per le righe che non li hanno) |
+| `POST /api/app/archivio?prova=true` | come sopra ma **non scrive**: dice cosa entrerebbe |
+
+L'import è **idempotente**: una riga uguale all'ultimo dato della sua chiave (valore, testo, tipo, fonte, motivo) torna
+`invariato` e non si riscrive, quindi rimandare lo stesso file non cambia niente. Ogni riga si controlla da sola: le buone
+entrano anche se altre si scartano. Una chiave ripetuta nello stesso invio: vale la prima, le altre `scartato`. Risposta:
+
+```json
+{ "invio": "boss-20261216130501-a1b2c3", "prova": false, "entrati": 2, "invariati": 1, "scartati": 1,
+  "righe": [ { "riga": 1, "esito": "entrato", "motivo": null, "id": 41 },
+             { "riga": 2, "esito": "entrato", "motivo": "Sostituisce il dato di prima.", "id": 42 },
+             { "riga": 3, "esito": "invariato", "motivo": "Già nell'archivio con lo stesso contenuto.", "id": 17 },
+             { "riga": 4, "esito": "scartato", "motivo": "VIGORIA: il valore deve stare fra 1 e 10 (scala della pagina di controllo).", "id": null } ] }
+```
+
+Errori: 401 token mancante o scaduto; 403 token senza `mappe.archivio` o persona non interna; 400 invio vuoto o troppo grande;
+429 oltre `LimiteAlMinuto`. Un vigneto si riconosce dallo snapshot dell'indice: se non è pronto, le righe col vigneto si
+scartano con «riprova fra qualche minuto».
+
+### La pagina Satta del boss
+
+Come scrivere le sue collezioni (fonte `pagina_satta`):
+
+| Collezione | parametro | periodo | valore / testo |
+|---|---|---|---|
+| stress per settimana | `REGIME IDRICO` | `S27`… | il valore della settimana (si conserva, l'indice no) |
+| VIGORIA / MORFOLOGIA per anno | `VIGORIA` / `MORFOLOGIA` | vuoto | nella scala della pagina: corregge l'indice |
+| sfe della stagione | `SFE` | vuoto | m²: corregge l'indice |
+| uvaSana, pulizia, macchina, perdita, kgForzato | così come sono | vuoto | numero |
+| certificato | `certificato` | vuoto | `testo` |
+
+Tipo: `rilevato` per le misure, `ricostruito`/`forzato` con il motivo per le correzioni, `da_confermare` per le conferme ancora
+aperte con l'azienda (le conferme fatte: lo stesso dato con il tipo vero).
+
+### Esempio
+
+```bash
+TOKEN=$(curl -s "$MAPPE/connect/token" \
+  -d grant_type=client_credentials -d client_id=boss -d "scope=mappe.lettura mappe.archivio" \
+  --data-urlencode client_secret@<(tr -d '\n' < ~/segreti/mappe-boss.txt) | python3 -c "import json,sys;print(json.load(sys.stdin)['access_token'])")
+
+# Prima in prova, poi davvero (stesso file: la seconda volta torna tutto «invariato»).
+curl -s -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" "$MAPPE/api/app/archivio?prova=true" --data @- <<'EOF'
+{ "fonte": "pagina_satta",
+  "dati": [
+    { "idEnte": 2023, "idVigneto": 16001, "anno": 2026, "parametro": "VIGORIA", "valore": 6, "tipo": "forzato", "motivo": "vista in campo il 10/09" },
+    { "idEnte": 2023, "idVigneto": 16001, "anno": 2026, "parametro": "REGIME IDRICO", "periodo": "S31", "valore": 3, "tipo": "rilevato" },
+    { "idEnte": 2023, "idVigneto": 16001, "anno": 2026, "parametro": "uvaSana", "valore": 85, "tipo": "rilevato" },
+    { "idEnte": 2023, "idVigneto": 16001, "anno": 2026, "parametro": "certificato", "testo": "SQNPI", "tipo": "da_confermare" }
+  ] }
+EOF
+
+# Cosa c'è (con la storia).
+curl -s -H "Authorization: Bearer $TOKEN" "$MAPPE/api/app/archivio?azienda=2023&anno=2026&storia=true"
+```
+
+(Id d'esempio: quelli veri dal `GET /api-boss/aziende` e dall'indice.)
+
 ## Codice
+
+Archivio (task #511): `Contracts/ArchivioDatiDto` (regole in `ArchivioDati.Controlla`), `Infrastructure/Reportistica/
+ArchivioReportistica.Dati` (tabella `archivio_dati`; le correzioni della pagina salvate prima in `correzioni_indice` fanno parte
+dello storico con Id 0), `AccessoUnicoController.Archivio`, scopo `OidcPerleuve.ScopoArchivio`, `AppEsternaOptions.ScriveArchivio`.
+Test `ArchivioDatiTests`.
 
 Api: `AppEsternaOptions.AgisceCome`, `RegistrazioneApp.Descrittore`, `OidcController.TokenServizioAsync`,
 `OidcPerleuve.PrincipalServizio`, `AccessoUnicoController.Servizio` (verifica per il Web), `ControlloChiaveApi`

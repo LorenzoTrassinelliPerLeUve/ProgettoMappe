@@ -349,7 +349,7 @@ public sealed partial class ArchivioReportistica(IOptions<ReportisticaOptions> o
         else
         {
             await using var schema = c.CreateCommand();
-            schema.CommandText = Schema;
+            schema.CommandText = Schema + SchemaArchivio;
             await schema.ExecuteNonQueryAsync(ct);
         }
 

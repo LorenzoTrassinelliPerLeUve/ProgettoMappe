@@ -38,9 +38,18 @@ public static class OidcPerleuve
 
     /// <summary>
     /// Scopo dei client di servizio (task #479, il boss): solo lettura di report e portale dal Web (<c>/api-boss/…</c> e
-    /// i file dei report). Le scritture non hanno ancora uno scopo.
+    /// i file dei report).
     /// </summary>
     public const string ScopoLettura = "mappe.lettura";
+
+    /// <summary>
+    /// Scopo di scrittura dei client di servizio (task #511): solo l'archivio provvisorio di Mappe (<c>/api/app/archivio</c>),
+    /// per i client con <see cref="AppEsternaOptions.ScriveArchivio"/>. Il resto resta in sola lettura e il 4g non si tocca.
+    /// </summary>
+    public const string ScopoArchivio = "mappe.archivio";
+
+    /// <summary>Gli scopi che un client di servizio può chiedere.</summary>
+    public static readonly IReadOnlyList<string> ScopiServizio = [ScopoLettura, ScopoArchivio];
 
     /// <summary>Claim dei token di servizio: il client che agisce per la persona («boss»), per i log e per LogOp.</summary>
     public const string ClaimVia = "via";
@@ -114,7 +123,7 @@ public static class OidcPerleuve
                 // Task #479: client di servizio (il boss), solo per le app con AgisceCome (permesso nel descrittore).
                 o.AllowClientCredentialsFlow();
                 o.RegisterScopes(Scopes.OpenId, Scopes.Email, Scopes.Profile, Scopes.Roles, Scopes.OfflineAccess, ScopoPerleuve, ScopoIrroratrici, ScopoRilievi,
-                    ScopoLettura);
+                    ScopoLettura, ScopoArchivio);
                 o.RegisterClaims(Claims.Subject, Claims.Email, Claims.Name, Claims.Role, "ruoli", "abilitazioni", "aziende", "tutte_le_aziende",
                     "abilitazioni_azienda", SessioneAccesso.ClaimSessione, Claims.AuthenticationMethodReference, ClaimVia);
                 // Le app di Jan leggono l'access token come JWT firmato (come il token semplice), quindi non cifrato.
@@ -190,12 +199,13 @@ public static class OidcPerleuve
 
     /// <summary>
     /// Il token di un client di servizio (task #479): la persona di <see cref="AppEsternaOptions.AgisceCome"/> con i suoi ruoli e
-    /// abilitazioni, solo lo scopo <see cref="ScopoLettura"/>, senza aziende (le rilegge l'Api a ogni chiamata) e con
-    /// <see cref="ClaimVia"/> = il client.
+    /// abilitazioni, gli scopi di servizio chiesti (<see cref="ScopiServizio"/>; nessuno = <see cref="ScopoLettura"/>), senza
+    /// aziende (le rilegge l'Api a ogni chiamata) e con <see cref="ClaimVia"/> = il client.
     /// </summary>
-    public static ClaimsPrincipal PrincipalServizio(ProfiloAccessoDto profilo, string clientId)
+    public static ClaimsPrincipal PrincipalServizio(ProfiloAccessoDto profilo, string clientId, IEnumerable<string>? scopiChiesti = null)
     {
-        var principal = Principal(profilo, clientId, [ScopoLettura], conAziende: false);
+        var scopi = ScopiServizio.Where(s => scopiChiesti?.Contains(s) == true).ToList();
+        var principal = Principal(profilo, clientId, scopi.Count > 0 ? scopi : [ScopoLettura], conAziende: false);
         var identita = (ClaimsIdentity)principal.Identity!;
         identita.SetClaims(Claims.AuthenticationMethodReference, ["servizio"]);
         identita.SetClaim(ClaimVia, clientId);
@@ -262,9 +272,13 @@ public sealed class RegistrazioneApp(IServiceProvider servizi, IOptions<AccessoU
     public static OpenIddictApplicationDescriptor? Descrittore(string clientId, AppEsternaOptions app, string? segreto,
         bool permettiLocalhost = false)
     {
-        // Client di servizio (task #479): solo client_credentials con il segreto, solo lo scopo di lettura.
+        // Client di servizio (task #479): solo client_credentials con il segreto, lo scopo di lettura e, se ammesso, quello
+        // dell'archivio provvisorio (task #511).
         if (app.AgisceCome is > 0)
-            return !app.Abilitata || string.IsNullOrEmpty(segreto) ? null : new OpenIddictApplicationDescriptor
+        {
+            if (!app.Abilitata || string.IsNullOrEmpty(segreto))
+                return null;
+            var servizio = new OpenIddictApplicationDescriptor
             {
                 ClientId = clientId,
                 ClientType = ClientTypes.Confidential,
@@ -276,6 +290,10 @@ public sealed class RegistrazioneApp(IServiceProvider servizi, IOptions<AccessoU
                     Permissions.Prefixes.Scope + OidcPerleuve.ScopoLettura,
                 },
             };
+            if (app.ScriveArchivio)
+                servizio.Permissions.Add(Permissions.Prefixes.Scope + OidcPerleuve.ScopoArchivio);
+            return servizio;
+        }
 
         var browser = string.Equals(app.Tipo, "browser", StringComparison.OrdinalIgnoreCase);
         var ritorni = Ritorni(app, permettiLocalhost).ToList();

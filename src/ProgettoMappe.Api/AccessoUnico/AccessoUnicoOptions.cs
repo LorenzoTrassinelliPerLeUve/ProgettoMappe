@@ -187,6 +187,12 @@ public sealed class AppEsternaOptions
     /// </summary>
     public int? AgisceCome { get; set; }
 
+    /// <summary>
+    /// Task #511: il client di servizio può chiedere lo scopo <c>mappe.archivio</c> e scrivere nell'archivio provvisorio di Mappe
+    /// (<c>/api/app/archivio</c>). Solo con <see cref="AgisceCome"/>; spento = solo lettura.
+    /// </summary>
+    public bool ScriveArchivio { get; set; }
+
     /// <summary>Riga sotto il nome nel riquadro di «I tuoi servizi».</summary>
     public string? Descrizione { get; set; }
 

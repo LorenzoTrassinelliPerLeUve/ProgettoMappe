@@ -643,6 +643,12 @@ aziende). Il Web accetta `Authorization: Bearer` solo su `/api-boss/…` e sulle
 usare per «via boss» in LogOp quando arriveranno le scritture. Rotte JSON in `Web/ApiBoss/RotteBoss` (portale inoltrato con una
 lista di sezioni ammesse, senza amministrazione). Segreto creato da Mappe nel file dei segreti delle app, copiato dal
 proprietario in `~/segreti/mappe-boss.txt`. Test `ApiBossTests`.
+**Archivio provvisorio** (task #511, sezione in `docs/api-boss.md`): l'unica scrittura dei client di servizio, scopo `mappe.archivio`
+(`ScriveArchivio`: `boss` e `giovanni` = utente 24), rotte `/api/app/archivio` (GET, POST import idempotente, `?prova=true`), solo
+interni. Tabella `archivio_dati` nel SQLite della reportistica (`ArchivioReportistica.Dati`, solo INSERT, stato attivo/sostituito
+ricavato dall'ordine; regole in `Contracts/ArchivioDati`). Le correzioni dell'indice si leggono e si salvano **qui** (la pagina
+compresa; `correzioni_indice` resta solo come storico di prima, Id 0): i nove parametri sull'annata con il vigneto, tranne
+`da_confermare`. Nel 4g niente. Test `ArchivioDatiTests`.
 **Chiavi dei cookie** (task #222): `DataProtection:Cartella` del Web = `/var/lib/mappe/dati/chiavi-web` (creata se
 manca, `Accesso/CartellaChiavi`; non scrivibile = chiavi predefinite + Warning), così i rilasci non invalidano i cookie.
 Cookie di accesso non decifrabile o modulo con token antiforgery non valido (anche «Esci»): **mai 400**, i cookie vecchi

@@ -114,7 +114,8 @@ public class OidcController : Controller
 
         _logger.LogInformation("Token di servizio al client {App} per l'utente {IdUtente}", richiesta.ClientId, profilo.IdUtente);
         await _registro.AnnotaAsync("servizio", profilo.IdUtente, richiesta.ClientId, ip: Ip);
-        return SignIn(OidcPerleuve.PrincipalServizio(profilo, richiesta.ClientId!), OpenIddictServerAspNetCoreDefaults.AuthenticationScheme);
+        return SignIn(OidcPerleuve.PrincipalServizio(profilo, richiesta.ClientId!, richiesta.GetScopes()),
+            OpenIddictServerAspNetCoreDefaults.AuthenticationScheme);
     }
 
     [HttpGet("~/connect/userinfo"), HttpPost("~/connect/userinfo"), Produces("application/json")]

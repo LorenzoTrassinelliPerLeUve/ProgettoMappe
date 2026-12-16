@@ -56,16 +56,11 @@ public static partial class SlideAutomatiche2
         var scarto = righe.Average(r => (r.Stima!.Value - r.Vendemmia!.Value) / r.Vendemmia.Value * 100);
         var dati = new Dictionary<string, object>
         {
-            ["stimaProduzione"] = new
-            {
-                tipo = "barre", unita = "Produzione (q/ha)", w = 860, h = 460, decimali = 0,
-                categorie = righe.Select(r => EtichettaAsse(r.Nome)).ToArray(),
-                serie = new object[]
-                {
-                    new { nome = "stima", valori = righe.Select(r => R(r.Stima!.Value, 0)).ToArray(), colore = G },
-                    new { nome = "vendemmia", valori = righe.Select(r => R(r.Vendemmia!.Value, 0)).ToArray(), colore = V },
-                },
-            },
+            ["stimaProduzione"] = PannelliVigneti(righe.Select(r => r.Nome).ToList(), "q/ha", 0,
+            [
+                ("Stima", righe.Select(r => (double?)R(r.Stima!.Value, 0)).ToArray(), G),
+                ("Vendemmia", righe.Select(r => (double?)R(r.Vendemmia!.Value, 0)).ToArray(), V),
+            ], w: 1000),
         };
         var corpo = "  <div class=\"sezione\">Osservare · la produzione</div>\n" + $"  <h1>Stima di produzione e vendemmia {annata}</h1>\n" +
             "  <div class=\"corpo\" style=\"gap:36px;margin-top:14px\">\n" +
@@ -91,21 +86,16 @@ public static partial class SlideAutomatiche2
             .OrderBy(id => nomi.GetValueOrDefault(id, "")).Take(16).ToList();
         if (vigneti.Count == 0)
             return null;
-        object?[] Valori(int anno) => vigneti.Select(id => produzioni.FirstOrDefault(p => p.IdVigneto == id && p.Anno == anno) is { QuintaliEttaro: { } q }
-            ? (object)R(q, 0) : null).ToArray();
+        double?[] Valori(int anno) => vigneti.Select(id => produzioni.FirstOrDefault(p => p.IdVigneto == id && p.Anno == anno) is { QuintaliEttaro: { } q }
+            ? (double?)R(q, 0) : null).ToArray();
         var dati = new Dictionary<string, object>
         {
-            ["produzioneEttaro"] = new
-            {
-                tipo = "barre", unita = "Produzione (q/ha)", w = 900, h = 460, decimali = 0,
-                categorie = vigneti.Select(id => EtichettaAsse(nomi.GetValueOrDefault(id, $"Vigneto {id}"))).ToArray(),
-                serie = new object[]
-                {
-                    new { nome = Anno(annata - 2), valori = Valori(annata - 2), colore = "#DCDCDC" },
-                    new { nome = Anno(annata - 1), valori = Valori(annata - 1), colore = G },
-                    new { nome = Anno(annata), valori = Valori(annata), colore = V },
-                },
-            },
+            ["produzioneEttaro"] = PannelliVigneti(vigneti.Select(id => nomi.GetValueOrDefault(id, $"Vigneto {id}")).ToList(), "q/ha", 0,
+            [
+                (Anno(annata - 2), Valori(annata - 2), "#BBBBBB"),
+                (Anno(annata - 1), Valori(annata - 1), G),
+                (Anno(annata), Valori(annata), V),
+            ], w: 1400),
         };
         var corpo = "  <div class=\"sezione\">Osservare · la produzione</div>\n  <h1>Produzione per ettaro negli ultimi anni</h1>\n" +
             "  <div class=\"corpo\" style=\"margin-top:14px\">\n" +
@@ -128,12 +118,13 @@ public static partial class SlideAutomatiche2
         var nomi = indice.Vigneti.ToDictionary(v => v.Id, v => v.Nome);
         var parametri = CalcoloIndiceBigot.Parametri;
         string[] colori = ["#3B5C1E", V, L, "#C6E29E", "#1A1A1A", S, G, "#DCDCDC", "#E6E6E6"];
+        var nomiComponenti = completi.Select(i => nomi.GetValueOrDefault(i.Id, $"Vigneto {i.Id}").Trim()).ToArray();
         var dati = new Dictionary<string, object>
         {
             ["indiceBigotComponenti"] = new
             {
                 tipo = "barreImpilate", unita = "Indice Bigot (punti)", w = 900, h = 480, decimali = 0,
-                categorie = completi.Select(i => EtichettaAsse(nomi.GetValueOrDefault(i.Id, $"Vigneto {i.Id}"))).ToArray(),
+                categorie = nomiComponenti,
                 componenti = parametri.Select((p, k) => new { nome = p.Breve, colore = colori[k] }).ToArray(),
                 valori = completi.Select(i => parametri.Select(p => R(righe.Where(r => r.IdVigneto == i.Id
                     && string.Equals(r.IdParametro, p.Id, StringComparison.OrdinalIgnoreCase)).Sum(r => r.Punteggio ?? 0), 1)).ToArray()).ToArray(),
@@ -141,7 +132,7 @@ public static partial class SlideAutomatiche2
         };
         var corpo = "  <div class=\"sezione\">Osservare · il vigneto</div>\n  <h1>Le componenti dell'Indice Bigot</h1>\n" +
             "  <div class=\"corpo\" style=\"margin-top:14px\">\n" +
-            $"    <div class=\"grafico\" style=\"flex:1\"><h3>Punti di ogni parametro, i {completi.Count} vigneti migliori del {annata}</h3><div class=\"g\" data-grafico=\"indiceBigotComponenti\"></div></div>\n  </div>";
+            $"    <div class=\"grafico\" style=\"flex:1\"><h3>Punti di ogni parametro, i {completi.Count} vigneti migliori del {annata}</h3><div class=\"g\" data-grafico=\"indiceBigotComponenti\" style=\"{StileNomiRuotati(nomiComponenti, 900)}\"></div></div>\n  </div>";
         var fonte = $"Indice Bigot 4Grapes {annata}: punteggio di ogni parametro (pesi della tabella dei parametri; il totale massimo è 100). Elaborazione Perleuve con Mappe";
         return new(32, Sezione(32, "slide", corpo, fonte,
             "Quali parametri pesano di più nei vigneti migliori. La sanità dei grappoli e il rapporto foglia/uva sono i parametri con il peso più grande."),

@@ -401,8 +401,10 @@ modello ancora d'esempio (`data-esempio`, segnaposto fra quadre fuori da didasca
 rifiuta e dice quali; le slide automatiche non devono mai avere segnaposto fra quadre (test `CancelloDuro_NienteEsempiNelPdfNeAlCliente`).
 Scritte sovrapposte (PDF di Satta del 16/12): rimedi **fissi**, mai adattivi. `AdattaTesti` = CSS: nelle slide con grafico il piè di pagina
 entra nel flusso sotto il corpo (margine `MargineSopraPiede`) e il disegno si stringe nello spazio che resta (`flex:1 1 0`; con `flex:0 1 auto`
-Chromium non lo stringeva). Nomi sull'asse X dei grafici a colonne per vigneto con `SlideAutomatiche2.EtichettaAsse` (≤ 18 caratteri), scottature
-a barre orizzontali, etichette della dispersione per varietà da `PosizioniEtichette`, prodotti al massimo 5. Prova sul PDF vero di Chromium:
+Chromium non lo stringeva). Nomi dei vigneti sempre **interi** (niente accorciati: Giovanni non li capiva): stima/vendemmia, q/ha e sanità dei grappoli
+con `SlideAutomatiche2.PannelliVigneti` (barre orizzontali `pannelliH`, un pannello per serie, stessa scala; sanità coi riquadri a
+destra), componenti dell'indice ed esca ruotati con lo spazio calcolato da `StileNomiRuotati` (le funzioni del kit sono chiuse nel
+motore: si cambia solo DATI e lo stile del riquadro), scottature a barre orizzontali, etichette della dispersione per varietà da `PosizioniEtichette`, prodotti al massimo 5. Prova sul PDF vero di Chromium:
 `ImpaginazionePdfTests` (slide con le forme di Satta, PDF nella cartella temporanea, da guardare con pdftoppm).
 Chiave di Claude: `MAPPE_CHIAVE_CLAUDE` nel compose, `~/segreti/anthropic-mappe.txt` predefinito per l'anteprima.
 **Vigneti estirpati** (task #509): lo snapshot dell'indice tiene `Vigneto.Estirpo` e l'anno dell'estirpo (`YEAR(DataEstirpo)`, poi

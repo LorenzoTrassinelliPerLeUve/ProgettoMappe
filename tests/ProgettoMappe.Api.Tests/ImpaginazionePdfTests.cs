@@ -40,7 +40,6 @@ public class ImpaginazionePdfTests
         if (ProgettoMappe.Web.Report.ConvertitorePdf.TrovaProgramma(comando.Split(' ')[0]) is null)
             return;
         var r = new Random(7);
-        var corti = Vigneti.Select(SlideAutomatiche2.EtichettaAsse).ToArray();
         var kpiAccanto = "    <div class=\"kpi-griglia\" style=\"grid-template-columns:1fr;flex:.6;gap:16px\">\n" + Kpi("+62", "scarto medio") + "\n    </div>\n";
         var punti = new List<(double, double, double, string)>
         {
@@ -59,25 +58,11 @@ public class ImpaginazionePdfTests
                     .Select((n, i) => new { nome = n, colore = new[] { "#b35806", "#e08214", "#fdb863", "#fee0b6", "#d8daeb", "#b2abd2", "#8073ac", "#542788" }[i] }).ToArray(),
                 valori = new[] { new[] { 4, 12, 8, 38, 23, 15, 0, 0 }, new[] { 0, 15, 15, 41, 26, 3, 0, 0 }, new[] { 0, 0, 11, 44, 26, 19, 0, 0 }, new[] { 0, 10, 4, 62, 24, 0, 0, 0 } },
             },
-            ["stima"] = new
-            {
-                tipo = "barre", unita = "Produzione (q/ha)", w = 860, h = 460, decimali = 0, categorie = corti,
-                serie = new object[]
-                {
-                    new { nome = "stima", valori = corti.Select(_ => r.Next(5, 190)).ToArray(), colore = "#BBBBBB" },
-                    new { nome = "vendemmia", valori = corti.Select(_ => r.Next(5, 120)).ToArray(), colore = "#5E9130" },
-                },
-            },
-            ["produzione"] = new
-            {
-                tipo = "barre", unita = "Produzione (q/ha)", w = 900, h = 460, decimali = 0, categorie = corti,
-                serie = new object[]
-                {
-                    new { nome = "2024", valori = corti.Select(_ => (object?)r.Next(30, 130)).ToArray(), colore = "#DCDCDC" },
-                    new { nome = "2025", valori = corti.Select(_ => (object?)r.Next(30, 80)).ToArray(), colore = "#BBBBBB" },
-                    new { nome = "2026", valori = corti.Select(_ => (object?)r.Next(20, 211)).ToArray(), colore = "#5E9130" },
-                },
-            },
+            ["stima"] = SlideAutomatiche2.PannelliVigneti(Vigneti, "q/ha", 0,
+            [("Stima", Vigneti.Select(_ => (double?)r.Next(5, 190)).ToArray(), "#BBBBBB"), ("Vendemmia", Vigneti.Select(_ => (double?)r.Next(5, 120)).ToArray(), "#5E9130")], w: 1000),
+            ["produzione"] = SlideAutomatiche2.PannelliVigneti(Vigneti, "q/ha", 0,
+            [("2024", Vigneti.Select(_ => (double?)r.Next(30, 130)).ToArray(), "#BBBBBB"), ("2025", Vigneti.Select((_, i) => i % 5 == 0 ? null : (double?)r.Next(30, 80)).ToArray(), "#BBBBBB"),
+             ("2026", Vigneti.Select(_ => (double?)r.Next(20, 211)).ToArray(), "#5E9130")], w: 1400),
             ["varieta"] = new
             {
                 tipo = "dispersione", w = 900, h = 600, colora = "sotto",
@@ -91,11 +76,14 @@ public class ImpaginazionePdfTests
                 tipo = "barreH", unita = "Grappoli colpiti (%)", w = 860, altezzaRiga = 30, dimEtichette = 17, suffisso = "%", decimali = 1,
                 etichette = Vigneti.Take(14).ToArray(), valori = Vigneti.Take(14).Select(_ => r.Next(18, 31)).ToArray(), evidenzia = 0, legenda = false,
             },
-            ["sanita"] = new
+            ["sanita"] = SlideAutomatiche2.PannelliVigneti(Vigneti.Take(14).ToList(), "grappoli colpiti (%)", 0,
+            [("SCOTTATURA", Vigneti.Take(14).Select(_ => (double?)r.Next(15, 30)).ToArray(), "#5E9130"), ("MARCIUME ACIDO", Vigneti.Take(14).Select(_ => (double?)r.Next(0, 10)).ToArray(), "#8CC63E"),
+             ("TIGNOLE", Vigneti.Take(14).Select(_ => (double?)0).ToArray(), "#BBBBBB")], w: 1100, suffisso: "%"),
+            ["componenti"] = new
             {
-                tipo = "barreImpilate", unita = "Grappoli colpiti (%)", w = 900, h = 370, suffisso = "%", decimali = 1, categorie = corti.Take(14).ToArray(),
-                componenti = new[] { new { nome = "scottatura", colore = "#5E9130" }, new { nome = "marciume acido", colore = "#8CC63E" } },
-                valori = corti.Take(14).Select(_ => new[] { r.Next(15, 30), r.Next(0, 10) }).ToArray(),
+                tipo = "barreImpilate", unita = "Indice Bigot (punti)", w = 900, h = 480, decimali = 0, categorie = Vigneti.Skip(6).Take(10).ToArray(),
+                componenti = Enumerable.Range(1, 9).Select(i => new { nome = $"parametro {i}", colore = i % 2 == 0 ? "#5E9130" : "#BBBBBB" }).ToArray(),
+                valori = Enumerable.Range(0, 10).Select(_ => Enumerable.Range(0, 9).Select(_ => r.Next(5, 12)).ToArray()).ToArray(),
             },
             ["indice"] = new
             {
@@ -123,10 +111,13 @@ public class ImpaginazionePdfTests
                 "Stime di produzione (conta dei grappoli) e vendemmie in 4Grapes, 2026: kg per ettaro / 100. Elaborazione Perleuve con Mappe"),
             Slide(30, "Produzione per ettaro negli ultimi anni", "  <div class=\"corpo\" style=\"margin-top:14px\">\n" + Grafico("produzione", "Quintali per ettaro per vigneto, 2024-2026") + "  </div>",
                 "Vendemmie registrate in 4Grapes, 2024-2026: kg per ettaro / 100 (n.r. = non registrata). Elaborazione Perleuve con Mappe"),
+            Slide(32, "Le componenti dell'Indice Bigot", "  <div class=\"corpo\" style=\"margin-top:14px\">\n    <div class=\"grafico\" style=\"flex:1\"><h3>Punti di ogni parametro</h3><div class=\"g\" data-grafico=\"componenti\" style=\"" +
+                SlideAutomatiche2.StileNomiRuotati(Vigneti.Skip(6).Take(10).ToArray(), 900) + "\"></div></div>\n  </div>",
+                "Indice Bigot 4Grapes 2026 (VistaIndicePerParametro): punteggi dei 9 parametri. Elaborazione Perleuve con Mappe"),
             Slide(31, "L'Indice Bigot 2026", "  <div class=\"corpo\" style=\"gap:36px;margin-top:14px\">\n    <div class=\"kpi-griglia\" style=\"grid-template-columns:1fr;flex:.5\">\n" + Kpi("84,4", "punti") +
                 "\n    </div>\n" + Grafico("indice", "I vigneti con l'indice più alto", "flex:1.5") + "  </div>", FonteLunga),
-            Slide(43, "La sanità dei grappoli alla vendemmia", "  <div class=\"corpo\" style=\"margin-top:18px;flex-direction:column;gap:20px\">\n    <div class=\"kpi-griglia\" style=\"grid-template-columns:repeat(3,1fr)\">\n" +
-                Kpi("18,2", "grappoli") + Kpi("3,4", "grappoli") + Kpi("0,0", "grappoli") + "\n    </div>\n" + Grafico("sanita", "Grappoli colpiti per vigneto, da agosto 2026", "") + "  </div>", FonteLunga),
+            Slide(43, "La sanità dei grappoli alla vendemmia", "  <div class=\"corpo\" style=\"gap:36px;margin-top:14px\">\n" + Grafico("sanita", "Grappoli colpiti per vigneto, da agosto 2026", "flex:1.7") +
+                "    <div class=\"kpi-griglia\" style=\"grid-template-columns:1fr;flex:.5;gap:14px\">\n" + Kpi("18,2", "grappoli") + Kpi("3,4", "grappoli") + Kpi("0,0", "grappoli") + "\n    </div>\n  </div>", FonteLunga),
             Slide(45, "Scottature 2026", "  <div class=\"corpo\" style=\"gap:36px;margin-top:14px\">\n" + Grafico("scottature", "Grappoli con scottature per vigneto", "flex:1.6") + kpiAccanto + "  </div>",
                 "Rilievi delle scottature 4Grapes, 2026: massimo della diffusione per vigneto. Elaborazione Perleuve con Mappe"),
             Slide(57, "Quanto prodotto si è usato, 2024-2026", "  <div class=\"corpo\" style=\"margin-top:14px\">\n" + Grafico("prodotti", "I 5 prodotti più usati nel 2026, per ettaro aziendale") + "  </div>",

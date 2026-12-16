@@ -36,26 +36,63 @@ public static partial class SlideAutomatiche2
         $"  <div class=\"piede\"><span class=\"fonte\">{fonte}</span><span class=\"num\"></span></div>\n" +
         $"  <div class=\"nota\">{nota}</div>\n</section>";
 
-    /// <summary>Lunghezza massima di un nome sull'asse X dei grafici a colonne per vigneto (vedi <see cref="EtichettaAsse"/>).</summary>
-    public const int MassimoEtichettaAsse = 18;
+    /// <summary>
+    /// Grafico per vigneto con i nomi **interi** (task #513, Giovanni non capiva i nomi accorciati): barre orizzontali del kit
+    /// (<c>pannelliH</c>), nomi a sinistra una volta sola e un pannello per serie (anno, stima/vendemmia, avversità), tutti sulla
+    /// stessa scala. Niente nomi ruotati: con 14–16 vigneti in colonna non ci stanno, né interi né su due righe.
+    /// </summary>
+    public static object PannelliVigneti(IReadOnlyList<string> nomi, string unita, int decimali,
+        IReadOnlyList<(string Titolo, double?[] Valori, string Colore)> serie, int w = 1000, string suffisso = "")
+    {
+        var massimo = serie.SelectMany(s => s.Valori).Where(v => v is not null).Select(v => v!.Value).DefaultIfEmpty(1).Max();
+        var passo = massimo <= 10 ? 2.0 : massimo <= 50 ? 10 : massimo <= 100 ? 25 : massimo <= 250 ? 50 : 100;
+        var max = Math.Max(passo, Math.Ceiling(massimo / passo) * passo);
+        return new
+        {
+            tipo = "pannelliH", w, altezzaRiga = 30,
+            etichette = nomi.Select(n => string.Join(' ', n.Split(' ', StringSplitOptions.RemoveEmptyEntries))).ToArray(),
+            pannelli = serie.Select(s => new
+            {
+                titolo = s.Titolo, sottotitolo = unita, valori = s.Valori, colore = s.Colore, decimali, suffisso, max,
+                tacche = new[] { 0, max / 2, max },
+            }).ToArray(),
+        };
+    }
 
     /// <summary>
-    /// Nome di un vigneto sull'asse X di un grafico a colonne (task #513, PDF di Satta del 16/12): con molti vigneti il kit ruota i
-    /// nomi, e un nome lungo finiva sopra la fonte o tagliato a sinistra della slide. Oltre <see cref="MassimoEtichettaAsse"/>
-    /// caratteri si accorciano le parole lunghe da sinistra («Cabernet Sauvignon Vecchio» → «Cab. Sau. Vecchio»), l'ultima resta
-    /// intera; se non basta si taglia con «…». Rimedio fisso nei dati: non dipende da come il browser stampa.
+    /// Spazio per i nomi interi ruotati di un grafico a colonne impilate del kit (<c>barreImpilate</c>: margine 80, destro 20,
+    /// carattere 17): rifà la scelta del kit (<c>categorieX</c>: righe intere, poi su due righe, poi ruotate di 40°) e, se ruota,
+    /// dà lo stile del riquadro del grafico con lo spazio in percentuale della larghezza che il nome più lungo occupa fuori dal
+    /// disegno a sinistra e sotto. Fisso nei dati, uguale a schermo e in stampa (task #513). Vuoto se non ruota.
     /// </summary>
-    public static string EtichettaAsse(string nome)
+    public static string StileNomiRuotati(IReadOnlyList<string> categorie, int w, int ml = 80, int mr = 20, int size = 17)
     {
-        var n = string.Join(' ', nome.Split(' ', StringSplitOptions.RemoveEmptyEntries));
-        if (n.Length <= MassimoEtichettaAsse)
-            return n;
-        var parole = n.Replace('_', ' ').Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        for (var i = 0; i < parole.Length - 1 && string.Join(' ', parole).Length > MassimoEtichettaAsse; i++)
-            if (parole[i].Length > 4)
-                parole[i] = parole[i][..3] + ".";
-        n = string.Join(' ', parole);
-        return n.Length <= MassimoEtichettaAsse ? n : n[..(MassimoEtichettaAsse - 1)].TrimEnd() + "…";
+        if (categorie.Count == 0)
+            return "";
+        var gw = (double)(w - ml - mr) / categorie.Count;
+        static double Largo(string s, int sz) => s.Length * sz * 0.6;
+        bool Stanno(IEnumerable<string[]> righe, int sz) => righe.All(r => r.All(x => Largo(x, sz) <= gw - 4));
+        var intere = categorie.Select(c => c.Split('|')).ToList();
+        var due = categorie.Select(c =>
+        {
+            var x = c.Replace('|', ' ');
+            var spazi = Enumerable.Range(0, x.Length).Where(i => x[i] == ' ').ToList();
+            if (spazi.Count == 0)
+                return new[] { x };
+            var i = spazi.OrderBy(i => Math.Max(i, x.Length - i - 1)).First();
+            return new[] { x[..i], x[(i + 1)..] };
+        }).ToList();
+        for (var sz = size; sz >= size - 3; sz--)
+            if (Stanno(intere, sz) || Stanno(due, sz))
+                return "";
+        var lunghezze = categorie.Select(c => Largo(c.Replace('|', ' '), size)).ToList();
+        var lc = lunghezze.Max();
+        var alt = Math.Min(lc * 0.66 + 20, 220);
+        var sinistra = Math.Max(0, lunghezze.Select((l, i) => l * 0.766 - (ml + gw * (i + 0.5) + 6)).Max() + 8);
+        var sotto = Math.Max(0, 18 + lc * 0.643 + size * 0.4 - (alt + 12));
+        var pl = sinistra / (w + sinistra);
+        var pb = sotto * (1 - pl) / w;
+        return string.Create(CultureInfo.InvariantCulture, $"padding-left:{pl * 100:0.##}%;padding-bottom:{pb * 100:0.##}%");
     }
 
     internal static string Kpi(string numero, string unita, string etichetta, string commento) =>

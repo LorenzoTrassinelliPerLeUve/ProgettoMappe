@@ -72,12 +72,13 @@ public static partial class SlideAutomatiche2
         var vigneti = collezione.GroupBy(c => c.IdVigneto).OrderByDescending(g => g.Sum(c => c.NumOrgani) / piante[g.Key]).Take(10)
             .Select(g => g.Key).ToList();
         var valori = ValoriSintomi.Where(v => collezione.Any(c => c.Valore == v)).ToList();
+        var nomiEsca = vigneti.Select(id => nomi.GetValueOrDefault(id, $"Vigneto {id}").Trim()).ToArray();
         var dati = new Dictionary<string, object>
         {
             ["escaSintomi"] = new
             {
                 tipo = "barreImpilate", unita = "Piante con sintomi (%)", w = 900, h = 470, suffisso = "%", decimali = 1,
-                categorie = vigneti.Select(id => EtichettaAsse(nomi.GetValueOrDefault(id, $"Vigneto {id}"))).ToArray(),
+                categorie = nomiEsca,
                 @base = vigneti.Select(id => R(piante[id], 0)).ToArray(),
                 componenti = valori.Select(v => new
                 {
@@ -90,7 +91,7 @@ public static partial class SlideAutomatiche2
         var apoplessia = collezione.Where(c => c.Valore == 100).Sum(c => c.NumOrgani);
         var corpo = "  <div class=\"sezione\">Osservare · il mal dell'esca</div>\n" + $"  <h1>Mal dell'esca: i sintomi per tipo nel {annata}</h1>\n" +
             "  <div class=\"corpo\" style=\"gap:36px;margin-top:14px\">\n" +
-            "    <div class=\"grafico\" style=\"flex:1.6\"><h3>Piante con sintomi per tipo, i vigneti più colpiti (% delle piante osservate)</h3><div class=\"g\" data-grafico=\"escaSintomi\"></div></div>\n" +
+            $"    <div class=\"grafico\" style=\"flex:1.6\"><h3>Piante con sintomi per tipo, i vigneti più colpiti (% delle piante osservate)</h3><div class=\"g\" data-grafico=\"escaSintomi\" style=\"{StileNomiRuotati(nomiEsca, 900)}\"></div></div>\n" +
             "    <div class=\"kpi-griglia\" style=\"grid-template-columns:1fr;flex:.6;gap:16px\">\n" +
             Kpi(N(apoplessia), "", "piante con colpo apoplettico", "la forma che fa morire la pianta") +
             "\n    </div>\n  </div>";

@@ -8,20 +8,28 @@ namespace ProgettoMappe.Api.Tests;
 /// </summary>
 public class ImpaginazioneSlideTests
 {
-    [Theory]
-    [InlineData("Cerreta", "Cerreta")]
-    [InlineData("Cabernet Sauvignon Vecchio", "Cab. Sau. Vecchio")]
-    [InlineData("Sangiovese i castagni Pigola", "San. i cas. Pigola")]
-    [InlineData("Sangiovese_Vigna Nuova", "San. Vigna Nuova")]
-    public void EtichettaAsse_AccorciaLeParoleLunghe(string nome, string atteso) =>
-        Assert.Equal(atteso, SlideAutomatiche2.EtichettaAsse(nome));
+    [Fact]
+    public void NomiRuotati_SpazioASinistraESottoPerIlNomePiuLungo()
+    {
+        // Dieci vigneti con nomi lunghi in 900 di larghezza: il kit li ruota, il primo uscirebbe a sinistra.
+        string[] nomi = ["Sangiovese lato viognier vigna nova", "Cabernet sauvignon Giovane I castagni", "Cerreta", "Merlot MAP",
+            "Sangiovese i castagni Pali alti", "Syrah i castagni", "Teroldego Vigna Nova", "Merlot_Botro", "Syrah_Torre", "Sauvignon Moretti"];
+        var stile = SlideAutomatiche2.StileNomiRuotati(nomi, 900);
+        Assert.StartsWith("padding-left:", stile);
+        Assert.Contains("padding-bottom:", stile);
+        // Nomi corti che stanno dritti: nessuno spazio in più.
+        Assert.Equal("", SlideAutomatiche2.StileNomiRuotati(["2024", "2025", "2026"], 900));
+    }
 
-    [Theory]
-    [InlineData("Sangiovese lato viognier vigna nova")]
-    [InlineData("Cabernet sauvignon Giovane I castagni")]
-    [InlineData("Unaparolalunghissimasenzaspazi")]
-    public void EtichettaAsse_MaiOltreIlMassimo(string nome) =>
-        Assert.True(SlideAutomatiche2.EtichettaAsse(nome).Length <= SlideAutomatiche2.MassimoEtichettaAsse);
+    [Fact]
+    public void Pannelli_NomiInteriEStessaScala()
+    {
+        var json = System.Text.Json.JsonSerializer.Serialize(SlideAutomatiche2.PannelliVigneti(["Sangiovese lato  viognier vigna nova", "Cerreta"], "q/ha", 0,
+            [("2025", new double?[] { 40, null }, "#BBBBBB"), ("2026", new double?[] { 132, 75 }, "#5E9130")]));
+        Assert.Contains("\"tipo\":\"pannelliH\"", json);
+        Assert.Contains("\"Sangiovese lato viognier vigna nova\"", json); // intero, spazi doppi tolti
+        Assert.Equal(2, System.Text.RegularExpressions.Regex.Matches(json, "\"max\":150").Count); // stessa scala per i due anni
+    }
 
     [Fact]
     public void Dispersione_EtichetteChe_NonSiCoprono()

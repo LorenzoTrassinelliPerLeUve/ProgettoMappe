@@ -532,7 +532,7 @@ public class ReportFineStagione2Tests
         Assert.Contains("\"valori\":[120,90]", Json(stima.Dati["stimaProduzione"]));
         Assert.Contains("+10", stima.Html); // (+20% e 0%) / 2
         // Serie 2025: vigneto 1 = 80 q/ha, vigneto 2 senza vendemmia registrata.
-        Assert.Contains("{\"nome\":\"2025\",\"valori\":[80,null]", Json(SlideAutomatiche2.ProduzioneEttaro(campo, 2026)!.Dati["produzioneEttaro"]));
+        Assert.Contains("{\"titolo\":\"2025\",\"sottotitolo\":\"q/ha\",\"valori\":[80,null]", Json(SlideAutomatiche2.ProduzioneEttaro(campo, 2026)!.Dati["produzioneEttaro"]));
         var fallanze = SlideAutomatiche2.Fallanze(campo, 2026)!;
         Assert.Contains("<b>Vigneto 2</b>", fallanze.Html);
         Assert.Contains("0,4<small>ha</small>", fallanze.Html); // 10% di 2 ha + 20% di 1 ha

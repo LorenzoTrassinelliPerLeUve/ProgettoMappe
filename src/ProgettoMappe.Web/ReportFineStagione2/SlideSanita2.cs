@@ -129,20 +129,19 @@ public static partial class SlideAutomatiche2
             .OrderByDescending(id => principali.Sum(t => t.PerVigneto.GetValueOrDefault(id))).Take(14).ToList();
         var dati = new Dictionary<string, object>
         {
-            ["sanitaVigneti"] = new
-            {
-                tipo = "barreImpilate", unita = "Grappoli colpiti (%)", w = 900, h = 370, suffisso = "%", decimali = 1,
-                categorie = vignetiRilevati.Select(id => EtichettaAsse(nomi.GetValueOrDefault(id, $"Vigneto {id}"))).ToArray(),
-                componenti = principali.Select((t, i) => new { nome = t.Nome, colore = new[] { V, L, G, S }[i] }).ToArray(),
-                valori = vignetiRilevati.Select(id => principali.Select(t => R(t.PerVigneto.GetValueOrDefault(id), 1)).ToArray()).ToArray(),
-            },
+            // Un pannello per avversità con i nomi interi, a tutta larghezza (task #513: il grafico a colonne era piccolo e illeggibile).
+            ["sanitaVigneti"] = PannelliVigneti(vignetiRilevati.Select(id => nomi.GetValueOrDefault(id, $"Vigneto {id}")).ToList(),
+                "grappoli colpiti (%)", 0,
+                principali.Select((t, i) => (t.Nome, vignetiRilevati.Select(id => (double?)R(t.PerVigneto.GetValueOrDefault(id), 1)).ToArray(),
+                    new[] { V, L, G, S }[i])).ToList(), w: 1100, suffisso: "%"),
         };
         var riquadri = string.Join("\n", principali.Select(t =>
             $"      <div class=\"kpi\"><div class=\"sezione\">{H(t.Nome)}</div><div class=\"n\">{N(t.Diffusione, 1)}<small>%</small></div><div class=\"l\">grappoli colpiti</div><div class=\"c\">intensità {N(t.Intensita, 2)}%</div></div>"));
         var corpo = "  <div class=\"sezione\">Osservare · la sanità</div>\n  <h1>La sanità dei grappoli alla vendemmia</h1>\n" +
-            "  <div class=\"corpo\" style=\"margin-top:18px;flex-direction:column;gap:20px\">\n" +
-            $"    <div class=\"kpi-griglia\" style=\"grid-template-columns:repeat({Math.Max(1, principali.Count)},1fr)\">\n" + riquadri + "\n    </div>\n" +
-            $"    <div class=\"grafico\"><h3>Grappoli colpiti per vigneto, da agosto {annata}</h3><div class=\"g\" data-grafico=\"sanitaVigneti\"></div></div>\n  </div>";
+            // Riquadri a destra (task #513): sopra il grafico gli toglievano metà dell'altezza e le scritte diventavano minuscole.
+            "  <div class=\"corpo\" style=\"gap:36px;margin-top:14px\">\n" +
+            $"    <div class=\"grafico\" style=\"flex:1.7\"><h3>Grappoli colpiti per vigneto, da agosto {annata}</h3><div class=\"g\" data-grafico=\"sanitaVigneti\"></div></div>\n" +
+            "    <div class=\"kpi-griglia\" style=\"grid-template-columns:1fr;flex:.5;gap:14px\">\n" + riquadri + "\n    </div>\n  </div>";
         var fonte = $"Rilievi 4Grapes sui grappoli da agosto {annata}: massimo di ogni vigneto, media dei vigneti rilevati ({N(vignetiRilevati.Count)} nel grafico). Elaborazione Perleuve con Mappe";
         return new(43, Sezione(43, "slide", corpo, fonte,
             $"Lo stato dei grappoli all'arrivo in cantina: le quattro avversità con più grappoli colpiti. {NotaDiffusione} Il consulente aggiunge grandine, scottature e fitotossicità se servono, e la sanità complessiva del raccolto."),

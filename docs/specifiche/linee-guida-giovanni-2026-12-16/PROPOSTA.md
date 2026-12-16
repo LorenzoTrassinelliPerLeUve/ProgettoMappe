@@ -3,8 +3,8 @@
 Fonte: RIASSUNTO.md, trascrizione.txt, telefonata-15-12.md, prototipo-matrici-satta.html (il modello per le matrici).
 Regola di Giovanni: **prima la proposta, poi il codice**. Qui c'è cosa faremmo; si costruisce solo dopo il suo sì.
 
-**Bozza da cliccare** (dati inventati, non salva niente): anteprima → `/bozze/linee-guida-giovanni/`
-(https://prova-mappe.37-27-212-47.sslip.io/bozze/linee-guida-giovanni/). Cinque schede, una per pezzo (A–E).
+**Bozza da cliccare** (dati inventati, non salva niente): anteprima → `/bozze/linee-guida-giovanni/index.html`
+(https://prova-mappe.37-27-212-47.sslip.io/bozze/linee-guida-giovanni/index.html). Cinque schede, una per pezzo (A–E).
 
 ## Già corretto subito (errori segnalati da Giovanni, in rilascio)
 - Slide 23 «Vigoria negli anni»: ora è la **colonna impilata per classi e anni** (8 classi, colori della mappa, % dei vigneti

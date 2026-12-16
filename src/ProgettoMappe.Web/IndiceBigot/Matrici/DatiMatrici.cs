@@ -17,7 +17,7 @@ public static class DatiMatrici
     private static readonly CultureInfo It = CultureInfo.InvariantCulture;
 
     public static JsonObject Crea(IndiceBigotReportDto indice, int anno, CampoReportFineStagioneDto? campo, MeteoReportFineStagioneDto? meteo,
-        IReadOnlyList<VendemmiaCaricataDto>? vendemmie, DateTimeOffset? estratto)
+        IReadOnlyList<VendemmiaCaricataDto>? vendemmie, DateTimeOffset? estratto, ReportFineStagione2.ImpostazioniReport2? impostazioni = null)
     {
         var vigne = indice.Vigne.ToDictionary(v => v.Id, v => v.Nome);
         var vitigni = indice.Vitigni.ToDictionary(v => v.Id, v => v.Nome);
@@ -112,7 +112,9 @@ public static class DatiMatrici
             ["estratto"] = (estratto ?? indice.Snapshot ?? DateTimeOffset.UtcNow).ToString("yyyy-MM-ddTHH:mm", It),
             ["vigneti"] = elenco,
             ["meteoSettimane"] = MeteoSettimane(meteo, anno),
-            ["meteoFasi"] = new JsonArray(),
+            ["meteoFasi"] = MeteoFasi(meteo, anno,
+                impostazioni?.Periodo is { } p1 ? (p1.MeseA, p1.GiornoA) : (8, 30),
+                impostazioni?.Periodo2 is { } p2 ? (p2.MeseA, p2.GiornoA) : (9, 30)),
             ["morfologiaScala"] = new JsonObject
             {
                 ["6"] = "Molto spargolo", ["5"] = "Spargolo", ["4"] = "Medio spargolo", ["3"] = "Medio compatto", ["2"] = "Compatto", ["1"] = "Molto compatto",
@@ -190,6 +192,89 @@ public static class DatiMatrici
             danno.Add(new JsonArray(giorno.Key, Math.Round(Math.Min(100, perCausa.Values.Sum()), 2)));
         }
         return (stress, sfe, danno, cause);
+    }
+
+    private sealed record GiornoAzienda(DateOnly Data, double? Pioggia, double? TMin, double? TMed, double? TMax);
+
+    /// <summary>Il meteo giornaliero dell'azienda: media dei vigneti con serie storica (tutti se nessuno lo è), solo osservato.</summary>
+    private static List<GiornoAzienda> GiorniAzienda(MeteoReportFineStagioneDto meteo)
+    {
+        var storici = meteo.Vigneti.Where(v => v.DatiMeteoStorico).Select(v => v.Id).ToHashSet();
+        return meteo.Giorni.Where(g => !g.Previsione && (storici.Count == 0 || storici.Contains(g.IdVigneto)))
+            .GroupBy(g => g.Data)
+            .Select(g => new GiornoAzienda(g.Key, Media(g.Select(x => x.Precipitazione)), Media(g.Select(x => x.TemperaturaMin)),
+                Media(g.Select(x => x.TemperaturaMed ?? (x.TemperaturaMin + x.TemperaturaMax) / 2)), Media(g.Select(x => x.TemperaturaMax))))
+            .OrderBy(g => g.Data).ToList();
+    }
+
+    /// <summary>
+    /// Le tabelle per fase della scheda Meteo (come il «Commento meteo» di Giovanni): una riga per annata agraria con almeno il 95%
+    /// dei giorni della fase. Fasi a date fisse come lo script di Qlik (inverno 1/11–14/3, germogliamento–fioritura 15/3–31/5,
+    /// fioritura–invaiatura giugno-luglio), invaiatura–vendemmia dal 1/8 alla fine dei due periodi di confronto del report 2.0
+    /// (bianchi e rossi). Giorno senza pioggia = meno di 1 mm. L'indice di torridità del Commento meteo non c'è: la formula non è
+    /// nei documenti.
+    /// </summary>
+    public static JsonArray MeteoFasi(MeteoReportFineStagioneDto? meteo, int anno, (int Mese, int Giorno) fineBianchi, (int Mese, int Giorno) fineRossi)
+    {
+        var fasi = new JsonArray();
+        if (meteo is null || meteo.Giorni.Count == 0)
+            return fasi;
+        var giorni = GiorniAzienda(meteo).Where(g => g.Data.Year <= anno).ToList();
+        if (giorni.Count == 0)
+            return fasi;
+        var primo = giorni[0].Data.Year;
+        string[] stagione = ["T Min °C", "T Med °C", "T Max °C", "Escursione Termica °C", "Sommatoria Termica °C", "Precipitazione Cumulata mm",
+            "Giorni di Pioggia >2 mm", "Giorni di Pioggia >10 mm", "Giorni con T Max > 30 °C", "Giorni con T Max > 35 °C", "Max giorni consecutivi senza pioggia"];
+        string[] inverno = ["Sommatoria Termica Base 10", "T med", "Temperatura max", "Temperatura min", "Escursione termica", "Precipitazione cumulata",
+            "Giorni di Pioggia >=2 mm", "gg < 0°C", "gg < -2°C", "gg < -5°C", "Max Giorni consecutivi senza pioggia"];
+        var elenco = new (string K, string Titolo, bool Inverno, Func<int, (DateOnly Da, DateOnly A)> Date)[]
+        {
+            ("inverno", $"Inverno {anno - 1}-{anno}", true, a => (new DateOnly(a - 1, 11, 1), new DateOnly(a, 3, 14))),
+            ("germ-fior", "Germogliamento → fioritura (15/3–31/5)", false, a => (new DateOnly(a, 3, 15), new DateOnly(a, 5, 31))),
+            ("fior-inv", "Fioritura → invaiatura (giugno-luglio)", false, a => (new DateOnly(a, 6, 1), new DateOnly(a, 7, 31))),
+            ("inv-vend-b", $"Invaiatura → vendemmia, bianchi (1/8–{fineBianchi.Giorno}/{fineBianchi.Mese})", false,
+                a => (new DateOnly(a, 8, 1), new DateOnly(a, fineBianchi.Mese, Math.Min(fineBianchi.Giorno, DateTime.DaysInMonth(a, fineBianchi.Mese))))),
+            ("inv-vend-r", $"Invaiatura → vendemmia, rossi (1/8–{fineRossi.Giorno}/{fineRossi.Mese})", false,
+                a => (new DateOnly(a, 8, 1), new DateOnly(a, fineRossi.Mese, Math.Min(fineRossi.Giorno, DateTime.DaysInMonth(a, fineRossi.Mese))))),
+        };
+        foreach (var (k, titolo, inv, date) in elenco)
+        {
+            var righe = new JsonArray();
+            for (var a = anno; a >= primo; a--)
+            {
+                var (da, fino) = date(a);
+                if (fino < da)
+                    continue;
+                var mie = giorni.Where(g => g.Data >= da && g.Data <= fino).ToList();
+                if (mie.Count < 0.95 * (fino.DayNumber - da.DayNumber + 1))
+                    continue;
+                double? M(Func<GiornoAzienda, double?> f) => mie.Select(f).OfType<double>().DefaultIfEmpty(double.NaN).Average() is var x && !double.IsNaN(x) ? Math.Round(x, 2) : null;
+                int Conta(Func<GiornoAzienda, bool> f) => mie.Count(f);
+                var somma = Math.Round(mie.Sum(g => Math.Max(0, (g.TMed ?? 10) - 10)), 1);
+                var pioggia = Math.Round(mie.Sum(g => g.Pioggia ?? 0), 1);
+                var escursione = M(g => g.TMax - g.TMin);
+                int secchi = 0, piuLungo = 0;
+                foreach (var g in mie)
+                {
+                    secchi = (g.Pioggia ?? 0) < 1 ? secchi + 1 : 0;
+                    piuLungo = Math.Max(piuLungo, secchi);
+                }
+                JsonNode?[] valori = inv
+                    ? [somma, M(g => g.TMed), M(g => g.TMax), M(g => g.TMin), escursione, pioggia, Conta(g => g.Pioggia >= 2),
+                        Conta(g => g.TMin < 0), Conta(g => g.TMin < -2), Conta(g => g.TMin < -5), piuLungo]
+                    : [M(g => g.TMin), M(g => g.TMed), M(g => g.TMax), escursione, somma, pioggia, Conta(g => g.Pioggia > 2),
+                        Conta(g => g.Pioggia > 10), Conta(g => g.TMax > 30), Conta(g => g.TMax > 35), piuLungo];
+                righe.Add(new JsonArray([JsonValue.Create(a), .. valori]));
+            }
+            if (righe.Count > 0)
+                fasi.Add(new JsonObject
+                {
+                    ["k"] = k, ["titolo"] = titolo,
+                    ["colonne"] = new JsonArray((inv ? inverno : stagione).Select(c => (JsonNode)c).ToArray()),
+                    ["anni"] = righe,
+                });
+        }
+        return fasi;
     }
 
     private static double? Media(IEnumerable<decimal?> valori)

@@ -217,8 +217,14 @@ public static partial class SlideAutomatiche2
         return "";
     }
 
-    /// <summary>Slide 10: sei numeri dell'annata contro la media delle annate precedenti (i sei del report Soldera).</summary>
-    public static SlidePronta AnnataInNumeri(Clima c)
+    /// <summary>Chiave della seconda «annata in numeri» (secondo periodo di confronto, task #513) fra le slide automatiche.</summary>
+    public const int AnnataInNumeriSecondoPeriodo = 1010;
+
+    /// <summary>
+    /// Slide 10: sei numeri dell'annata contro la media delle annate precedenti (i sei del report Soldera). Con due periodi di
+    /// confronto (<paramref name="fineNelTitolo"/>) esce una volta per periodo e il titolo dice fino a quando.
+    /// </summary>
+    public static SlidePronta AnnataInNumeri(Clima c, bool fineNelTitolo = false)
     {
         var a = c.Corrente;
         double M(Func<AnnataClima, double> f) => c.Precedenti.Average(f);
@@ -234,7 +240,8 @@ public static partial class SlideAutomatiche2
             Kpi(N(a.Pioggia), "mm", $"di pioggia {c.PeriodoTesto}", $"media {N(M(x => x.Pioggia))} mm" + Posizione(c.Tutte, x => x.Pioggia, a, "la più alta", "la più bassa")),
             Kpi(N(a.PioggiaLugAgo), "mm", "di pioggia in luglio e agosto", $"media {N(M(x => x.PioggiaLugAgo))} mm"),
         };
-        var corpo = "  <div class=\"sezione\">Osservare · il clima</div>\n" + $"  <h1>L'annata {c.Annata} in numeri</h1>\n" +
+        var titolo = fineNelTitolo ? $"L'annata {c.Annata} in numeri, {c.PeriodoTesto}" : $"L'annata {c.Annata} in numeri";
+        var corpo = "  <div class=\"sezione\">Osservare · il clima</div>\n" + $"  <h1>{titolo}</h1>\n" +
             $"  <p class=\"sotto\">{(c.NomeStazione is { Length: > 0 } st ? $"Stazione {H(st)}" : "Meteo dei vigneti dell'azienda")}, {c.PeriodoTesto}: il {c.Annata} contro la media delle annate {c.Serie}.</p>\n" +
             "  <div class=\"corpo\" style=\"margin-top:24px\">\n    <div class=\"kpi-griglia\" style=\"grid-template-columns:repeat(3,1fr)\">\n" +
             string.Join("\n", kpi) + "\n    </div>\n  </div>";

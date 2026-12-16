@@ -374,8 +374,11 @@ cima) con i dati di `DatiMatrici` (snapshot indice + `/campo` + meteo del fine s
 nell'archivio #511 con parametri `matrice.*` (`MatriciArchivio`, `GET/POST api/indice-bigot/correzioni/matrici`): non sono i nove
 dell'indice, quindi non lo cambiano finché non si fa il passaggio «usa per l'indice». Sotto-vigneti (con rilievi o indice) nella
 pagina con id = −IdSubVigneto, «sub N» sul vigneto (unica aggiunta di Mappe alla v3, `TUTTI`/`S.aperti`); nell'archivio sul vigneto
-con parametro `matrice.s{IdSubVigneto}.…`. Mancano ancora: tabelle per fase del meteo (`meteoFasi` vuoto), irriguo, scottature con
-data, colonna AWC. Test `MatriciIndiceTests`.
+con parametro `matrice.s{IdSubVigneto}.…`. Scheda Meteo = `DatiMatrici.MeteoFasi` (fasi a date fisse come lo script di Qlik,
+invaiatura–vendemmia fino alla fine dei due periodi del report 2.0; niente indice di torridità: formula non nota). Mancano ancora:
+date delle fasi modificabili, irriguo, scottature con data, colonna AWC. Test `MatriciIndiceTests`.
+**Meteo a due periodi** (pezzo D): `ImpostazioniReport2.Periodo2` (`rfs2.impostazioni.periodo-2`, per azienda, nel Prepara) → la slide 10
+esce due volte, una per periodo (chiave `SlideAutomatiche2.AnnataInNumeriSecondoPeriodo` = 1010, messa subito dopo la 10 in `Crea`).
 **Vigneti estirpati** (task #509): lo snapshot dell'indice tiene `Vigneto.Estirpo` e l'anno dell'estirpo (`YEAR(DataEstirpo)`, poi
 `AnnoEstirpo`; `VignetoReportDto.Estirpato/AnnoEstirpo`; snapshot di prima senza le colonne = nessuno estirpato). Controllo dell'indice
 e report fine stagione 2.0 li tolgono **dall'anno dell'estirpo in poi** (decisione del proprietario 16/12: gli anni prima restano per

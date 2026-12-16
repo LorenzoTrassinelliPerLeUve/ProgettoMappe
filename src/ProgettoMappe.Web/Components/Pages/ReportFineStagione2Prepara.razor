@@ -120,6 +120,9 @@
             <label>Periodo di confronto (gg/mm-gg/mm)
                 <input @bind="_bozzaPeriodo" placeholder="@PeriodoClima.Predefinito.Codice" />
             </label>
+            <label>Secondo periodo di confronto, facoltativo (per esempio vendemmia dei rossi: 1/04-30/09)
+                <input @bind="_bozzaPeriodo2" placeholder="vuoto = un periodo solo" />
+            </label>
             <label>Prima annata della serie
                 <input @bind="_bozzaPrimaAnnata" placeholder="tutte" inputmode="numeric" />
             </label>
@@ -136,7 +139,7 @@
                 <input @bind="_bozzaStazione" placeholder="per esempio Stazione aziendale di Case Basse" />
             </label>
             <button class="pulsante" disabled="@(_occupato || _autore is null)" @onclick="SalvaClimaAsync">Salva il clima</button>
-            <p class="nota">Oggi: @imp.Periodo.Testo@(imp.PrimaAnnata is { } p ? $", dal {p}" : ""). Una stazione regionale (ARPA) non è
+            <p class="nota">Oggi: @imp.Periodo.Testo@(imp.Periodo2 is { } p2 ? $" e {p2.Testo} (la slide «L'annata in numeri» esce due volte)" : "")@(imp.PrimaAnnata is { } p ? $", dal {p}" : ""). Una stazione regionale (ARPA) non è
                 ancora nei dati di Mappe: per ora i suoi numeri si scrivono nel report con il tasto E.</p>
         </section>
 
@@ -241,6 +244,7 @@
     private bool _occupato;
     private bool _perTutteLeAnnate;
     private string? _bozzaPeriodo;
+    private string? _bozzaPeriodo2;
     private string? _bozzaPrimaAnnata;
     private string? _bozzaVigneto;
     private string? _bozzaStazione;
@@ -357,6 +361,7 @@
         }
         _impostazioni = await ReportFineStagione2.ImpostazioniAsync(Reportistica, id, AnnataScelta, Logger, CancellationToken.None);
         _bozzaPeriodo = _impostazioni.Periodo.Codice;
+        _bozzaPeriodo2 = _impostazioni.Periodo2?.Codice;
         _bozzaPrimaAnnata = _impostazioni.PrimaAnnata?.ToString(CultureInfo.InvariantCulture);
         _bozzaVigneto = _impostazioni.VignetoMeteo?.ToString(CultureInfo.InvariantCulture) ?? "";
         _bozzaStazione = _impostazioni.NomeStazione;
@@ -372,7 +377,12 @@
             _messaggio = "Periodo non valido: scrivilo come 1/04-30/08 (almeno 30 giorni, nello stesso anno).";
             return;
         }
-        if (!string.IsNullOrWhiteSpace(_bozzaPrimaAnnata) && !(int.TryParse(_bozzaPrimaAnnata, out var p) && p >= 1950 && p <= AnnoCorrente))
+        if (!string.IsNullOrWhiteSpace(_bozzaPeriodo2) && PeriodoClima.Leggi(_bozzaPeriodo2) is null)
+        {
+            _messaggio = "Secondo periodo non valido: scrivilo come 1/04-30/09, o lascialo vuoto.";
+            return;
+        }
+        if (!string.IsNullOrWhiteSpace(_bozzaPrimaAnnata) &&!(int.TryParse(_bozzaPrimaAnnata, out var p) && p >= 1950 && p <= AnnoCorrente))
         {
             _messaggio = "Prima annata non valida: un anno dal 1950 a oggi, o vuoto per tutte.";
             return;
@@ -380,6 +390,7 @@
         var voci = new (string Id, string Testo)[]
         {
             (ImpostazioniReport2.IdPeriodo, PeriodoClima.Leggi(_bozzaPeriodo)!.Codice),
+            (ImpostazioniReport2.IdPeriodo2, PeriodoClima.Leggi(_bozzaPeriodo2)?.Codice ?? ""),
             (ImpostazioniReport2.IdPrimaAnnata, _bozzaPrimaAnnata?.Trim() ?? ""),
             (ImpostazioniReport2.IdVignetoMeteo, _bozzaVigneto ?? ""),
             (ImpostazioniReport2.IdStazione, _bozzaStazione?.Trim() ?? ""),

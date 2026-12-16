@@ -60,6 +60,26 @@ public class MatriciIndiceTests
     }
 
     [Fact]
+    public void MeteoFasi_ComeIlCommentoMeteo()
+    {
+        // Ogni giorno 2024-2026: minima 12, massima 32 (media 22), pioggia 3 mm il lunedì, niente gli altri giorni.
+        var giorni = new List<GiornoMeteoReportDto>();
+        for (var d = new DateOnly(2023, 11, 1); d <= new DateOnly(2026, 10, 31); d = d.AddDays(1))
+            giorni.Add(new GiornoMeteoReportDto(1, d, false, d.DayOfWeek == DayOfWeek.Monday ? 3m : 0m, 12m, null, 32m));
+        var meteo = new MeteoReportFineStagioneDto([new VignetoMeteoReportDto(1, "V", 5, "Costa", true)], giorni, true);
+        var fasi = DatiMatrici.MeteoFasi(meteo, 2026, (8, 30), (9, 30));
+        Assert.Equal(["inverno", "germ-fior", "fior-inv", "inv-vend-b", "inv-vend-r"], fasi.Select(f => f!["k"]!.GetValue<string>()));
+        var fior = fasi[2]!;
+        var r2026 = fior["anni"]![0]!.AsArray();
+        Assert.Equal(2026, r2026[0]!.GetValue<int>());
+        Assert.Equal(22, r2026[2]!.GetValue<double>());          // T med
+        Assert.Equal(12 * 61, r2026[5]!.GetValue<double>());     // sommatoria termica giugno-luglio: (22 − 10) × 61 giorni
+        Assert.Equal(61, r2026[9]!.GetValue<int>());             // tutti i giorni con massima > 30
+        Assert.Equal(6, r2026[11]!.GetValue<int>());             // al massimo 6 giorni di fila senza pioggia (pioggia il lunedì)
+        Assert.Equal(3, fior["anni"]!.AsArray().Count);         // 2026, 2025, 2024
+    }
+
+    [Fact]
     public void Archivio_SottoVignetoSulVigneto()
     {
         var cella = new JsonObject { ["vid"] = -77, ["par"] = "sfe", ["col"] = "stagione", ["valore"] = 2.4, ["tipo"] = "man" };

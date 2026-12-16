@@ -422,7 +422,8 @@ app.MapGet("/indice-bigot/matrici", async (int azienda, int? anno, HttpContext c
         var campo = await api.GetCampoReportFineStagioneAsync(azienda, ct);
         var meteo = await api.GetMeteoReportFineStagioneAsync(azienda, ct);
         var vendemmie = (await reportistica.GetVendemmieCaricateAsync(azienda, annata, ct))?.Vendemmie;
-        var dati = ProgettoMappe.Web.IndiceBigot.Matrici.DatiMatrici.Crea(indice, annata, campo, meteo, vendemmie, indice.Snapshot);
+        var impostazioni = await ProgettoMappe.Web.ReportFineStagione2.ReportFineStagione2.ImpostazioniAsync(reportistica, azienda, annata, logger, ct);
+        var dati = ProgettoMappe.Web.IndiceBigot.Matrici.DatiMatrici.Crea(indice, annata, campo, meteo, vendemmie, indice.Snapshot, impostazioni);
         var html = ProgettoMappe.Web.IndiceBigot.Matrici.PaginaMatrici.Crea(dati, ProgettoMappe.Web.IndiceBigot.Matrici.MatriciArchivio.Iniziali(scelte),
             $"/indice-bigot/matrici/salva?azienda={azienda}&anno={annata}", $"/indice-bigot/controllo?azienda={azienda}&anno={annata}");
         return Results.Content(html, "text/html; charset=utf-8");

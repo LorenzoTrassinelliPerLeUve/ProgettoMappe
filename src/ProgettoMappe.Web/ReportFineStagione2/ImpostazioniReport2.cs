@@ -51,12 +51,17 @@ public sealed partial record PeriodoClima(int MeseDa, int GiornoDa, int MeseA, i
 ///   (<c>rfs2.slide.N</c>). Una slide senza scelta segue la proposta.</item>
 /// </list>
 /// </summary>
+/// <remarks>
+/// <see cref="Periodo2"/> (task #513, Giovanni 16/12: «almeno due date», es. vendemmia dei bianchi e dei rossi): secondo periodo di
+/// confronto, facoltativo, per azienda; con lui la slide 10 «L'annata in numeri» esce due volte, una per periodo.
+/// </remarks>
 public sealed record ImpostazioniReport2(PeriodoClima Periodo, int? PrimaAnnata, int? VignetoMeteo, string? NomeStazione,
-    IReadOnlyDictionary<int, bool> Slide)
+    IReadOnlyDictionary<int, bool> Slide, PeriodoClima? Periodo2 = null)
 {
     public const string Report = "rfs2";
     public const string EdizioneAzienda = "tutti";
     public const string IdPeriodo = "rfs2.impostazioni.periodo";
+    public const string IdPeriodo2 = "rfs2.impostazioni.periodo-2";
     public const string IdPrimaAnnata = "rfs2.impostazioni.prima-annata";
     public const string IdVignetoMeteo = "rfs2.impostazioni.vigneto-meteo";
     public const string IdStazione = "rfs2.impostazioni.stazione";
@@ -82,7 +87,7 @@ public sealed record ImpostazioniReport2(PeriodoClima Periodo, int? PrimaAnnata,
         return new(PeriodoClima.Leggi(Testo(IdPeriodo)) ?? PeriodoClima.Predefinito,
             Intero(IdPrimaAnnata) is >= 1950 and var p ? p : null,
             Intero(IdVignetoMeteo) is > 0 and var v ? v : null,
-            Testo(IdStazione), slide);
+            Testo(IdStazione), slide, PeriodoClima.Leggi(Testo(IdPeriodo2)));
     }
 
     /// <summary>Le slide del report: la proposta, più quelle mostrate, meno quelle nascoste.</summary>

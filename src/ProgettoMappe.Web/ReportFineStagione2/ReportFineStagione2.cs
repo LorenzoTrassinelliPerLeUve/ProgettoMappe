@@ -51,10 +51,16 @@ public static class ReportFineStagione2
             SlideAutomatiche2.EscaStorico(dati.Campo, dati.Annata, censimenti),
             SlideAutomatiche2.EscaVigneti(dati.Campo, dati.Annata, censimenti),
         };
+        // Secondo periodo di confronto (task #513): la stessa «annata in numeri» fino a un'altra data, subito dopo la prima.
+        var secondo = impostazioni?.Periodo2 is { } p2 && p2 != impostazioni.Periodo
+            ? SlideAutomatiche2.LeggiClima(dati.Meteo, dati.Annata, impostazioni with { Periodo = p2 })
+            : null;
         if (clima is not null)
-            pronte.AddRange([SlideAutomatiche2.AnnataInNumeri(clima), SlideAutomatiche2.AnnateABolle(clima), SlideAutomatiche2.GradiGiorno(clima),
+            pronte.AddRange([SlideAutomatiche2.AnnataInNumeri(clima, secondo is not null), SlideAutomatiche2.AnnateABolle(clima), SlideAutomatiche2.GradiGiorno(clima),
                 SlideAutomatiche2.MesePerMese(clima), SlideAutomatiche2.GiornateCalde(clima), SlideAutomatiche2.Giornaliero(clima, dati.Campo)]);
         var perNumero = pronte.OfType<SlidePronta>().ToDictionary(s => s.Numero);
+        if (clima is not null && secondo is not null)
+            perNumero[SlideAutomatiche2.AnnataInNumeriSecondoPeriodo] = SlideAutomatiche2.AnnataInNumeri(secondo, true);
         perNumero[81] = SlideAutomatiche2.Fonti(dati.Azienda, dati.Annata,
             perNumero.Values.OrderBy(s => s.Numero).Select(s => s.Fonte).OfType<string>());
         return perNumero;
@@ -86,6 +92,8 @@ public static class ReportFineStagione2
                     html.Add(pronta.Html);
                     foreach (var (chiave, valore) in pronta.Dati)
                         grafici[chiave] = valore;
+                    if (n == 10 && automatiche.TryGetValue(SlideAutomatiche2.AnnataInNumeriSecondoPeriodo, out var seconda))
+                        html.Add(seconda.Html);
                 }
                 continue;
             }

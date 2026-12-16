@@ -323,6 +323,27 @@ public class ReportFineStagione2Tests
     }
 
     [Fact]
+    public void Clima_DuePeriodi_AnnataInNumeriDueVolte()
+    {
+        // Task #513 (Giovanni 16/12): due periodi di confronto, es. bianchi al 30/08 e rossi al 30/09.
+        var dati = new DatiFineStagione("Cantina Prova", 2026, Meteo(2015, 2026), null, null);
+        var due = ImpostazioniReport2.Predefinite with { Periodo2 = new PeriodoClima(4, 1, 9, 30) };
+        var html = ReportFineStagione2.Crea(dati, [10], "", Adesso, null, due);
+        Assert.Contains("in numeri, dal 1 aprile al 30 agosto", html);
+        Assert.Contains("in numeri, dal 1 aprile al 30 settembre", html);
+        Assert.True(html.IndexOf("al 30 agosto</h1>", StringComparison.Ordinal) < html.IndexOf("al 30 settembre</h1>", StringComparison.Ordinal));
+        // Un periodo solo: titolo di prima, una slide.
+        var uno = ReportFineStagione2.Crea(dati, [10], "", Adesso, null, ImpostazioniReport2.Predefinite);
+        Assert.Contains("<h1>L'annata 2026 in numeri</h1>", uno);
+        Assert.DoesNotContain("30 settembre", uno);
+        // Il secondo periodo si legge dai commenti dell'azienda.
+        var azienda = new EdizioneReportDto("rfs2", 1, "tutti", "bozza", null, null, [],
+            [new CommentoReportDto(ImpostazioniReport2.IdPeriodo2, "it", "1/04-30/09", 1, "m", Adesso)], [], false);
+        Assert.Equal(new PeriodoClima(4, 1, 9, 30), ImpostazioniReport2.Da(azienda, null).Periodo2);
+        Assert.Null(ImpostazioniReport2.Da(null, null).Periodo2);
+    }
+
+    [Fact]
     public void Impostazioni_DalleScelteEDaiCommenti()
     {
         var ora = Adesso;

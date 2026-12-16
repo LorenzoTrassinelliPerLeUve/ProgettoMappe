@@ -151,7 +151,7 @@ public static class ReportFineStagione2
         var meteo = await api.GetMeteoReportFineStagioneAsync(azienda, ct);
         var campo = await api.GetCampoReportFineStagioneAsync(azienda, ct);
         // L'indice con le correzioni a mano del consulente (task #501, «Analisi e controllo dell'indice»).
-        var indice = await api.GetIndiceBigotCorrettoAsync(azienda, ct);
+        var indice = await api.GetIndiceBigotCorrettoAsync(azienda, annata, ct);
         var impostazioni = await ImpostazioniAsync(reportistica, azienda, annata, logger, ct);
         var censimenti = await CensimentiEsca.LeggiAsync(api, azienda, annata, ct);
         var difesa = await api.GetDifesaReportFineStagioneAsync(azienda, ct);

@@ -195,7 +195,7 @@ public class IndiceBigotReportTests
         {
             var dati = await new InMemoryFonteIndiceBigot().LeggiAsync(CancellationToken.None);
             var estirpato = dati.Vigneti[0].Id;
-            dati = dati with { Vigneti = dati.Vigneti.Select(v => v.Id == estirpato ? v with { Estirpato = true } : v).ToList() };
+            dati = dati with { Vigneti = dati.Vigneti.Select(v => v.Id == estirpato ? v with { Estirpato = true, AnnoEstirpo = 2026 } : v).ToList() };
             var percorso = Path.Combine(cartella.FullName, "indice.db");
             var snapshot = new SnapshotIndiceBigot(Options.Create(new IndiceBigotOptions { Database = percorso }), NullLogger<SnapshotIndiceBigot>.Instance);
             await snapshot.ScriviAsync(dati, DateTimeOffset.UtcNow, CancellationToken.None);
@@ -204,13 +204,16 @@ public class IndiceBigotReportTests
             var azienda = (await snapshot.AziendaAsync(idEnte, CancellationToken.None))!;
             Assert.True(azienda.Vigneti.Single(v => v.Id == estirpato).Estirpato);
             Assert.Single(azienda.Vigneti, v => v.Estirpato);
-            Assert.True(IndiceBigotReportController.Dto(idEnte, azienda).Vigneti.Single(v => v.Id == estirpato).Estirpato);
+            Assert.Equal(2026, azienda.Vigneti.Single(v => v.Id == estirpato).AnnoEstirpo);
+            var dto = IndiceBigotReportController.Dto(idEnte, azienda).Vigneti.Single(v => v.Id == estirpato);
+            Assert.True(dto.Estirpato);
+            Assert.Equal(2026, dto.AnnoEstirpo);
 
             await using (var connessione = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = percorso, Pooling = false }.ToString()))
             {
                 await connessione.OpenAsync();
                 await using var comando = connessione.CreateCommand();
-                comando.CommandText = "ALTER TABLE vigneto DROP COLUMN estirpato";
+                comando.CommandText = "ALTER TABLE vigneto DROP COLUMN estirpato; ALTER TABLE vigneto DROP COLUMN anno_estirpo";
                 await comando.ExecuteNonQueryAsync();
             }
             var vecchio = (await snapshot.AziendaAsync(idEnte, CancellationToken.None))!;

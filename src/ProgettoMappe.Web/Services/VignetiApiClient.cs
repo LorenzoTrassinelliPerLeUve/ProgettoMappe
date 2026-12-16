@@ -36,19 +36,20 @@ public class VignetiApiClient
 
     /// <summary>
     /// L'indice dell'azienda con le correzioni a mano del consulente applicate (task #501: lo usa il report fine stagione 2.0). Se le
-    /// correzioni non si leggono resta l'indice del database. Senza i vigneti estirpati (task #509).
+    /// correzioni non si leggono resta l'indice del database. Senza i vigneti estirpati dall'anno dell'estirpo in poi (task #509);
+    /// con <paramref name="annata"/> fuori anche dall'anagrafica quelli già estirpati quell'anno.
     /// </summary>
-    public async Task<IndiceBigotReportDto?> GetIndiceBigotCorrettoAsync(int aziendaId, CancellationToken ct = default)
+    public async Task<IndiceBigotReportDto?> GetIndiceBigotCorrettoAsync(int aziendaId, int? annata, CancellationToken ct = default)
     {
         if (await GetIndiceBigotReportAsync(aziendaId, ct) is not { } indice)
             return null;
         using var risposta = await _http.GetAsync($"api/aziende/{aziendaId}/indice-bigot/correzioni", ct);
         if (!risposta.IsSuccessStatusCode)
-            return ProgettoMappe.Web.IndiceBigot.ControlloIndice.SenzaEstirpati(indice);
+            return ProgettoMappe.Web.IndiceBigot.ControlloIndice.SenzaEstirpati(indice, annata);
         var correzioni = await risposta.Content.ReadFromJsonAsync<List<CorrezioneIndiceDto>>(ct) ?? [];
         // Prima le correzioni, poi via gli estirpati: anche le righe nate da una correzione su un vigneto estirpato.
         return ProgettoMappe.Web.IndiceBigot.ControlloIndice.SenzaEstirpati(
-            ProgettoMappe.Web.IndiceBigot.ControlloIndice.ConCorrezioni(indice, correzioni));
+            ProgettoMappe.Web.IndiceBigot.ControlloIndice.ConCorrezioni(indice, correzioni), annata);
     }
 
     /// <summary>Meteo giornaliero per vigneto del report fine stagione (task #201); null se fuori perimetro.</summary>

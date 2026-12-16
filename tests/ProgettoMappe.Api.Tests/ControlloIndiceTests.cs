@@ -285,30 +285,54 @@ public class ControlloIndiceTests(ITestOutputHelper uscita)
     [Fact]
     public void SenzaEstirpati_ToglieIlVignetoDaTuttoIlControllo()
     {
-        // Task #509: «Cabernet Sauvignon Pozzo» di Satta, estirpato, non deve comparire né contare.
+        // Task #509: «Cabernet Sauvignon Pozzo» di Satta, estirpato nel 2025, dal 2025 non deve comparire né contare.
         var righe = new List<RigaIndiceParametroDto>
         {
             Riga(1, "SFE", 2.4), Riga(1, "PRODUZIONE", 1.5),
             Riga(2, "SFE", 2.0), Riga(2, "PRODUZIONE", 1.0), Riga(2, "SFE", 2.0) with { IdSubVigneto = 20 },
+            Riga(2, "SFE", 2.0) with { Anno = 2026 },
             Riga(2, "SFE", 2.0) with { Anno = 2024 },
         };
         var indice = new IndiceBigotReportDto(true, DateTimeOffset.UtcNow, 7, "Satta",
             [new(10, "Vigna A"), new(11, "Vigna Pozzo")], [new(100, "Sangiovese"), new(101, "Cabernet Sauvignon")],
-            [new(1, "Sangiovese A", 10, 100, 1000, 2000), new(2, "Cabernet Sauvignon Pozzo", 11, 101, 1000, 2000, Estirpato: true)],
+            [new(1, "Sangiovese A", 10, 100, 1000, 2000),
+             new(2, "Cabernet Sauvignon Pozzo", 11, 101, 1000, 2000, Estirpato: true, AnnoEstirpo: 2025)],
             [new(20, "Sub Pozzo", 2)], righe);
 
-        var senza = ControlloIndice.SenzaEstirpati(indice);
+        var senza = ControlloIndice.SenzaEstirpati(indice, 2025);
 
-        Assert.Equal([2], ControlloIndice.Estirpati(indice));
+        Assert.Equal([2], ControlloIndice.Estirpati(indice, 2025));
         Assert.Equal([1], senza.Vigneti.Select(v => v.Id));
         Assert.Equal([10], senza.Vigne.Select(v => v.Id));
         Assert.Equal([100], senza.Vitigni.Select(v => v.Id));
         Assert.Empty(senza.Sottovigneti);
-        Assert.All(senza.Righe, r => Assert.Equal(1, r.IdVigneto));
+        // Dal 2025 in poi via; il 2024 resta per lo storico.
+        Assert.Equal([(1, 2025), (1, 2025), (2, 2024)], senza.Righe.Select(r => (r.IdVigneto, r.Anno)));
         var controllo = ControlloIndice.Vigneti(senza.Righe, 2025, [], senza.Vigneti.ToDictionary(v => v.Id, v => v.Nome));
         Assert.Equal([1], controllo.Select(v => v.IdVigneto));
         Assert.Equal(1, StatoControllo.Vigneti(controllo, []).Count);
-        Assert.Same(senza, ControlloIndice.SenzaEstirpati(senza)); // niente da togliere: lo stesso indice
+
+        // Nel 2024 il vigneto c'era ancora: resta in anagrafica e nel controllo.
+        Assert.Empty(ControlloIndice.Estirpati(indice, 2024));
+        var prima = ControlloIndice.SenzaEstirpati(indice, 2024);
+        Assert.Equal([1, 2], prima.Vigneti.Select(v => v.Id));
+        Assert.Single(prima.Sottovigneti);
+        Assert.Equal([2], ControlloIndice.Vigneti(prima.Righe, 2024, [], prima.Vigneti.ToDictionary(v => v.Id, v => v.Nome))
+            .Select(v => v.IdVigneto));
+
+        var senzaEstirpi = indice with { Vigneti = [indice.Vigneti[0]] };
+        Assert.Same(senzaEstirpi, ControlloIndice.SenzaEstirpati(senzaEstirpi, 2025)); // niente da togliere: lo stesso indice
+    }
+
+    [Fact]
+    public void EstirpatoNel_DallAnnoDellEstirpo_SenzaAnnoSempre()
+    {
+        var conAnno = new VignetoReportDto(1, "V", null, null, null, null, Estirpato: true, AnnoEstirpo: 2026);
+        Assert.False(ControlloIndice.EstirpatoNel(conAnno, 2025));
+        Assert.True(ControlloIndice.EstirpatoNel(conAnno, 2026));
+        Assert.True(ControlloIndice.EstirpatoNel(conAnno, 2027));
+        Assert.True(ControlloIndice.EstirpatoNel(conAnno with { AnnoEstirpo = null }, 2010));
+        Assert.False(ControlloIndice.EstirpatoNel(conAnno with { Estirpato = false }, 2026));
     }
 
     [Fact]
@@ -321,7 +345,7 @@ public class ControlloIndiceTests(ITestOutputHelper uscita)
         var corretto = ControlloIndice.ConCorrezioni(indice, [new(7, 2, 2025, "AMPELOPATIE", 100, "", 1, "", DateTimeOffset.UtcNow)]);
         Assert.Contains(corretto.Righe, r => r.IdVigneto == 2 && r.IdParametro == "AMPELOPATIE");
 
-        Assert.All(ControlloIndice.SenzaEstirpati(corretto).Righe, r => Assert.Equal(1, r.IdVigneto));
+        Assert.All(ControlloIndice.SenzaEstirpati(corretto, 2025).Righe, r => Assert.Equal(1, r.IdVigneto));
     }
 
     [Fact]

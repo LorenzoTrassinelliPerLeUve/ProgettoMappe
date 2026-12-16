@@ -692,9 +692,11 @@
         {
             _aziende ??= (await AziendeApiClient.GetAziendeAsync()).OrderBy(a => a.Nome).ToList();
             _report = Azienda is { } id ? await VignetiApiClient.GetIndiceBigotReportAsync(id) : null;
-            // I vigneti estirpati non si controllano (task #509): fuori da tabella, conteggi, avvisi e riquadri.
-            _estirpati = _report is { } letto ? ControlloIndice.Estirpati(letto) : [];
-            _report = _report is { } tutto ? ControlloIndice.SenzaEstirpati(tutto) : null;
+            // I vigneti estirpati non si controllano dall'anno dell'estirpo in poi (task #509): fuori da tabella, conteggi, avvisi e
+            // riquadri; negli anni prima restano per lo storico. L'anno si sceglie sull'indice intero.
+            var anno = AnnoScelto;
+            _estirpati = _report is { } letto ? ControlloIndice.Estirpati(letto, anno) : [];
+            _report = _report is { } tutto ? ControlloIndice.SenzaEstirpati(tutto, anno) : null;
             _campo = null;
             if (Azienda is { } az && _report is { Righe.Count: > 0 })
             {

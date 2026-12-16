@@ -61,13 +61,13 @@ public sealed class FourGrapesFonteIndiceBigot : IFonteIndiceBigot
                 : null, ct);
         var vigneti = await LeggiAsync(connessione, "dbo.Vigneto", """
             SELECT IdVigneto, NomeVigneto, Vigna_IdVigna, Vitigno_idVitigno, Superficie, AnnoImpianto,
-                   ISNULL(CAST(Estirpo AS int), 0) AS Estirpo
+                   ISNULL(CAST(Estirpo AS int), 0) AS Estirpo, COALESCE(YEAR(DataEstirpo), AnnoEstirpo) AS AnnoEstirpo
             FROM dbo.Vigneto WHERE IdVigneto > 0
             """,
             r => r.Intero("IdVigneto") is { } id
                 ? new VignetoIndice(id, r.Testo("NomeVigneto")?.Trim() is { Length: > 0 } n ? n : $"Vigneto {id}",
                     r.Intero("Vigna_IdVigna"), r.Intero("Vitigno_idVitigno"), r.Reale("Superficie"), r.Intero("AnnoImpianto"),
-                    r.Intero("Estirpo") == 1)
+                    r.Intero("Estirpo") == 1, r.Intero("AnnoEstirpo"))
                 : null, ct);
         var sottovigneti = await LeggiAsync(connessione, "dbo.V_SubVigneto",
             "SELECT IdSubVigneto, Nome, IdVigneto FROM dbo.V_SubVigneto",

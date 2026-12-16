@@ -152,36 +152,44 @@ public static class ControlloIndice
     }
 
     /// <summary>
-    /// L'indice con le correzioni applicate (task #501: il report fine stagione 2.0 usa l'indice corretto). Per ogni parametro corretto
-    /// di un vigneto la riga della vista si sostituisce (o si aggiunge) con il valore corretto e il punteggio dell'equazione, comprese le
-    /// SFE/kg ricalcolate; Min/Max/Avg/Valore = il valore corretto, così le pagine che leggono una colonna o l'altra vedono lo stesso
-    /// numero. Le righe dei sottovigneti non cambiano.
+    /// L'indice senza i vigneti estirpati (<c>Vigneto.Estirpo = 1</c>, task #509) **dall'anno dell'estirpo in poi** (decisione del
+    /// proprietario, 16/12: gli anni prima restano per lo storico). Via le righe di quegli anni; con <paramref name="anno"/> anche
+    /// vigneto, sottovigneti, vigne e vitigni rimasti vuoti dall'anagrafica, se in quell'anno è già estirpato. Lo usano il controllo
+    /// dell'indice e il report fine stagione 2.0; il report Indice Bigot no (Qlik carica la tabella Vigneto intera).
     /// </summary>
-    /// <summary>
-    /// L'indice senza i vigneti estirpati (<c>Vigneto.Estirpo = 1</c>, task #509), come il resto di Mappe: via anagrafica,
-    /// sottovigneti, righe di ogni anno, e vigne e vitigni rimasti senza vigneti. Lo usano il controllo dell'indice e il
-    /// report fine stagione 2.0; il report Indice Bigot no (Qlik carica la tabella Vigneto intera).
-    /// </summary>
-    public static IndiceBigotReportDto SenzaEstirpati(IndiceBigotReportDto indice)
+    public static IndiceBigotReportDto SenzaEstirpati(IndiceBigotReportDto indice, int? anno)
     {
-        var estirpati = Estirpati(indice);
-        if (estirpati.Count == 0)
+        var estirpi = indice.Vigneti.Where(v => v.Estirpato).ToDictionary(v => v.Id);
+        if (estirpi.Count == 0)
             return indice;
-        var vigneti = indice.Vigneti.Where(v => !estirpati.Contains(v.Id)).ToList();
+        var fuori = anno is { } a ? Estirpati(indice, a) : [];
+        var vigneti = indice.Vigneti.Where(v => !fuori.Contains(v.Id)).ToList();
         return indice with
         {
             Vigne = indice.Vigne.Where(g => vigneti.Any(v => v.IdVigna == g.Id)).ToList(),
             Vitigni = indice.Vitigni.Where(t => vigneti.Any(v => v.IdVitigno == t.Id)).ToList(),
             Vigneti = vigneti,
-            Sottovigneti = indice.Sottovigneti.Where(s => !estirpati.Contains(s.IdVigneto)).ToList(),
-            Righe = indice.Righe.Where(r => !estirpati.Contains(r.IdVigneto)).ToList(),
+            Sottovigneti = indice.Sottovigneti.Where(s => !fuori.Contains(s.IdVigneto)).ToList(),
+            Righe = indice.Righe.Where(r => !(estirpi.TryGetValue(r.IdVigneto, out var v) && EstirpatoNel(v, r.Anno))).ToList(),
         };
     }
 
-    /// <summary>Gli IdVigneto estirpati dell'indice (<see cref="VignetoReportDto.Estirpato"/>).</summary>
-    public static HashSet<int> Estirpati(IndiceBigotReportDto indice) =>
-        indice.Vigneti.Where(v => v.Estirpato).Select(v => v.Id).ToHashSet();
+    /// <summary>Gli IdVigneto già estirpati nell'<paramref name="anno"/> (<see cref="EstirpatoNel"/>).</summary>
+    public static HashSet<int> Estirpati(IndiceBigotReportDto indice, int anno) =>
+        indice.Vigneti.Where(v => EstirpatoNel(v, anno)).Select(v => v.Id).ToHashSet();
 
+    /// <summary>
+    /// Estirpato nell'anno: dall'anno di <c>DataEstirpo</c> (o <c>AnnoEstirpo</c>) in poi; senza anno noto, in tutti gli anni.
+    /// </summary>
+    public static bool EstirpatoNel(VignetoReportDto vigneto, int anno) =>
+        vigneto.Estirpato && (vigneto.AnnoEstirpo is not { } da || anno >= da);
+
+    /// <summary>
+    /// L'indice con le correzioni applicate (task #501: il report fine stagione 2.0 usa l'indice corretto). Per ogni parametro corretto
+    /// di un vigneto la riga della vista si sostituisce (o si aggiunge) con il valore corretto e il punteggio dell'equazione, comprese le
+    /// SFE/kg ricalcolate; Min/Max/Avg/Valore = il valore corretto, così le pagine che leggono una colonna o l'altra vedono lo stesso
+    /// numero. Le righe dei sottovigneti non cambiano.
+    /// </summary>
     public static IndiceBigotReportDto ConCorrezioni(IndiceBigotReportDto indice, IReadOnlyCollection<CorrezioneIndiceDto> correzioni)
     {
         var valide = correzioni.Where(c => c.Valore is not null).ToList();

@@ -247,7 +247,7 @@
         {
             var meteo = await VignetiApiClient.GetMeteoReportFineStagioneAsync(id);
             var campo = await VignetiApiClient.GetCampoReportFineStagioneAsync(id);
-            var indice = await VignetiApiClient.GetIndiceBigotCorrettoAsync(id);
+            var indice = await VignetiApiClient.GetIndiceBigotCorrettoAsync(id, AnnataScelta);
             _vignetiMeteo = (meteo?.Vigneti ?? []).Where(v => meteo!.Giorni.Any(g => g.IdVigneto == v.Id)).OrderByDescending(v => v.DatiMeteoStorico)
                 .ThenBy(v => v.Nome).ToList();
             await LeggiImpostazioniAsync(id);

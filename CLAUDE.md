@@ -360,9 +360,11 @@ usa l'indice corretto (`VignetiApiClient.GetIndiceBigotCorrettoAsync` → `Contr
 UX rifatta (task #505, `docs/specifiche/controllo-indice/ux/`): passi Controlla → Correggi → Pubblica, riquadri che filtrano (`vedi=`),
 tabella per gravità e avvisi spiegati con «cosa fare» in `Web/IndiceBigot/StatoControllo` (una correzione a mano su un parametro
 dell'avviso lo sistema), dettaglio del vigneto in un pannello laterale (`vigneto=`) con i 9 parametri a schede. Test `StatoControlloTests`.
-**Vigneti estirpati** (task #509): lo snapshot dell'indice tiene `Vigneto.Estirpo` (`VignetoReportDto.Estirpato`; snapshot di prima
-senza la colonna = nessuno estirpato). Controllo dell'indice e report fine stagione 2.0 li tolgono del tutto con
-`ControlloIndice.SenzaEstirpati` (anche correzioni e vendemmie caricate); il report Indice Bigot no (Qlik carica Vigneto intera).
+**Vigneti estirpati** (task #509): lo snapshot dell'indice tiene `Vigneto.Estirpo` e l'anno dell'estirpo (`YEAR(DataEstirpo)`, poi
+`AnnoEstirpo`; `VignetoReportDto.Estirpato/AnnoEstirpo`; snapshot di prima senza le colonne = nessuno estirpato). Controllo dell'indice
+e report fine stagione 2.0 li tolgono **dall'anno dell'estirpo in poi** (decisione del proprietario 16/12: gli anni prima restano per
+lo storico; anno ignoto = sempre) con `ControlloIndice.SenzaEstirpati(indice, anno)` (anche correzioni e vendemmie caricate); il
+report Indice Bigot no (Qlik carica Vigneto intera).
 
 **Report analisi del suolo** (task #317, rifà l'app Qlik «ANALISI TERRENI - REPORT - NEW» e l'automazione
 PPT_REPORT_ANALISI_DEL_TERRENO; specifica in `docs/specifiche/report-analisi-suolo/`: `struttura.md`, `regole-dati.md`).

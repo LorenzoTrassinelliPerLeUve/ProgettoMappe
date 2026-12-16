@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<!-- Mappe, task #513: la versione 9 del prototipo a matrici di Giovanni (docs/specifiche/linee-guida-giovanni-2026-12-16), con i
+<!-- Mappe, task #513: la versione 10 del prototipo a matrici di Giovanni (docs/specifiche/linee-guida-giovanni-2026-12-16), con i
      dati di Mappe al posto di __DATI__ e le correzioni nell'archivio provvisorio (#511) al posto del salvataggio di claude.ai.
      Cambiato rispetto al prototipo solo: titoli con l'azienda, niente caratteri da Google (nessun CDN in Mappe), chiavi del browser
      (satta-* → matrici-*). Per aggiornarlo: copiare il prototipo nuovo e rifare queste modifiche. -->
@@ -266,10 +266,13 @@ const sanitaPre = v => { const ds = daSub(v, x => sanitaPre(x), x => Math.round(
 //   la quota scartata (100 − x) va riaggiunta alla produzione: l'indice usa l'uva prodotta, non quella arrivata in cantina;
 // - pulizia del danno %: quanto del danno rilevato in pre-vendemmia è stato tolto (Giovanni: sanità 80, pulizia 90% → 98).
 //   Se c'è stata una selezione e non è scritta, si assume pulizia completa (100%).
-const uvaSana = v => riga(v.id).uvaSana ?? v.selMatteo ?? null;
-const uvaSanaDa = v => riga(v.id).uvaSana != null ? 'consulente' : v.selMatteo != null ? 'Excel dell\'azienda' : null;
-const pulizia = v => riga(v.id).pulizia ?? (uvaSana(v) != null && uvaSana(v) < 100 ? 100 : 0);
-const selezione = v => uvaSana(v) != null ? 100 - uvaSana(v) : 0; // % del raccolto scartata
+// Colonne (decisione del proprietario 16/12 17:21): «Selezione sanitaria uve %» (100 = tolte tutte le malattie → solo sanità, campo
+// pulizia) e «Pulizia quantitativa del danno %» = quota di uva scartata (0 = nessuna riduzione → solo produzione, campo scarto).
+// Il dato di Matteo (uva sana in cantina 70%) diventa scarto 30%; i documenti vecchi con uvaSana si leggono allo stesso modo.
+const scartoDa = v => riga(v.id).scarto != null || riga(v.id).uvaSana != null ? 'consulente' : v.selMatteo != null ? 'Excel dell\'azienda' : null;
+const selezione = v => { const r = riga(v.id); return r.scarto != null ? r.scarto : r.uvaSana != null ? 100 - r.uvaSana : v.selMatteo != null ? 100 - v.selMatteo : 0; }; // % del raccolto scartata
+const uvaSana = v => 100 - selezione(v); const uvaSanaDa = scartoDa;
+const pulizia = v => riga(v.id).pulizia ?? (selezione(v) > 0 ? 100 : 0);
 const sanitaIndice = v => { const ds = daSub(v, x => sanitaIndice(x), x => Math.round(x * 10) / 10); if (ds) return ds.val; const s = sanitaPre(v); if (s == null) return null; return 100 - (100 - s) * (1 - pulizia(v) / 100); };
 const quotaATerra = v => selezione(v) / 100;
 
@@ -280,7 +283,7 @@ function produzione(v) {
   if (base == null) { const st = v.stima?.kgVite ?? stimaPianta(v); if (r.kgForzato != null) return { base: null, finale: r.kgForzato, passi: [`forzato a mano: ${fmt(r.kgForzato)}`] }; return st != null ? { base: null, finale: st, stimata: true, passi: [`${fmt(st)} kg/vite STIMATI in pianta (grappoli × peso medio del grappolo, meno il danno): nessuna pesata in cantina registrata. È quello che usa il 4Grapes.`] } : { base: null, finale: null, passi: [] }; }
   let k = base; const passi = [`${fmt(base)} kg/vite in cantina${v.vend?.fonte === 'vigneto' ? ' (dato del vigneto: nessuna pesata del sotto-vigneto)' : v.vend?.fonte === 'sub' ? ' (pesata del sotto-vigneto)' : ''}`];
   if (mac) { k = k * (1 + mac / 100); passi.push(`+${mac}% vendemmia a macchina → ${fmt(k)}`); }
-  if (q > 0.001 && q < 1) { k = k / (1 - q); passi.push(`${fmt(selezione(v), 0)}% scartato in vendemmia (uva sana in cantina ${fmt(uvaSana(v), 0)}%, dato ${uvaSanaDa(v)}) → ${fmt(k)}`); }
+  if (q > 0.001 && q < 1) { k = k / (1 - q); passi.push(`${fmt(selezione(v), 0)}% di uva scartata in vendemmia (pulizia quantitativa, dato ${scartoDa(v)}) → ${fmt(k)}`); }
   if (r.kgForzato != null) { passi.push(`forzato a mano: ${fmt(r.kgForzato)}`); k = r.kgForzato; }
   return { base, finale: k, passi };
 }
@@ -377,7 +380,7 @@ function bottoneConferma(k, testo) {
 
 function vInsieme() {
   const tot = V.length, conP = V.filter(v => problemi(v).length).length;
-  const ncorr = Object.keys(S.corr).length + Object.values(S.righe).filter(r => r.uvaSana != null || r.pulizia != null || r.macchina || r.kgForzato != null).length;
+  const ncorr = Object.keys(S.corr).length + Object.values(S.righe).filter(r => r.scarto != null || r.uvaSana != null || r.pulizia != null || r.macchina || r.kgForzato != null).length;
   const cols = ['Vendemmia', 'Stress idrico', 'Sanità', 'Produzione', 'Vigoria', 'SFE', 'Morfologia'];
   const stato = v => {
     const p = problemi(v).map(x => x[1]);
@@ -428,13 +431,13 @@ function vSanita() {
       const tip = o ? g + ': ' + Object.entries(o).map(([k, x]) => `${k} intensità ${fmt(inten(x), 1)}%${Array.isArray(x) ? ', diffusione ' + fmt(x[1], 0) + '%' : ''}${CAUSE_IDX.includes(k) ? '' : ' (non entra nell\'indice)'}`).join('; ') : 'nessun rilievo';
       return `<td class="${i === 0 ? 'ora' : ''}"><div class="c ${sn == null ? 'vuota' : ''}" style="${colS(sn)};cursor:default" title="${esc(tip)}">${sn == null ? '·' : fmt(sn, 0)}</div></td>`; }).join('')}
       <td class="num">${pre != null ? fmt(pre, 1) + '%' : '—'}${(() => { const db = v.anni?.[String(D.anno)]?.AMPELOPATIE; if (db == null || pre == null) return ''; const sdb = 100 - db; return Math.abs(sdb - pre) > 0.05 ? ` <span class="pill w" title="${esc('nel database (Excel dell\'11/12): ' + fmt(sdb, 1) + '%. Diverso perché hai cambiato le cause scelte o per i sotto-vigneti')}">DB ${fmt(sdb, 0)}</span>` : ' <span class="pill ok" title="uguale al database e all\'Excel dell\'11/12">= DB</span>'; })()}</td>
-      <td title="${esc(uvaSanaDa(v) ? 'dato: ' + uvaSanaDa(v) : 'nessun dato')}"><input class="n" type="number" min="0" max="100" step="5" data-uva="${v.id}" value="${uvaSana(v) ?? ''}" placeholder="—" aria-label="Uva sana in cantina per ${esc(v.nome)}">${uvaSanaDa(v) === 'Excel dell\'azienda' ? ' <span class="pill ia" style="font-size:10px">Matteo</span>' : ''}${incoer ? ` <span class="pill w" title="${esc(`scartato ${fmt(sc, 0)}% ma il danno rilevato in pre-vendemmia era ${fmt(100 - pre, 1)}%: mancano rilievi (scottature, disidratazione?) o lo scarto ha altri motivi`)}">non torna</span>` : ''}</td>
-      <td><input class="n" type="number" min="0" max="100" step="5" data-selez="${v.id}" value="${riga_(v.id).pulizia ?? ''}" placeholder="${pulizia(v)}" aria-label="Pulizia del danno per ${esc(v.nome)}"></td>
+      <td><input class="n" type="number" min="0" max="100" step="5" data-selez="${v.id}" value="${riga_(v.id).pulizia ?? ''}" placeholder="${pulizia(v)}" aria-label="Selezione sanitaria uve per ${esc(v.nome)}"></td>
+      <td title="${esc(scartoDa(v) ? 'dato: ' + scartoDa(v) : 'nessun dato')}"><input class="n" type="number" min="0" max="100" step="5" data-scarto="${v.id}" value="${scartoDa(v) ? fmt(selezione(v), 0) : ''}" placeholder="0" aria-label="Pulizia quantitativa del danno per ${esc(v.nome)}">${scartoDa(v) === 'Excel dell\'azienda' ? ' <span class="pill ia" style="font-size:10px">Matteo</span>' : ''}${incoer ? ` <span class="pill w" title="${esc(`scartato ${fmt(sc, 0)}% ma il danno rilevato in pre-vendemmia era ${fmt(100 - pre, 1)}%: mancano rilievi (scottature, disidratazione?) o lo scarto ha altri motivi`)}">non torna</span>` : ''}</td>
       <td class="num fin">${fin != null ? fmt(fin, 1) + '%' : '—'}</td></tr>`; };
-  return `<div class="spiega"><b>Sanità del grappolo</b>, con la stessa regola del 4Grapes e dell'Excel dell'11/12: per ogni causa si prende l'<b>intensità</b> più alta rilevata nell'anno sul grappolo, si sommano le cause scelte, e la sanità è 100 − quella somma (tetto 100). Le 5 cause che entrano nell'indice sono già scelte (oidio, fitotossicità, scottatura, botrite, marciume acido); le altre (tignole, peronospora…) si possono aggiungere per vedere, ma non entrano nell'indice. Nelle celle per data: 100 − intensità di quel giorno; passa sopra per intensità e diffusione causa per causa. «= DB» vuol dire che il pre-vendemmia coincide con il database. Anni prima in corsivo. Poi la vendemmia: <b>Uva sana in cantina %</b> dichiarata dal produttore (Excel di Matteo 11/12: «70% = in cantina il 70% sano, il 30% scartato»), riaggiunta alla produzione; <b>Pulizia del danno %</b> = quanto del danno di pre-vendemmia è stato tolto (80 → pulizia 90% → 98). «non torna» = lo scarto è più grande del danno rilevato.</div>
+  return `<div class="spiega"><b>Sanità del grappolo</b>, con la stessa regola del 4Grapes e dell'Excel dell'11/12: per ogni causa si prende l'<b>intensità</b> più alta rilevata nell'anno sul grappolo, si sommano le cause scelte, e la sanità è 100 − quella somma (tetto 100). Le 5 cause che entrano nell'indice sono già scelte (oidio, fitotossicità, scottatura, botrite, marciume acido); le altre (tignole, peronospora…) si possono aggiungere per vedere, ma non entrano nell'indice. Nelle celle per data: 100 − intensità di quel giorno; passa sopra per intensità e diffusione causa per causa. «= DB» vuol dire che il pre-vendemmia coincide con il database. Anni prima in corsivo. Poi la vendemmia, con due numeri separati: <b>Selezione sanitaria uve %</b> = quanto delle malattie è stato tolto (100 = tutte): tocca solo la sanità (80 → selezione 90% → 98); se c'è stato scarto e resta vuota vale 100. <b>Pulizia quantitativa del danno %</b> = quota di uva lasciata a terra (0 = nessuna riduzione): tocca solo la produzione, che sale di quella quota; già compilata dall'Excel di Matteo (uva sana in cantina 70% → scarto 30%). «non torna» = lo scarto è più grande del danno rilevato.</div>
   <div class="bar"><b style="font-size:14px">Cause:</b><div class="chips">${CAUSE.map(c => `<button data-causa="${esc(c)}" aria-pressed="${causeOn().has(c)}" title="${CAUSE_IDX.includes(c) ? 'entra nell\'indice' : 'NON entra nell\'indice: solo per vedere'}">${esc(c)}${CAUSE_IDX.includes(c) ? '' : ' ·'}</button>`).join('')}</div><button class="b" id="causeTutte">Quelle dell'indice</button><button class="b" id="causeTutteTutte">Tutte</button><button class="b" id="causeScott">Solo scottature</button></div>
-  ${barraComune(`<label class="chk">Pulizia <input class="n" id="selTutti" type="number" min="0" max="100" step="5" value="90">%</label><button class="b" id="applicaSel">Applica ai selezionati</button>`)}
-  <div class="wrap"><table class="m ${S.compatta ? 'compatta' : ''}"><thead><tr><th class="v">Vigneto</th>${AP.map(a => `<th class="prima">${a}</th>`).join('')}${date.map((w, i) => `<th class="wk ${i === 0 ? 'ora' : ''}">${etW(w)}</th>`).join('')}<th title="100 − somma, per le cause scelte, dell'intensità più alta rilevata nell'anno (regola del 4Grapes)">Stagione (regola 4g)</th><th title="dichiarata dal produttore: quanta dell'uva arrivata in cantina era sana; il resto è stato scartato in vigna">Uva sana in cantina %</th><th title="quanto del danno rilevato in pre-vendemmia è stato tolto con la selezione">Pulizia del danno %</th><th title="sanità che entra nell'indice">Entra nell'indice</th></tr></thead><tbody>
+  ${barraComune(`<label class="chk">Selezione sanitaria <input class="n" id="selTutti" type="number" min="0" max="100" step="5" value="90">%</label><button class="b" id="applicaSel">Applica ai selezionati</button>`)}
+  <div class="wrap"><table class="m ${S.compatta ? 'compatta' : ''}"><thead><tr><th class="v">Vigneto</th>${AP.map(a => `<th class="prima">${a}</th>`).join('')}${date.map((w, i) => `<th class="wk ${i === 0 ? 'ora' : ''}">${etW(w)}</th>`).join('')}<th title="100 − somma, per le cause scelte, dell'intensità più alta rilevata nell'anno (regola del 4Grapes)">Stagione (regola 4g)</th><th title="quanto delle malattie è stato tolto con la selezione (100 = tutte): tocca solo la sanità">Selezione sanitaria uve %</th><th title="quota di uva lasciata a terra (0 = nessuna riduzione di produzione): tocca solo la produzione">Pulizia quantitativa del danno %</th><th title="sanità che entra nell'indice">Entra nell'indice</th></tr></thead><tbody>
   ${righeVigna(riga, AP.length + date.length + 5)}
   </tbody></table></div>${bottoneConferma('sanita', 'Ho controllato la sanità: usala per l\'indice')}`;
 }
@@ -469,7 +472,7 @@ function vProduzione() {
   <th title="data di vendemmia registrata">Vendemmia</th>
   <th title="fallanze dall'ultimo rilievo: verde se del ${D.anno}, rosso se più vecchio">Fallanze</th>
   ${mOn ? '<th title="vendemmia fatta con la vendemmiatrice">A macchina</th><th title="uva lasciata in vigna dalla vendemmiatrice, circa 10% (fino a 15-18%)">Perdita %</th>' : ''}
-  <th title="dichiarato dal produttore: 100 − uva sana in cantina (scheda Sanità)">Scartato in vendemmia</th>
+  <th title="pulizia quantitativa del danno (scheda Sanità): quota di uva lasciata a terra">Scartato in vendemmia</th>
   <th title="produzione per vite che entra nell'indice: uva prodotta in vigna">In pianta kg/vite</th><th style="text-align:left">Cronaca</th><th title="spunta quando la riga è giusta">Certificato</th></tr></thead><tbody>
   ${righeVigna(riga, n)}
   </tbody></table></div>${bottoneConferma('produzione', 'Ho controllato le produzioni: usale per l\'indice')}`;
@@ -560,7 +563,7 @@ function vConferma() {
   const ordP = { stress: 1, sfe: 2, VIGORIA: 3, MORFOLOGIA: 4 }; const el = Object.values(S.corr).sort((a, b) => (ordP[a.par] || 9) - (ordP[b.par] || 9) || (a.tipo === 'ia') - (b.tipo === 'ia') || String(a.vid).localeCompare(String(b.vid)));
   const nome = (id, sub) => { const e = ENT(sub ? `${id}-${sub}` : id); return e ? (e.parent ? `${e.parent.nome} › ${e.nome}` : e.nome) : id; };
   const lab = { stress: 'Stress idrico', sfe: 'SFE', VIGORIA: 'Vigoria', MORFOLOGIA: 'Morfologia' };
-  const righe = Object.values(S.righe).filter(r => r.uvaSana != null || r.pulizia != null || r.macchina || r.kgForzato != null || r.certificato);
+  const righe = Object.values(S.righe).filter(r => r.scarto != null || r.uvaSana != null || r.pulizia != null || r.macchina || r.kgForzato != null || r.certificato);
   return `<div class="spiega"><b>Riepilogo di quello che hai cambiato.</b> Tutto resta salvato qui e lo legge anche il boss di Perleuve per portarlo in Mappe (report fine stagione 2.0, pagina di controllo dell'indice). Niente viene scritto nel database 4Grapes. Le celle proposte dal modello sono segnate: nel report compariranno come «ricostruite, da confermare con l'azienda».</div>
   <div class="griglia">${TABS.slice(1, -2).map(([k, t]) => `<div class="tile"><div class="l">${t}</div><div>${S.conferme[k]?.ok ? '<span class="pill ok">confermato</span>' : '<span class="pill w">da confermare</span>'}</div></div>`).join('')}</div>
   <h3 style="margin:14px 0 6px">Celle corrette (${el.length})</h3>
@@ -568,8 +571,8 @@ function vConferma() {
   ${el.map(c => `<tr><th class="v">${esc(nome(c.vid))}</th><td class="txt">${esc(lab[c.par] || c.par)}</td><td class="num">${esc(c.par === 'stress' ? 'sett. ' + c.col + ' (' + etW(+c.col) + ')' : c.col)}</td><td class="num">${esc(c.par === 'stress' ? CLASSI[c.valore] : fmt(c.valore))}</td><td>${c.tipo === 'ia' ? '<span class="pill ia">proposta</span>' : '<span class="pill ok">a mano</span>'}</td><td class="cron">${esc(c.motivo || '')}</td></tr>`).join('') || '<tr><td colspan="6" class="txt">Nessuna cella corretta.</td></tr>'}
   </tbody></table></div>
   <h3 style="margin:14px 0 6px">Produzione e sanità (${righe.length} vigneti)</h3>
-  <div class="wrap" style="max-height:none"><table class="m"><thead><tr><th class="v">Vigneto</th><th>Uva sana %</th><th>Pulizia %</th><th>A macchina</th><th>Kg/vite in pianta</th><th>Certificato</th></tr></thead><tbody>
-  ${righe.map(r => { const v = ENT(r.key || r.vid); return v ? `<tr><th class="v">${esc(v.nome)}</th><td class="num">${r.uvaSana ?? ''}</td><td class="num">${r.pulizia ?? ''}</td><td class="num">${r.macchina ? 'sì, −' + (r.perdita ?? 10) + '%' : 'no'}</td><td class="num">${fmt(produzione(v).finale)}</td><td>${r.certificato ? '<span class="pill ok">sì</span>' : ''}</td></tr>` : ''; }).join('') || '<tr><td colspan="6" class="txt">Nessuna.</td></tr>'}
+  <div class="wrap" style="max-height:none"><table class="m"><thead><tr><th class="v">Vigneto</th><th>Selezione sanitaria %</th><th>Scarto quantitativo %</th><th>A macchina</th><th>Kg/vite in pianta</th><th>Certificato</th></tr></thead><tbody>
+  ${righe.map(r => { const v = ENT(r.key || r.vid); return v ? `<tr><th class="v">${esc(v.nome)}</th><td class="num">${r.pulizia ?? ''}</td><td class="num">${r.scarto ?? (r.uvaSana != null ? 100 - r.uvaSana : '')}</td><td class="num">${r.macchina ? 'sì, −' + (r.perdita ?? 10) + '%' : 'no'}</td><td class="num">${fmt(produzione(v).finale)}</td><td>${r.certificato ? '<span class="pill ok">sì</span>' : ''}</td></tr>` : ''; }).join('') || '<tr><td colspan="6" class="txt">Nessuna.</td></tr>'}
   </tbody></table></div>
   <div class="bar" style="margin-top:12px"><button class="b" id="copia">Copia il riepilogo (testo)</button><span class="sub" id="esito"></span></div>
   ${(() => { const da = TABS.slice(1, -2).filter(([k]) => !S.conferme[k]?.ok).map(([, t]) => t); const fin = S.conferme.finale;
@@ -714,7 +717,7 @@ document.addEventListener('click', async e => {
   if (t.id === 'proponi_MORFOLOGIA') { let n = 0; for (const v of V.flatMap(v => [v, ...(S.aperti.has(String(v.id)) ? subVis(v) : [])])) { if (annoVal(v, 'MORFOLOGIA', String(D.anno)).tipo === 'sub') continue; if (v.anni[String(D.anno)]?.MORFOLOGIA == null && !corr(v.id, 'MORFOLOGIA', String(D.anno))) { const m = median(ANNI.slice(0, -1).map(a => v.anni[a]?.MORFOLOGIA)); if (m != null) { await salvaCorr(v.id, 'MORFOLOGIA', String(D.anno), { valore: m, tipo: 'ia', motivo: 'mediana degli anni prima dello stesso vigneto' }); n++; } } } toast(`${n} morfologie proposte`); return; }
   if (t.id === 'copia') { const nome = (id, sub) => { const e = ENT(sub ? `${id}-${sub}` : id); return e ? (e.parent ? `${e.parent.nome} › ${e.nome}` : e.nome) : id; };
     const txt = [D.azienda + ' ' + D.anno + ' - correzioni', ...Object.values(S.corr).map(c => `${nome(c.vid, c.sub)} | ${c.par} | ${c.col} | ${c.par === 'stress' ? CLASSI[c.valore] : c.valore} | ${c.tipo === 'ia' ? 'proposta' : 'a mano'} | ${c.motivo || ''}`),
-      ...Object.values(S.righe).map(r => `${nome(r.vid, r.sub)} | produzione | uva sana ${r.uvaSana ?? '-'}% | pulizia ${r.pulizia ?? '-'}% | macchina ${r.macchina ? 'sì ' + (r.perdita ?? 10) + '%' : 'no'} | certificato ${r.certificato ? 'sì' : 'no'}`)].join('\n');
+      ...Object.values(S.righe).map(r => `${nome(r.vid, r.sub)} | produzione | selezione sanitaria ${r.pulizia ?? '-'}% | scarto ${r.scarto ?? (r.uvaSana != null ? 100 - r.uvaSana : '-')}% | macchina ${r.macchina ? 'sì ' + (r.perdita ?? 10) + '%' : 'no'} | certificato ${r.certificato ? 'sì' : 'no'}`)].join('\n');
     try { await navigator.clipboard.writeText(txt); document.getElementById('esito').textContent = 'Copiato.'; } catch (x) { document.getElementById('esito').textContent = 'Copia non riuscita: seleziona il riepilogo a mano.'; } return; }
 });
 document.addEventListener('change', async e => {
@@ -726,7 +729,7 @@ document.addEventListener('change', async e => {
   if (t.id === 'soloSel') { S.soloSel = t.checked; disegna(); return; }
   if (t.id === 'compatta') { S.compatta = t.checked; try { localStorage.setItem('matrici-compatta', S.compatta ? '1' : '0'); } catch (x) {} disegna(); return; }
   if (t.dataset.selez) { const x = t.value === '' ? null : Math.max(0, Math.min(100, +t.value)); await salvaRiga(idDa(t.dataset.selez), { pulizia: x }); return; }
-  if (t.dataset.uva) { const x = t.value === '' ? null : Math.max(0, Math.min(100, +t.value)); await salvaRiga(idDa(t.dataset.uva), { uvaSana: x }); return; }
+  if (t.dataset.scarto) { const x = t.value === '' ? null : Math.max(0, Math.min(100, +t.value)); await salvaRiga(idDa(t.dataset.scarto), { scarto: x, uvaSana: null }); return; }
   if (t.dataset.mac) { await salvaRiga(idDa(t.dataset.mac), { macchina: t.checked }); return; }
   if (t.dataset.perd) { await salvaRiga(idDa(t.dataset.perd), { perdita: +t.value }); return; }
   if (t.dataset.cert) { await salvaRiga(idDa(t.dataset.cert), { certificato: t.checked }); return; }

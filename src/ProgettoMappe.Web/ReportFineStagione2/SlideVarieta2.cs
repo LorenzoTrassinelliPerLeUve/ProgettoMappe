@@ -78,10 +78,12 @@ public static partial class SlideAutomatiche2
         var corpo = "  <div class=\"sezione\">Osservare · l'uva</div>\n  <h1>La maturazione in numeri</h1>\n" +
             "  <div class=\"corpo\" style=\"margin-top:34px;flex:none\">\n    <div class=\"kpi-griglia\" style=\"grid-template-columns:repeat(4,1fr)\">\n" +
             Riquadro(invaiatura, "piena invaiatura") + "\n" + Riquadro(vendemmia, "vendemmia") + "\n" +
-            Kpi("[valore]", "g/l", "acidità totale all'ultimo prelievo", "[analisi delle uve: dal consulente]") + "\n" +
-            Kpi("[valore]", "", "pH all'ultimo prelievo", "[analisi delle uve: dal consulente]") +
+            // Mai segnaposto fra quadre in una slide automatica (vanno al cliente così): le analisi delle uve (rilievi tipo 110) non sono
+            // ancora nello snapshot di Mappe, quindi «n.d.» finché non arrivano (task #513).
+            Kpi("n.d.", "", "acidità totale all'ultimo prelievo", "analisi delle uve non ancora nei dati di Mappe") + "\n" +
+            Kpi("n.d.", "", "pH all'ultimo prelievo", "analisi delle uve non ancora nei dati di Mappe") +
             "\n    </div>\n  </div>";
-        var fonte = $"Invaiatura e vendemmia: rilievi BBCH 4Grapes {annata}, media dei vigneti (giorno medio della fase). [Acidità e pH: analisi delle uve, con il laboratorio e la data]";
+        var fonte = $"Invaiatura e vendemmia: rilievi BBCH 4Grapes {annata}, media dei vigneti (giorno medio della fase).";
         return new(33, Sezione(33, "slide", corpo, fonte,
             "Quattro numeri per inquadrare la maturazione. Invaiatura e vendemmia vengono dai rilievi; acidità e pH non sono in 4Grapes per Mappe: il consulente li scrive dalle analisi delle uve (tasto E)."),
             new Dictionary<string, object>(), fonte);

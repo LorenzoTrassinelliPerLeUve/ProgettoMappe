@@ -147,7 +147,7 @@ public static partial class SlideAutomatiche2
             Kpi(N(perTipo.Count), "", perTipo.Count == 1 ? "tipo di rilievo" : "tipi di rilievo", H(string.Join(", ", perTipo.Take(3).Select(x => x.Nome.ToLower(It))))),
             giornate > 0
                 ? Kpi(N(giornate), "", "giornate di rilievo", $"dal {primo:d/MM} al {ultimo:d/MM}, rilievi di sanità, fenologia e campo")
-                : Kpi("n.d.", "", "giornate di rilievo", "[il consulente sceglie il quarto riquadro]"));
+                : Kpi("n.d.", "", "giornate di rilievo", "nessuna data di rilievo nell'annata"));
         var corpo = "  <div class=\"sezione\">Il punto di partenza · i rilievi</div>\n" + $"  <h1>I rilievi del {annata}</h1>\n" +
             "  <div class=\"corpo\" style=\"gap:40px\">\n    <div class=\"kpi-griglia\" style=\"grid-template-columns:1fr 1fr;flex:.95;gap:16px\">\n" + kpi +
             "\n    </div>\n" +

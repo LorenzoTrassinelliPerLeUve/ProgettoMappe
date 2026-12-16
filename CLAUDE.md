@@ -367,7 +367,8 @@ UX rifatta (task #505, `docs/specifiche/controllo-indice/ux/`): passi Controlla 
 tabella per gravità e avvisi spiegati con «cosa fare» in `Web/IndiceBigot/StatoControllo` (una correzione a mano su un parametro
 dell'avviso lo sistema), dettaglio del vigneto in un pannello laterale (`vigneto=`) con i 9 parametri a schede. Test `StatoControlloTests`.
 **Matrici per parametro** (task #513, pezzo A della proposta in `docs/specifiche/linee-guida-giovanni-2026-12-16/PROPOSTA.md`):
-`/indice-bigot/matrici?azienda=&anno=` (rotte in `Program.cs` del Web, solo interni) = la **versione 9 del prototipo di Giovanni**
+`/indice-bigot/matrici?azienda=&anno=` (rotte in `Program.cs` del Web, solo interni) = la **versione 10 del prototipo di Giovanni**
+(v10 = sanità con due colonne: selezione sanitaria % tocca solo la sanità, pulizia quantitativa % solo la produzione in pianta)
 (allineamento in `ALLINEAMENTO-V9.md`: sanità = max `PercIntensita` per causa sul grappolo, organo 2, tipi 11/30/32/73/86 di
 `DatiMatrici.CauseIndice`; sotto-vigneti con id «vigneto-sottovigneto», tutti, superficie da `GetSottovignetiAsync`; pesata propria =
 rilievi BBCH 89 con IdSubVigneto e `ProduzioneTotaleDelVigneto` (colonna letta dallo snapshot se c'è), viti = quota di superficie, «resto
@@ -394,7 +395,12 @@ nella slide entrando e uscendo dal modo E, così si salvano come le correzioni a
 pannello «Slide da guardare» solo per chi prepara; nota «dati in parte corretti o ricostruiti» nella fonte delle slide dell'indice con
 correzioni, **sempre**, anche PDF e cliente); grafici cambiati parlando = proprietà ammesse (`ChatSlide.ProprietaGrafico`, mai i valori)
 salvate per slide nel commento `rfs2.grafici.N` (`GraficiSlide2`, applicate a DATI prima del disegno, rotta `…/grafici`); «Scrivi tutti i
-testi» = `ChatSlide.RichiestaScriviTesti` slide per slide con i DATI dei suoi grafici.
+testi» = `ChatSlide.RichiestaScriviTesti` slide per slide con i DATI dei suoi grafici. **Cancello duro** (`DaScrivere2`): una slide del
+modello ancora d'esempio (`data-esempio`, segnaposto fra quadre fuori da didascalie e note, nomi dei report d'esempio) e mai corretta
+**non va mai** nel PDF né nella pubblicazione (tolta con `salva = false`), per chi prepara resta segnata e non si stampa; «Pubblica»
+rifiuta e dice quali; le slide automatiche non devono mai avere segnaposto fra quadre (test `CancelloDuro_NienteEsempiNelPdfNeAlCliente`).
+`AdattaTesti` guarda anche le etichette dei grafici: niente sopra il piè di pagina né fuori ai lati (in stampa subito al DOMContentLoaded).
+Chiave di Claude: `MAPPE_CHIAVE_CLAUDE` nel compose, `~/segreti/anthropic-mappe.txt` predefinito per l'anteprima.
 **Vigneti estirpati** (task #509): lo snapshot dell'indice tiene `Vigneto.Estirpo` e l'anno dell'estirpo (`YEAR(DataEstirpo)`, poi
 `AnnoEstirpo`; `VignetoReportDto.Estirpato/AnnoEstirpo`; snapshot di prima senza le colonne = nessuno estirpato). Controllo dell'indice
 e report fine stagione 2.0 li tolgono **dall'anno dell'estirpo in poi** (decisione del proprietario 16/12: gli anni prima restano per

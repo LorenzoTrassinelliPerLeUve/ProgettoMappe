@@ -571,7 +571,9 @@ public class ReportFineStagione2Tests
         Assert.Contains("Friulano", varieta.Html); // troppa uva: SFE 1,0 sotto 2,5 kg
         var maturazione = SlideAutomatiche2.MaturazioneNumeri(campo, 2026)!;
         Assert.Contains("5 giorni prima della media dei 10 anni", maturazione.Html);
-        Assert.Contains("[analisi delle uve: dal consulente]", maturazione.Html);
+        // Task #513: mai segnaposto fra quadre in una slide automatica (vanno al cliente così).
+        Assert.Contains("analisi delle uve non ancora nei dati di Mappe", maturazione.Html);
+        Assert.DoesNotContain("[", maturazione.Html);
     }
 
     [Fact]

@@ -118,6 +118,70 @@ Riusa: doppio calcolo e correzioni di `ControlloIndice`, avvisi di `QualitaIndic
   giorno), **ondate di calore** (giorni di fila ≥ 35 °C), **siccità** (giorni senza pioggia, % sullo storico). Il consulente
   tiene / scarta / modifica e aggiunge quello che i dati non vedono. Soglie da decidere con Giovanni.
 
+## F. Slide del consulente generate da Mappe (richiesta del proprietario, 16/12 sera)
+Oggi le 29 slide «del consulente» del kit (testo scritto a mano da Marco) o sono ancora d'esempio, e allora restano fuori dal PDF
+(cancello duro, già in produzione), o il consulente le scrive col tasto E. Proposta: Mappe scrive per ognuna una **bozza vera**
+con Claude (stessa chiave della chat sulla slide), partendo da tre fonti, e la bozza la conferma Giovanni.
+
+**Regole**
+1. Una slide del consulente non esce mai col testo d'esempio: o c'è la bozza di Mappe, o resta fuori dal PDF con scritto in
+   Prepara **cosa manca** («nessun documento sugli obiettivi in Bacca né su OneDrive»).
+2. La bozza esce **gialla, «scritta da Mappe, da confermare»**. Giovanni la corregge (a mano o parlando) e la conferma. Nel PDF e
+   al cliente entra **solo confermata**: per il cancello duro una bozza non confermata vale come una slide d'esempio.
+3. Ogni bozza cita sotto la slide da dove viene (es. «Bacca: chat del 12/06; 4Grapes: rilievi del 2026; OneDrive: Offerta
+   2026.pdf»). Claude scrive **solo** da quello che gli si passa: se le fonti non dicono una cosa, la bozza non la inventa e
+   lascia la riga gialla «da completare».
+4. A Claude va solo il pezzo di testo che serve alla slide, non i documenti interi. Le persone escluse e le cose da non copiare
+   di `governo/privacy.json` si tolgono prima. Nell'archivio di Mappe si salvano la bozza e i riferimenti, non i documenti.
+
+**Le tre fonti, dietro un'interfaccia sola** («fonte di conoscenza»: trova l'azienda, dai i pezzi di testo per un argomento,
+ognuno con origine, data e collegamento)
+- **4Grapes** (c'è già, dallo snapshot e dalle letture di Mappe): date dei rilievi e chi li ha fatti, trattamenti, vendemmie,
+  fasi fenologiche e loro previsione, fallanze, concimazioni, tipi di rilievo. Dà le slide dei fatti (tappe, calendario, come
+  sono stati fatti i rilievi) e i numeri per le slide di giudizio.
+- **OneDrive/SharePoint** (lettore Graph in sola lettura, come `~/progetti/server/entra/onedrive.py`): app Entra «Perleuve -
+  Lettura OneDrive» (Files.Read.All), token `client_credentials` con scopo `https://graph.microsoft.com/.default`. Il segreto sta
+  in un file, mai nel codice: su Coolify `/dati/accesso/entra-onedrive.txt`, variabile `MAPPE_SEGRETO_ONEDRIVE` mappata nel
+  compose su `Graph__FileSegreto`; tenant e client id (non sono segreti) in configurazione. Senza file la fonte è spenta.
+- **Bacca** (Evoseed, documentazione in `~/progetti/lavori/2026-12-16-bacca-api/`): REST in sola lettura, `Authorization:
+  Bearer`, token in `/dati/accesso/bacca.txt` (variabile `MAPPE_SEGRETO_BACCA` → `Bacca__FileToken`), indirizzo in
+  configurazione (oggi lo staging). La tenuta si trova per nome dell'azienda in `GET /tenute`; poi `GET /testo?tenuta=` (testo
+  dei documenti a blocchi) e `GET /chat?tenuta=` (WhatsApp/Telegram). Pagine col campo `prossimo`, al massimo 60 richieste al
+  minuto (Mappe si mette in coda e rispetta il 429), 409 = indice rifatto, si riparte dalla prima pagina. Copia di lavoro
+  per azienda aggiornata con `aggiornati_dal`, così non si rilegge tutto ogni volta. Finché il token non c'è, il lettore si prova
+  con un file finto e risposte registrate.
+- La corrispondenza **azienda di Mappe ↔ tenuta di Bacca ↔ cartella di OneDrive** la propone Mappe dal nome e la conferma una
+  persona una volta (salvata nell'archivio); un nome dubbio non si usa da solo.
+
+**Da dove viene ogni slide** (A = si può fare già solo coi dati di 4Grapes; B = serve Bacca o OneDrive; senza, la slide resta
+fuori con «cosa manca»)
+| Slide | Fonte | Senza documenti |
+|---|---|---|
+| 3 Perché l'azienda ci ha chiamato | Bacca (prime chat, offerta), OneDrive (proposta di consulenza) | fuori (B) |
+| 4 Gli obiettivi concordati | Bacca/OneDrive (proposta, verbale della prima visita); 4g: obiettivo produttivo e target enologico | solo i numeri dei target (B) |
+| 7 Le tappe della consulenza | 4g: giorni con rilievi Perleuve e chi c'era, trattamenti; Bacca: visite citate in chat | bozza dai soli rilievi (A) |
+| 34 Curve di maturazione | 4g: analisi delle uve (tipo 110, serve lo snapshot allargato); OneDrive: analisi del laboratorio | da 4g appena c'è lo snapshot (A) |
+| 35 Analisi della linfa e stato nutrizionale | 4g: rilievi della nutrizione; OneDrive: referti | da 4g se ci sono rilievi (A/B) |
+| 56 Rame: bollettini regionali e limite di legge | 4g: rame della slide 55; testo fisso sul limite; bollettini regionali da OneDrive/Bacca | rame e limite sì, bollettini no |
+| 59 Gestione del suolo eseguita | Bacca (chat), OneDrive (diario lavori) | fuori (B) |
+| 60 Ore e costi delle operazioni | solo documenti dell'azienda (OneDrive) | fuori (B) |
+| 61 Passaggio: le prove | fissa, esce se c'è almeno una prova | (A) |
+| 62–64 Quadro, scheda, diagnosi delle prove | OneDrive (protocollo, diario delle prove), Bacca; 4g: rilievi per sotto-vigneto come tesi | fuori (B) |
+| 65 Gli obiettivi concordati: raggiunti? | slide 4 + numeri delle slide automatiche (produzione, indice, sanità) | solo se c'è la 4 |
+| 66 Le conclusioni della stagione | Claude dalle slide automatiche + Bacca (chat di fine stagione) | bozza dai soli numeri (A) |
+| 67 Punti di forza e cose da migliorare | come la 66 | bozza dai soli numeri (A) |
+| 68 Passaggio con foto: il piano | foto del consulente (già nel modo E) | fuori senza foto |
+| 69–77 Il piano per tema (potatura, rimpiazzi, difesa, concimazione, suolo, chioma, nuova prova, monitoraggio, strutture) | numeri dell'annata (fallanze, difesa e rame, concimazioni, vigoria, chioma) + decisioni da Bacca/OneDrive o dettate da Giovanni | bozza dei fatti, decisioni gialle (A/B) |
+| 78 Calendario delle operazioni | 4g: date dei trattamenti e delle fasi dell'annata, previsione delle fasi di Mappe | (A) |
+| 79 Le priorità | Claude dalle 65–77 | dopo le 65–77 |
+| 80 Prossime visite e collaborazione | Bacca (accordi in chat); ritmo dalle tappe (slide 7) | bozza col ritmo dell'anno (A) |
+| 83 Come sono stati fatti i rilievi | 4g: tipi di rilievo, quanti, quando, da chi | (A), può diventare automatica |
+
+**Cosa serve ancora**
+- OneDrive: in quale drive o sito e in quale cartella stanno i documenti di ogni azienda (per Satta, la prima prova).
+- Bacca: il token (in arrivo) e, per la produzione, l'indirizzo di produzione di Evoseed.
+- Il sì del proprietario a mandare a Claude pezzi di chat e documenti dei clienti (oggi Claude riceve solo i dati di 4Grapes).
+
 ## Stima (giorni di lavoro dell'agente, con anteprime frequenti per Giovanni)
 | Pezzo | Giorni |
 |---|---|
@@ -130,6 +194,17 @@ Riusa: doppio calcolo e correzioni di `ControlloIndice`, avvisi di `QualitaIndic
 | E. Eventi estremi precaricati | 1,5–2 |
 | **Totale** | **17–22** |
 Ordine proposto: A (serve per Satta e per l'indice) → B → D → E → C.
+
+Pezzo F (in più, dopo i precedenti o in parallelo alla parte già fatta):
+| Pezzo F | Giorni |
+|---|---|
+| Interfaccia «fonte di conoscenza» + fonte 4Grapes | 1 |
+| Lettore OneDrive (Graph, sola lettura) e corrispondenza azienda ↔ cartella | 1–1,5 |
+| Lettore Bacca (tenute, testo, chat, pagine, limiti) provato con file finto | 1 |
+| Bozza gialla con citazioni, conferma, cancello duro sulle bozze non confermate | 2–3 |
+| Le 29 slide: cosa chiedere a Claude per ognuna, «cosa manca» in Prepara | 2–3 |
+| Prima prova su Satta 2026 con Giovanni | 1 |
+| **Totale F** | **8–10,5** |
 
 ## Domande per Giovanni (intanto si usa la scelta della versione 3)
 1. Matrici: l'ordine dei parametri e le colonne della bozza vanno bene? Il meteo va prima o dopo i parametri?

@@ -5053,6 +5053,9 @@ button.rs-origine:hover, button.rs-origine:focus-visible { background: #f3f9ea; 
 .ib-correzione input { min-height: 2.2rem; padding: 0.2rem 0.4rem; font: inherit; margin: 0 0.2rem 0.2rem 0; }
 .ib-correzione input[inputmode="decimal"] { width: 4.8rem; }
 .ib-equazione summary { cursor: pointer; font-weight: 600; }
+.ib-controllo .ib-conteggio-avviso { margin-right: 0.8rem; }
+.ib-controllo .ib-avviso-breve { display: block; font-size: 0.85rem; font-weight: 400; white-space: nowrap; }
+.ib-controllo .ib-avvisi { margin: 0 0 0.8rem; padding-left: 1.2rem; }
 
 /* Indice Bigot: obiettivi e cruscotto «a che punto sono» (task #419, Reportistica R6) */
 .ib-tabella.ib-tabella-obiettivi td, .ib-tabella.ib-tabella-cruscotto td { white-space: normal; }

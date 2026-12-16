@@ -126,12 +126,18 @@ public static class ControlloIndice
         return ids.Select(id =>
             {
                 var delVigneto = dellAnno.Where(r => r.IdVigneto == id).ToList();
+                RigaIndiceParametroDto? Riga(string p) =>
+                    delVigneto.FirstOrDefault(r => string.Equals(r.IdParametro, p, StringComparison.OrdinalIgnoreCase));
+                var sfeKg = SfeKgDerivato(id, anno, Riga("SFE"), Riga("PRODUZIONE"),
+                    attuali.GetValueOrDefault((id, "SFE")), attuali.GetValueOrDefault((id, "PRODUZIONE")));
                 var parametri = CalcoloIndiceBigot.Parametri.Select(p =>
                 {
                     var eq = Equazione(p.Id)!;
-                    var riga = delVigneto.FirstOrDefault(r => string.Equals(r.IdParametro, p.Id, StringComparison.OrdinalIgnoreCase));
+                    var riga = Riga(p.Id);
                     var chiave = (id, p.Id.ToUpperInvariant());
                     var correzione = attuali.GetValueOrDefault(chiave);
+                    if (p.Id == "SFEKg" && correzione is not { Valore: not null })
+                        correzione = sfeKg ?? correzione;
                     return new ControlloParametro(p, riga?.Valore, riga?.Score, riga?.Punteggio,
                         riga is not null && Ingresso(riga) is { } v ? eq.Punteggio(v) : null,
                         correzione,
@@ -142,5 +148,69 @@ public static class ControlloIndice
             })
             .OrderBy(v => v.Nome, StringComparer.CurrentCultureIgnoreCase)
             .ToList();
+    }
+
+    /// <summary>Versione delle correzioni calcolate da Mappe (non scritte da nessuno): non si tolgono, cambiano con quelle da cui vengono.</summary>
+    public const int VersioneAutomatica = 0;
+
+    /// <summary>
+    /// SFE/kg = SFE ÷ produzione (come <c>VistaIndiceSFEKg</c>): se il consulente corregge SFE o produzione (es. Satta: produzione +20%
+    /// per la quota scartata in campo) e non SFE/kg, SFE/kg si ricalcola con i valori corretti, così l'indice resta coerente. Null se
+    /// non c'è niente da ricalcolare o manca uno dei due valori.
+    /// </summary>
+    public static CorrezioneIndiceDto? SfeKgDerivato(int idVigneto, int anno, RigaIndiceParametroDto? sfe, RigaIndiceParametroDto? produzione,
+        CorrezioneIndiceDto? correzioneSfe, CorrezioneIndiceDto? correzioneProduzione)
+    {
+        var sfeCorretta = correzioneSfe?.Valore;
+        var produzioneCorretta = correzioneProduzione?.Valore;
+        if (sfeCorretta is null && produzioneCorretta is null)
+            return null;
+        var s = sfeCorretta ?? (sfe is null ? null : Ingresso(sfe));
+        var p = produzioneCorretta ?? (produzione is null ? null : Ingresso(produzione));
+        if (s is not { } vs || p is not { } vp || vp <= 0)
+            return null;
+        var cosa = (sfeCorretta, produzioneCorretta) switch
+        {
+            (not null, not null) => "SFE e produzione corrette",
+            (not null, null) => "SFE corretta",
+            _ => "produzione corretta",
+        };
+        var ultima = new[] { correzioneSfe, correzioneProduzione }.Where(c => c?.Valore is not null).MaxBy(c => c!.CreatoIl)!;
+        return new CorrezioneIndiceDto(ultima.IdEnte, idVigneto, anno, "SFEKg", Math.Round(vs / vp, 4),
+            $"Ricalcolata da Mappe: {cosa} ({vs.ToString("0.##", Cultura)} m² ÷ {vp.ToString("0.##", Cultura)} kg)", VersioneAutomatica,
+            "Mappe", ultima.CreatoIl);
+    }
+
+    private static readonly System.Globalization.CultureInfo Cultura = System.Globalization.CultureInfo.GetCultureInfo("it-IT");
+
+    /// <summary>
+    /// Il valore scritto dal consulente: un numero, oppure una variazione in percentuale sul dato del database («+20%», «-10 %»),
+    /// arrotondata a 2 decimali. Null con <paramref name="errore"/> se non si capisce o manca il dato da cui partire.
+    /// </summary>
+    public static double? LeggiValore(string? testo, double? dato, out string? errore)
+    {
+        errore = null;
+        var t = (testo ?? "").Trim().Replace(" ", "").Replace(',', '.');
+        if (t.Length == 0)
+        {
+            errore = "Scrivi il valore corretto (per tornare al dato del database usa «Togli»).";
+            return null;
+        }
+        var percento = t.EndsWith('%');
+        if (percento)
+            t = t[..^1];
+        if (!double.TryParse(t, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var v) || !double.IsFinite(v))
+        {
+            errore = $"«{testo}» non è un numero (scrivi per esempio 1,8 oppure +20%).";
+            return null;
+        }
+        if (!percento)
+            return v;
+        if (dato is not { } d)
+        {
+            errore = "Non c'è un dato del database da cui calcolare la percentuale: scrivi il valore.";
+            return null;
+        }
+        return Math.Round(d * (1 + v / 100), 2, MidpointRounding.AwayFromZero);
     }
 }

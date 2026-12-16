@@ -72,6 +72,74 @@ public class ControlloIndiceTests(ITestOutputHelper uscita)
         Assert.Equal(b.IndiceDb!.Value + ampelopatie.Punteggio(5), b.IndiceFinale!.Value, 6);
     }
 
+    /// <summary>Il caso Satta: sanità al 100% e produzione + la quota scartata; SFE/kg segue la produzione corretta.</summary>
+    [Fact]
+    public void Vigneti_CasoSatta_SanitaProduzioneESfeKgCoerente()
+    {
+        var righe = new List<RigaIndiceParametroDto>
+        {
+            Riga(1, "SFE", 2.4) with { Avg = 2.4 },
+            Riga(1, "PRODUZIONE", 1.5) with { Avg = 1.5 },
+            Riga(1, "SFEKg", 1.6) with { Avg = 1.6 },
+            Riga(1, "AMPELOPATIE", 20),
+        };
+        var produzione = ControlloIndice.LeggiValore("+20%", 1.5, out var errore);
+        Assert.Null(errore);
+        Assert.Equal(1.8, produzione);
+        var adesso = DateTimeOffset.UtcNow;
+        var correzioni = new List<CorrezioneIndiceDto>
+        {
+            new(7, 1, 2025, "AMPELOPATIE", 100, "Selezione in campo", 1, "consulente", adesso),
+            new(7, 1, 2025, "PRODUZIONE", produzione, "Quota scartata (+20%)", 1, "consulente", adesso),
+        };
+
+        var v = ControlloIndice.Vigneti(righe, 2025, correzioni, new Dictionary<int, string>()).Single();
+
+        var sfeKg = v.Parametri.Single(p => p.Parametro.Id == "SFEKg");
+        Assert.Equal(ControlloIndice.VersioneAutomatica, sfeKg.Correzione!.Versione);
+        Assert.Equal(2.4 / 1.8, sfeKg.Correzione.Valore!.Value, 3);
+        Assert.Equal(ControlloIndice.Equazione("SFEKg")!.Punteggio(2.4 / 1.8), sfeKg.PunteggioCorretto!.Value, 3);
+        Assert.Equal(ControlloIndice.Equazione("AMPELOPATIE")!.Punteggio(0),
+            v.Parametri.Single(p => p.Parametro.Id == "AMPELOPATIE").PunteggioCorretto!.Value, 6);
+        Assert.Null(ControlloIndice.LeggiValore("+20%", null, out errore));
+        Assert.NotNull(errore);
+        Assert.Equal(2.5, ControlloIndice.LeggiValore("2,5", null, out _));
+    }
+
+    private static RilievoFineStagioneDto Rilievo(int vigneto, DateTime data, int? bbch = null, int? stress = null) =>
+        new(vigneto, null, data, data.Year, 1, null, null, null, null, null, null, null, null, stress, bbch, null, null, null, null, null, null);
+
+    [Fact]
+    public void Qualita_AvvisiDiVendemmiaProduzioneEStressIdrico()
+    {
+        var campo = new CampoReportFineStagioneDto(new Dictionary<int, double?>(), [], [], [], [], [],
+            [
+                new(1, 2025, false, 5000, 10000, null, null),
+                new(2, 2025, true, 4000, 8000, null, null),
+            ],
+            Rilievi:
+            [
+                Rilievo(1, new DateTime(2025, 9, 10), bbch: 89),
+                Rilievo(1, new DateTime(2025, 8, 20), stress: 2),
+                Rilievo(2, new DateTime(2025, 7, 15), bbch: 81),
+                Rilievo(2, new DateTime(2025, 6, 12), stress: 3),
+            ],
+            Sanita: new SanitaFineStagioneDto([], new Dictionary<int, string>(), new Dictionary<int, int>(), [new(1, 2025, 4, 250)]));
+
+        var avvisi = QualitaIndice.Avvisi(campo, 2025, [1, 2, 3]);
+
+        Assert.DoesNotContain(avvisi, a => a.IdVigneto == 1);
+        var due = avvisi.Where(a => a.IdVigneto == 2).ToList();
+        Assert.Contains(due, a => a.Tipo == TipoAvvisoQualita.Vendemmia && a.Testo.Contains("BBCH 81"));
+        Assert.Contains(due, a => a.Tipo == TipoAvvisoQualita.Produzione && a.Testo.Contains("conta dei grappoli"));
+        Assert.Contains(due, a => a.Tipo == TipoAvvisoQualita.StressIdrico && a.Testo.Contains("12/06"));
+        Assert.Equal(3, avvisi.Count(a => a.IdVigneto == 3));
+
+        // La vendemmia caricata in Mappe toglie gli avvisi di vendemmia e produzione.
+        var conCaricata = QualitaIndice.Avvisi(campo, 2025, [2], new HashSet<int> { 2 });
+        Assert.Equal([TipoAvvisoQualita.StressIdrico], conCaricata.Select(a => a.Tipo));
+    }
+
     [Fact]
     public void Vigneti_CorrezioneTolta_ValeIlDatoDelDatabase()
     {

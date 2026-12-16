@@ -145,6 +145,7 @@ Tutti i valori qui sotto sono **esempi**. I segreti si scrivono solo nelle varia
 | `Report__Pdfunite` | `pdfunite` | Web | Unisce i PDF a pezzi. |
 | `Report__Chromium` | `chromium --no-sandbox` | Web | Chrome for Testing senza interfaccia (build arg `CHROME_VERSIONE`) per il PDF del report fine stagione 2.0. Vuoto = PDF spento. |
 | `Report__CartellaPdf` | `/dati/pdf` | Web | Cache dei PDF. |
+| `Report__VociVisibili__0` | (da appsettings: `/indice-bigot`, `/report/prepara?report=ib`, `/report-fine-stagione-2`) | Web | Report visibili nei menù (task #502). `*` = tutti di nuovo visibili. Le pagine restano raggiungibili dall'indirizzo. |
 | `DataProtection__Cartella` | `/dati/chiavi-web` | Web | Chiavi di cookie e antiforgery. |
 | `IndiceBigot__VeritaQlik` | (vuota) | Web | La verità di Qlik della pagina di parità non c'è in produzione. |
 

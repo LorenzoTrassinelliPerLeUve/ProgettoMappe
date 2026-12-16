@@ -1,4 +1,5 @@
 using ProgettoMappe.Contracts;
+using ProgettoMappe.Web.Report;
 
 namespace ProgettoMappe.Web.Esperienze;
 
@@ -187,13 +188,15 @@ public static class MenuEsperienze
 
     /// <summary>
     /// I gruppi con le voci che l'utente può aprire: una sezione del Portale solo se i permessi di 4Grapes la danno
-    /// (l'esperienza restringe, non allarga), le pagine fuori dal Portale sempre. I gruppi vuoti spariscono.
+    /// (l'esperienza restringe, non allarga), le pagine fuori dal Portale sempre, salvo i report nascosti da
+    /// <paramref name="report"/> (task #502). I gruppi vuoti spariscono.
     /// </summary>
-    public static IReadOnlyList<GruppoEsperienza> Visibili(MenuEsperienza menu, PortaleUtenteDto utente)
+    public static IReadOnlyList<GruppoEsperienza> Visibili(MenuEsperienza menu, PortaleUtenteDto utente, VisibilitaReport? report = null)
     {
         var aperte = utente.Sezioni.Where(s => s.Accessibile).Select(s => s.Chiave).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        report ??= VisibilitaReport.Tutti;
         return menu.Gruppi
-            .Select(g => g with { Voci = g.Voci.Where(v => v.Sezione is null || aperte.Contains(v.Sezione)).ToList() })
+            .Select(g => g with { Voci = g.Voci.Where(v => (v.Sezione is null || aperte.Contains(v.Sezione)) && report.Visibile(v)).ToList() })
             .Where(g => g.Voci.Count > 0)
             .ToList();
     }

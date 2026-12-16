@@ -4,6 +4,7 @@
 @inject PortaleApiClient Api
 @inject AziendeApiClient Aziende
 @inject BilancioIdricoApiClient Bilancio
+@inject ProgettoMappe.Web.Report.VisibilitaReport VisibilitaReport
 
 @*
     Il cruscotto di consultazione di un'azienda (task #401): la pagina iniziale delle aziende in consulenza e la parte
@@ -49,7 +50,7 @@ else
         <div class="pn-scorciatoie">
             @foreach (var (chiave, frase) in Consulta)
             {
-                if (MenuEsperienze.Voci.First(v => v.Chiave == chiave) is { } voce && voce.Per(Esperienza) != Accesso.Nascosto)
+                if (MenuEsperienze.Voci.First(v => v.Chiave == chiave) is { } voce && voce.Per(Esperienza) != Accesso.Nascosto && VisibilitaReport.Visibile(voce))
                 {
                     <a href="@MenuEsperienze.Indirizzo(Esperienza, voce, Azienda, Come)"><strong>@voce.Titolo</strong><span>@frase</span></a>
                 }
@@ -71,6 +72,7 @@ else
     [
         ("report-settimanale", "La settimana in vigna, da scaricare"),
         ("report-fine-stagione", "Il riassunto dell'annata"),
+        ("report-fine-stagione-2", "Il report a slide dell'annata"),
         ("bollettini", "I bollettini che ti abbiamo mandato"),
         ("trattamenti", "Trattamenti fatti e consigliati"),
         ("galleria", "Le foto dei rilievi"),

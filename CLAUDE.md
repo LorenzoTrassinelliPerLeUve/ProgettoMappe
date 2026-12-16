@@ -309,6 +309,10 @@ aziende del territorio, slide meteo in più (quasi sempre vuota: 165 aziende su 
 `ParitaLaoreQlik.DopoQlik`); 5 selezioni su 9 «cadute» in Qlik (azienda senza rilievi nella settimana: Qlik mostra altre
 aziende, `ParitaLaoreQlik.Cadute`); le altre 4: 102 numeri, tutti tornano, e nessun numero del portale dove Qlik ha «-».
 Test `Parita_SullaVeritaDiQlik` in `ReportSettimanaleLaoreTests`.
+**Report nascosti per ora** (task #502, decisione del proprietario 16/12): `Report:VociVisibili` del Web (`Web/Report/VisibilitaReport`)
+lascia nei menù (tendina, `/report`, esperienze, cruscotto) solo Indice Bigot e fine stagione 2.0; gli altri sono nascosti, non
+cancellati, e le loro pagine e file restano raggiungibili dall'indirizzo. Riaccenderli: elenco vuoto o `*` (`Report__VociVisibili__0=*`).
+Test in `MenuReportTests`.
 **Backend dei report** (task #416, tappa R2 della Reportistica, pilota sul settimanale; tutto in
 `docs/specifiche/reportistica/r2/LEGGIMI.md`): id stabili in `Web/Report/CatalogoReport` + `ReportSettimanale/CatalogoSettimanale`
 (`rs.{sezione}`, **non cambiarli**: test `Catalogo_IdStabiliUniciEValidi`), scelte nascondi/mostra (settimana > predefinita

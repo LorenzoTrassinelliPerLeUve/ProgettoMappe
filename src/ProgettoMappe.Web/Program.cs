@@ -94,6 +94,7 @@ builder.Services.AddAuthorization(options =>
 builder.Services.AddCascadingAuthenticationState();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<ProgettoMappe.Web.Report.ConvertitorePdf>();
+builder.Services.AddSingleton(ProgettoMappe.Web.Report.VisibilitaReport.Da(builder.Configuration));
 builder.Services.AddSingleton<LimiteTentativi>();
 builder.Services.AddHttpClient<IVerificaCredenziali, VerificaCredenzialiApi>(client => ChiaveApi.Configura(client, builder.Configuration));
 

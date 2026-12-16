@@ -1,5 +1,6 @@
 @page "/report"
 @using ProgettoMappe.Web.Report
+@inject VisibilitaReport Visibilita
 
 <PageTitle>Report</PageTitle>
 
@@ -12,7 +13,7 @@
     </header>
 
     <div class="report-gruppi">
-        @foreach (var gruppo in MenuReport.Gruppi)
+        @foreach (var gruppo in Visibilita.Gruppi(MenuReport.Gruppi))
         {
             <section class="report-gruppo">
                 <h2><span aria-hidden="true">@gruppo.Icona</span> @gruppo.Titolo</h2>
@@ -37,6 +38,11 @@
             </section>
         }
     </div>
+
+    @if (Visibilita.Filtra)
+    {
+        <p class="report-legenda">Per ora si vedono solo questi report: gli altri sono nascosti, non cancellati.</p>
+    }
 
     <p class="report-legenda">
         <span class="tendina-report-tipo tipo-dati">dati</span> pagine per inserire o preparare ·

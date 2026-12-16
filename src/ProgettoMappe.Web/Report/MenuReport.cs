@@ -18,7 +18,7 @@ public sealed record GruppoReport(string Titolo, string Icona, string Frase, IRe
 /// Il menù «Report» unico (task #413, tappa R0 della Reportistica): sostituisce nella barra alta Indice Bigot, Report fine
 /// stagione, Report settimanale, Settimanale LAORE, Report analisi del suolo e Decision 4Grapes Nutrizione. Unica fonte per la
 /// tendina della barra (<c>Components/Layout/TendinaReport</c>) e per la pagina <c>/report</c>; i test controllano che ogni
-/// indirizzo sia una pagina che esiste.
+/// indirizzo sia una pagina che esiste. Quali voci si vedono lo decide <see cref="VisibilitaReport"/> (task #502).
 /// </summary>
 public static class MenuReport
 {
@@ -69,6 +69,7 @@ public static class MenuReport
         [
             new("Report fine stagione", R, "/report-fine-stagione"),
             new("Prepara il report fine stagione", D, "/report/prepara?report=rfs"),
+            new("Report fine stagione 2.0", R, "/report-fine-stagione-2/prepara"),
         ]),
         new("Tutti i report", "📋", "Preparare, pubblicare, ritrovare",
         [

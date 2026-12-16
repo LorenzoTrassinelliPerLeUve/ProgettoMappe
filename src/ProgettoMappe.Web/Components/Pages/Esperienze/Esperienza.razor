@@ -7,6 +7,7 @@
 @using ProgettoMappe.Web.Components.Portale.Nuovo
 @inject PortaleApiClient Api
 @inject NavigationManager Nav
+@inject ProgettoMappe.Web.Report.VisibilitaReport VisibilitaReport
 
 @*
     Prototipo delle tre esperienze dopo l'accesso (task #401, docs/specifiche/tre-esperienze/PROPOSTA.md). L'esperienza
@@ -140,9 +141,9 @@
                             <section class="pn-blocco">
                                 <h2>Report da preparare</h2>
                                 <div class="pn-scorciatoie">
-                                    @foreach (var chiave in new[] { "report-settimanale", "report-fine-stagione", "report-laore", "bilancio-configurazione" })
+                                    @foreach (var voce in new[] { "report-fine-stagione-2", "report-settimanale", "report-fine-stagione", "report-laore", "bilancio-configurazione" }
+                                        .Select(c => MenuEsperienze.Voci.First(x => x.Chiave == c)).Where(VisibilitaReport.Visibile))
                                     {
-                                        var voce = MenuEsperienze.Voci.First(x => x.Chiave == chiave);
                                         <a href="@MenuEsperienze.Indirizzo(_menu.Esperienza, voce, Azienda, ComeAttivo)"><strong>@voce.Titolo</strong><span>@voce.Frase</span></a>
                                     }
                                 </div>
@@ -190,6 +191,8 @@
             @foreach (var (testo, icona, chiave) in _menu.Barra)
             {
                 var voce = chiave is null ? null : MenuEsperienze.Voci.First(x => x.Chiave == chiave);
+                @* Un report nascosto (task #502) lascia il posto a «Tutti i report». *@
+                if (voce is not null && !VisibilitaReport.Visibile(voce)) voce = MenuEsperienze.Voci.First(x => x.Chiave == "report");
                 <a href="@MenuEsperienze.Indirizzo(_menu.Esperienza, voce, Azienda, ComeAttivo)" class="@(_voce == voce ? "attiva" : "")">
                     <span aria-hidden="true">@icona</span>@testo
                 </a>
@@ -270,7 +273,7 @@
     {
         if (_utente is null || _esperienza is null) return;
         _menu = MenuEsperienze.Di(ComeAttivo ?? _esperienza.Esperienza);
-        _gruppi = MenuEsperienze.Visibili(_menu, _utente);
+        _gruppi = MenuEsperienze.Visibili(_menu, _utente, VisibilitaReport);
         _voce = Voce is null ? null : _gruppi.SelectMany(g => g.Voci).FirstOrDefault(v => v.Chiave.Equals(Voce, StringComparison.OrdinalIgnoreCase));
 
         // Chi guarda la propria azienda parte da quella: senza un'azienda scelta, la prima delle sue.

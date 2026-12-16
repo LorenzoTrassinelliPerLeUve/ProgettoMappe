@@ -14,7 +14,8 @@ una copia locale di Mappe.
    parametri, in fondo alla pagina sotto «L'equazione dell'indice») e lo confronta con quello del database. Oggi torna su tutti i
    vigneti di tutte le aziende (0 differenze su circa 416.000 righe). Se un vigneto non torna, la riga diventa arancione.
 2. **Avvisi di qualità** (colonna «Avvisi», `4-ficuzza-avvisi.png` e `4-ficuzza-avvisi-dettaglio.png`):
-   - *Fino alla vendemmia*: i rilievi non arrivano a BBCH 89 o manca la data di vendemmia (a Ficuzza tutti i 44 vigneti);
+   - *Rilievi fermi prima della vendemmia* (prima si chiamava «Fino alla vendemmia»; dalla #505 la pagina è rifatta, vedi
+     `../ux/LEGGIMI.md`): i rilievi non arrivano a BBCH 89 o manca la data di vendemmia (a Ficuzza tutti i 44 vigneti);
    - *Produzione*: produzione stimata dalla conta dei grappoli e dal peso medio del grappolo, non dalla vendemmia reale;
    - *Stress idrico*: nessun rilievo, oppure l'ultimo rilievo è entro giugno (manca l'estate).
 3. **Correzioni a mano** (`2-satta-correzione.png`). «Dettaglio e correzioni» apre i 9 parametri: valore nel database, score,

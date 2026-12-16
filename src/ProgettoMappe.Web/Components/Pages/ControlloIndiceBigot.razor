@@ -20,11 +20,13 @@
 
 @* Task #501 (richieste di Giovanni Bigot, 15/12): doppio calcolo (ControlloIndice: l'equazione di ParametroIndice rifatta in Mappe
    contro Score e Punteggio della vista) e correzioni a mano in un archivio di Mappe, mai nel 4g. RISERVATA: mostra equazione e
-   pesi dell'indice, solo interni Perleuve (lo controlla anche l'Api). *@
+   pesi dell'indice, solo interni Perleuve (lo controlla anche l'Api).
+   Task #505: percorso Controlla → Correggi → Pubblica, riquadri che filtrano (vedi=), tabella per gravità (StatoControllo),
+   dettaglio del vigneto in un pannello laterale (vigneto=) con i 9 parametri come schede. *@
 <div class="contenitore indice-bigot ib-obiettivi ib-controllo">
     <header class="intestazione-pagina">
         <h1 class="titolo-pagina">Analisi e controllo dell'indice</h1>
-        <p class="sottotitolo">Vigneto per vigneto: l'indice del database rifatto con l'equazione, e le correzioni a mano del consulente prima di pubblicare.</p>
+        <p class="sottotitolo">Prima di pubblicare il report, guarda vigneto per vigneto se l'indice è affidabile e, dove i dati sono incompleti, correggilo.</p>
     </header>
 
     @if (!_pronto)
@@ -59,16 +61,12 @@
                         }
                     </select>
                 </label>
-                <label class="ib-spunta">
-                    <input type="checkbox" checked="@_soloDaGuardare" @onchange="e => _soloDaGuardare = e.Value is true" />
-                    <span>Solo vigneti con differenze, avvisi o correzioni</span>
-                </label>
             }
         </div>
 
-        @if (_messaggio is not null)
+        @if (_messaggio is not null && VignetoAperto is null)
         {
-            <p class="nota" role="status">@_messaggio</p>
+            <p class="nota ib-esito-pagina" role="status">@_messaggio</p>
         }
         @if (_errore is not null)
         {
@@ -87,128 +85,129 @@
         {
             <p class="nota">Questa azienda non ha righe dell'Indice Bigot.</p>
         }
-        else if (_controllo is { } vigneti)
+        else if (_stati is { } stati)
         {
-            var conDifferenze = vigneti.Count(v => v.Differenze);
-            var corretti = vigneti.Count(v => v.Corretto);
-            <section class="ib-sezione">
-                <h2>@NomeAzienda · annata @AnnoScelto</h2>
-                <ul class="ib-riassunto">
-                    <li><strong>@vigneti.Count</strong> vigneti con l'indice, <strong>@vigneti.Count(v => v.NumParametriFinali == 9)</strong> con tutti i 9 parametri</li>
-                    <li>
-                        Doppio calcolo:
-                        @if (conDifferenze == 0)
-                        {
-                            <span class="ib-ok">✓ il ricalcolo torna con il database su tutti i vigneti</span>
-                        }
-                        else
-                        {
-                            <span class="ib-attenzione">⚠ @conDifferenze vigneti dove il database e l'equazione non tornano</span>
-                        }
-                    </li>
-                    <li>
-                        Qualità dei dati:
+            var passo = StatoControllo.Passo(stati);
+            var filtro = StatoControllo.Filtro(Vedi);
+            var visibili = stati.Where(s => StatoControllo.Nel(s, filtro)).ToList();
+            var daConfermare = stati.Sum(s => s.DaConfermare);
+
+            <ol class="ib-passi" aria-label="Come si lavora">
+                <li class="@ClassePasso(1, passo)">
+                    <span class="ib-passo-numero" aria-hidden="true">@(passo > 1 ? "✓" : "1")</span>
+                    <div>
+                        <strong>Controlla</strong>
+                        <p>
+                            @stati.Count vigneti nel @AnnoScelto:
+                            <span class="ib-chip ib-chip-ok">@stati.Count(s => s.Gravita == GravitaControllo.Ok) ok</span>
+                            <span class="ib-chip ib-chip-guardare">@stati.Count(s => s.Gravita == GravitaControllo.DaGuardare) da guardare</span>
+                            <span class="ib-chip ib-chip-mancano">@stati.Count(s => s.Gravita == GravitaControllo.Mancano) con dati mancanti</span>
+                        </p>
                         @if (_campo is null)
                         {
-                            <span class="nota">controlli non disponibili (dati dei rilievi non ancora pronti per questa azienda)</span>
+                            <p class="nota">Il controllo dei rilievi non è disponibile per questa azienda: si vedono solo parametri mancanti e doppio calcolo.</p>
                         }
-                        else if (_avvisi.Count == 0)
-                        {
-                            <span class="ib-ok">✓ nessun avviso</span>
-                        }
-                        else
-                        {
-                            @foreach (var g in _avvisi.GroupBy(a => a.Tipo).OrderBy(g => g.Key))
+                    </div>
+                </li>
+                <li class="@ClassePasso(2, passo)">
+                    <span class="ib-passo-numero" aria-hidden="true">@(passo > 2 ? "✓" : "2")</span>
+                    <div>
+                        <strong>Correggi</strong>
+                        <p>
+                            <span class="ib-chip ib-chip-corretto">@stati.Count(s => s.Vigneto.Corretto) corretti</span>
+                            @if (daConfermare > 0)
                             {
-                                <span class="ib-attenzione ib-conteggio-avviso">⚠ @QualitaIndice.Nome(g.Key): @g.Select(a => a.IdVigneto).Distinct().Count() vigneti</span>
+                                <span class="ib-chip ib-chip-guardare">@daConfermare correzioni del @(AnnoScelto - 1) da confermare</span>
                             }
-                        }
-                    </li>
-                    <li>
-                        Dati mancanti:
+                            Apri un vigneto per correggerlo.
+                        </p>
                         @if (_proposte is null)
                         {
-                            <button type="button" class="pulsante-link" disabled="@_occupato" @onclick="ProponiAsync">Proponi le ricostruzioni (stress idrico, morfologia, biodiversità)</button>
-                        }
-                        else if (_proposte.Count == 0)
-                        {
-                            <span class="ib-ok">✓ niente da ricostruire</span>
+                            <button type="button" class="pulsante-secondario" disabled="@_occupato" @onclick="ProponiAsync">Cerca le ricostruzioni dei dati mancanti</button>
                         }
                         else
                         {
-                            <span class="ib-attenzione">@_proposte.Count proposte di ricostruzione, da rivedere nel dettaglio dei vigneti</span>
+                            <p class="nota">@(_proposte.Count == 0 ? "Mappe non ha ricostruzioni da proporre." : $"{_proposte.Count} ricostruzioni proposte: le trovi nei vigneti, da accettare una per una.")</p>
                         }
-                    </li>
-                    <li><strong>@corretti</strong> vigneti con correzioni a mano nel @AnnoScelto@(DaConfermare(vigneti) is > 0 and var n ? $", {n} valori corretti nel {AnnoScelto - 1} da confermare" : "")</li>
-                    @if (_report?.Snapshot is { } letto)
-                    {
-                        <li class="nota">Dati del database letti il @Ora(letto)</li>
-                    }
-                </ul>
+                    </div>
+                </li>
+                <li class="@ClassePasso(3, passo)">
+                    <span class="ib-passo-numero" aria-hidden="true">3</span>
+                    <div>
+                        <strong>Pubblica</strong>
+                        <p>Le correzioni entrano da sole nel report fine stagione 2.0. Quando hai finito, rileggilo e pubblicalo.</p>
+                        <a class="pulsante-secondario" href="@($"/report-fine-stagione-2/prepara?azienda={Azienda}&annata={AnnoScelto}")">Vai a «Prepara e pubblica»</a>
+                    </div>
+                </li>
+            </ol>
 
+            <div class="ib-riquadri" role="group" aria-label="Filtra i vigneti">
+                @foreach (var f in Enum.GetValues<FiltroControllo>())
+                {
+                    var (titolo, frase) = StatoControllo.Riquadro(f);
+                    var quanti = stati.Count(s => StatoControllo.Nel(s, f));
+                    <button type="button" class="ib-riquadro ib-riquadro-@(StatoControllo.Chiave(f) ?? "tutti")" aria-pressed="@(f == filtro ? "true" : "false")"
+                            @onclick="() => Filtra(f)">
+                        <strong>@quanti</strong>
+                        <span>@titolo</span>
+                        <small>@frase</small>
+                    </button>
+                }
+            </div>
+
+            <p class="nota">
+                @NomeAzienda · annata @AnnoScelto · in cima i vigneti con dati mancanti, poi quelli da guardare. Tocca un vigneto per il dettaglio.
+                @if (_report?.Snapshot is { } letto)
+                {
+                    <span> Dati del database letti il @Ora(letto).</span>
+                }
+            </p>
+
+            @if (visibili.Count == 0)
+            {
+                <p class="nota">Nessun vigneto in «@StatoControllo.Riquadro(filtro).Titolo». <button type="button" class="pulsante-link" @onclick="() => Filtra(FiltroControllo.Tutti)">Mostra tutti</button></p>
+            }
+            else
+            {
                 <div class="ib-tabella-scorre">
                     <table class="ib-tabella ib-tabella-controllo">
                         <thead>
                             <tr>
+                                <th>Stato</th>
                                 <th>Vigneto</th>
                                 <th>Parametri</th>
                                 <th>Indice nel database</th>
-                                <th>Ricalcolato</th>
-                                <th>Con le correzioni</th>
-                                <th>Avvisi</th>
-                                <th></th>
+                                <th>Indice corretto</th>
+                                <th>Differenza</th>
+                                <th>Cosa non va</th>
                             </tr>
                         </thead>
                         <tbody>
-                            @foreach (var v in vigneti.Where(v => !_soloDaGuardare || v.Differenze || v.Corretto || v.Parametri.Any(p => p.DaAnnoPrima is not null)
-                                                                  || _avvisi.Any(a => a.IdVigneto == v.IdVigneto)))
+                            @foreach (var s in visibili)
                             {
-                                var aperto = _aperto == v.IdVigneto;
-                                var suoi = _avvisi.Where(a => a.IdVigneto == v.IdVigneto).ToList();
-                                <tr class="@(v.Differenze ? "ib-riga-differenza" : v.Corretto ? "ib-riga-corretta" : "")">
-                                    <td><strong>@v.Nome</strong></td>
-                                    <td>@v.NumParametriDb@(v.NumParametriFinali != v.NumParametriDb ? $" → {v.NumParametriFinali}" : "") su 9</td>
-                                    <td>@Punti(v.IndiceDb)</td>
-                                    <td>@Punti(v.IndiceRicalcolato)@(v.Differenze ? " ⚠" : "")</td>
-                                    <td>@(v.Corretto ? Punti(v.IndiceFinale) : "—")</td>
-                                    <td>
-                                        @foreach (var a in suoi)
-                                        {
-                                            <span class="ib-attenzione ib-avviso-breve" title="@a.Testo">⚠ @QualitaIndice.Nome(a.Tipo)</span>
-                                        }
-                                    </td>
-                                    <td><button type="button" class="pulsante-link" @onclick="() => _aperto = aperto ? null : v.IdVigneto">@(aperto ? "Chiudi" : "Dettaglio e correzioni")</button></td>
+                                var v = s.Vigneto;
+                                var classeRiga = $"ib-riga-{Classe(s.Gravita)}{(VignetoAperto == v.IdVigneto ? " ib-riga-aperta" : "")}";
+                                <tr class="@classeRiga" @onclick="() => Apri(v.IdVigneto)">
+                                    <td data-etichetta="Stato">@Chip(s)</td>
+                                    <td data-etichetta="Vigneto"><button type="button" class="pulsante-link ib-nome-vigneto">@v.Nome</button></td>
+                                    <td data-etichetta="Parametri">@v.NumParametriFinali su 9@(v.NumParametriFinali != v.NumParametriDb ? $" (nel database {v.NumParametriDb})" : "")</td>
+                                    <td data-etichetta="Indice nel database">@Punti(v.IndiceDb)</td>
+                                    <td data-etichetta="Indice corretto">@(v.Corretto ? Punti(v.IndiceFinale) : "—")</td>
+                                    <td data-etichetta="Differenza">@Differenza(s.Effetto)</td>
+                                    <td data-etichetta="Cosa non va">@CosaNonVa(s)</td>
                                 </tr>
-                                @if (aperto)
-                                {
-                                    <tr class="ib-dettaglio">
-                                        <td colspan="7">
-                                            @if (suoi.Count > 0)
-                                            {
-                                                <ul class="ib-avvisi">
-                                                    @foreach (var a in suoi)
-                                                    {
-                                                        <li><strong>@QualitaIndice.Nome(a.Tipo)</strong>: @a.Testo
-                                                            <small class="nota">(tocca: @string.Join(", ", a.Parametri.Select(p => CalcoloIndiceBigot.Parametro(p)?.Breve ?? p)))</small></li>
-                                                    }
-                                                </ul>
-                                            }
-                                            @Dettaglio(v)
-                                        </td>
-                                    </tr>
-                                }
                             }
                         </tbody>
                     </table>
                 </div>
-            </section>
+            }
 
-            <section class="ib-sezione ib-vendemmie">
-                <h2>Vendemmie reali caricate in Mappe · @AnnoScelto</h2>
+            <section class="ib-sezione ib-vendemmie" id="vendemmie">
+                <h2>Carica le vendemmie reali · @AnnoScelto</h2>
                 <p class="nota">
-                    Archivio provvisorio di Mappe, non il database 4Grapes. Carica il file «Vendemmie da compilare» (colonne L–O, ID del vigneto in P):
-                    per i vigneti caricati gli avvisi di vendemmia e produzione spariscono, e nel dettaglio del vigneto puoi usare la produzione per
-                    vite come correzione dell'indice.
+                    Se l'azienda ti ha dato le vendemmie, caricale qui: per quei vigneti spariscono gli avvisi «@QualitaIndice.Nome(TipoAvvisoQualita.Vendemmia)»
+                    e «@QualitaIndice.Nome(TipoAvvisoQualita.Produzione)», e nel vigneto puoi usare la produzione per vite al posto di quella stimata.
+                    Serve il file «Vendemmie da compilare» (colonne L–O, codice del vigneto in P). Restano in Mappe, non nel database 4Grapes.
                 </p>
                 <div class="ib-filtri">
                     <label>
@@ -226,9 +225,9 @@
                         {
                             <p class="ib-attenzione">@l.Scartate.Count righe scartate:</p>
                             <ul>
-                                @foreach (var s in l.Scartate.Take(30))
+                                @foreach (var x in l.Scartate.Take(30))
                                 {
-                                    <li>@s</li>
+                                    <li>@x</li>
                                 }
                             </ul>
                         }
@@ -278,21 +277,29 @@
             </section>
 
             <details class="ib-sezione ib-equazione">
-                <summary>L'equazione dell'indice (riservata)</summary>
+                <summary>Come si calcola l'indice</summary>
+                <p>
+                    L'indice va da 0 a circa 100 punti ed è la somma dei punti dei 9 parametri. Ogni parametro dà più o meno punti secondo il
+                    valore rilevato, fino a un massimo che dipende da quanto conta: la sanità dei grappoli fino a
+                    @PuntiMassimi("AMPELOPATIE") punti, la morfologia del grappolo solo fino a @PuntiMassimi("MORFOLOGIA"). Un parametro che manca
+                    vale 0 punti. Mappe rifà lo stesso conto del database («doppio calcolo») per controllare che torni, e lo rifà con i valori
+                    corretti a mano.
+                </p>
                 <p class="nota">
-                    Per ogni parametro: il valore si blocca nel dominio, poi Score = E4·V⁴ + E3·V³ + E2·V² + E1·V + E0 e
-                    Punteggio = Score ÷ Max × Peso ÷ 223 × 100. La vigoria passa prima da 1–10 a 1–7. L'indice è la somma dei punteggi;
-                    un parametro che manca vale 0. Righe di <code>dbo.ParametroIndice</code> copiate nell'analisi del 21/10/2026.
+                    Per i tecnici: il valore si blocca nel dominio, poi «score» = E4·V⁴ + E3·V³ + E2·V² + E1·V + E0 e
+                    punti = score ÷ Max × Peso ÷ 223 × 100. La vigoria passa prima da 1–10 a 1–7. Righe di <code>dbo.ParametroIndice</code>
+                    copiate nell'analisi del 21/10/2026 (riservate).
                 </p>
                 <div class="ib-tabella-scorre">
                     <table class="ib-tabella">
-                        <thead><tr><th>Parametro</th><th>Peso</th><th>Max</th><th>Dominio</th><th>E4</th><th>E3</th><th>E2</th><th>E1</th><th>E0</th></tr></thead>
+                        <thead><tr><th>Parametro</th><th>Peso</th><th>Punti massimi</th><th>Max</th><th>Dominio</th><th>E4</th><th>E3</th><th>E2</th><th>E1</th><th>E0</th></tr></thead>
                         <tbody>
                             @foreach (var e in ControlloIndice.Equazioni)
                             {
                                 <tr>
                                     <td>@ObiettiviIndice.Nome(e.Id)</td>
                                     <td>@e.Peso</td>
+                                    <td>@PuntiMassimi(e.Id)</td>
                                     <td>@e.Max.ToString("0.#", Cultura)</td>
                                     <td>@(e.ValoreMin is { } da && e.ValoreMax is { } a ? $"{da.ToString("0.##", Cultura)}–{a.ToString("0.##", Cultura)}" : "—")</td>
                                     @foreach (var c in new[] { e.E4, e.E3, e.E2, e.E1, e.E0 })
@@ -305,6 +312,11 @@
                     </table>
                 </div>
             </details>
+
+            @if (stati.FirstOrDefault(s => s.Vigneto.IdVigneto == VignetoAperto) is { } aperto)
+            {
+                @Pannello(aperto)
+            }
         }
     }
 </div>
@@ -314,6 +326,10 @@
 
     [SupplyParameterFromQuery(Name = "azienda")] private int? Azienda { get; set; }
     [SupplyParameterFromQuery(Name = "anno")] private int? Anno { get; set; }
+    /// <summary>Il riquadro scelto (<see cref="StatoControllo.Filtro"/>).</summary>
+    [SupplyParameterFromQuery(Name = "vedi")] private string? Vedi { get; set; }
+    /// <summary>Il vigneto aperto nel pannello laterale.</summary>
+    [SupplyParameterFromQuery(Name = "vigneto")] private int? VignetoAperto { get; set; }
     [CascadingParameter] private Task<AuthenticationState>? StatoAccesso { get; set; }
 
     private List<AziendaDto>? _aziende;
@@ -336,8 +352,9 @@
     private bool _interno;
     private bool _pronto;
     private bool _occupato;
-    private bool _soloDaGuardare;
-    private int? _aperto;
+    private IReadOnlyList<StatoVignetoControllo>? _stati;
+    /// <summary>Il parametro con il modulo «Correggi» aperto, (vigneto, parametro).</summary>
+    private (int, string)? _correggendo;
 
     /// <summary>Valore e motivo scritti e non ancora salvati, per (vigneto, parametro).</summary>
     private readonly Dictionary<(int, string), (string Valore, string Motivo)> _bozze = [];
@@ -356,7 +373,257 @@
     private static int? Numero(object? valore) =>
         int.TryParse(valore as string, NumberStyles.Integer, CultureInfo.InvariantCulture, out var n) ? n : null;
 
-    private static int DaConfermare(IReadOnlyList<ControlloVigneto> vigneti) => vigneti.Sum(v => v.Parametri.Count(p => p.DaAnnoPrima is not null));
+    private static string PuntiMassimi(string parametro) =>
+        CalcoloIndiceBigot.Parametro(parametro) is { } p ? StatoControllo.PuntiMassimi(p).ToString("0.#", Cultura) : "—";
+
+    private static string Classe(GravitaControllo g) => g switch
+    {
+        GravitaControllo.Mancano => "mancano",
+        GravitaControllo.DaGuardare => "guardare",
+        _ => "ok",
+    };
+
+    private static string ClassePasso(int n, int passo) => n < passo ? "ib-passo-fatto" : n == passo ? "ib-passo-attuale" : "";
+
+    private static RenderFragment Chip(StatoVignetoControllo s) => __builder =>
+    {
+        <span class="ib-chip ib-chip-@Classe(s.Gravita)">@StatoControllo.NomeGravita(s.Gravita)</span>
+        @if (s.Vigneto.Corretto)
+        {
+            <span class="ib-chip ib-chip-corretto">Corretto</span>
+        }
+    };
+
+    private static RenderFragment Differenza(double? effetto) => __builder =>
+    {
+        if (effetto is { } d)
+        {
+            <span class="ib-differenza @(Math.Abs(d) < 0.005 ? "" : d > 0 ? "ib-differenza-su" : "ib-differenza-giu")">@d.ToString("+0.00;-0.00;0.00", Cultura)</span>
+        }
+        else
+        {
+            <span class="nota">—</span>
+        }
+    };
+
+    /// <summary>Gli avvisi della riga, corti, con la spiegazione intera al passaggio del mouse.</summary>
+    private static RenderFragment CosaNonVa(StatoVignetoControllo s) => __builder =>
+    {
+        var nulla = true;
+        if (s.ParametriMancanti > 0)
+        {
+            nulla = false;
+            <span class="ib-avviso-breve ib-avviso-rosso" title="@StatoControllo.SpiegazioneMancano">Mancano @s.ParametriMancanti parametri</span>
+        }
+        foreach (var a in s.Aperti.DistinctBy(a => a.Tipo))
+        {
+            nulla = false;
+            <span class="ib-avviso-breve" title="@StatoControllo.Spiegazione(a.Tipo)">@QualitaIndice.Nome(a.Tipo)</span>
+        }
+        if (s.Vigneto.Differenze)
+        {
+            nulla = false;
+            <span class="ib-avviso-breve" title="@StatoControllo.SpiegazioneDifferenza">Doppio calcolo diverso</span>
+        }
+        if (s.DaConfermare > 0)
+        {
+            nulla = false;
+            <span class="ib-avviso-breve" title="@StatoControllo.SpiegazioneDaConfermare">Correzione dell'anno scorso da confermare</span>
+        }
+        foreach (var a in s.Sistemati.DistinctBy(a => a.Tipo))
+        {
+            <span class="ib-avviso-breve ib-avviso-sistemato" title="@StatoControllo.Spiegazione(a.Tipo)">✓ @QualitaIndice.Nome(a.Tipo): corretto</span>
+        }
+        if (nulla && s.Sistemati.Count == 0)
+        {
+            <span class="nota">niente</span>
+        }
+    };
+
+    private RenderFragment Pannello(StatoVignetoControllo s) => __builder =>
+    {
+        var v = s.Vigneto;
+        <div class="ib-velo" @onclick="Chiudi"></div>
+        <aside class="ib-pannello" aria-labelledby="ib-pannello-titolo">
+            <header>
+                <div>
+                    @Chip(s)
+                    <h2 id="ib-pannello-titolo">@v.Nome</h2>
+                </div>
+                <button type="button" class="ib-chiudi" aria-label="Chiudi il dettaglio" @onclick="Chiudi">×</button>
+            </header>
+
+            <div class="ib-pannello-indice">
+                <div><small>Indice nel database</small><strong>@Punti(v.IndiceDb)</strong><small>@v.NumParametriDb parametri su 9</small></div>
+                <span class="ib-freccia" aria-hidden="true">→</span>
+                <div><small>Indice corretto</small><strong>@(v.Corretto ? Punti(v.IndiceFinale) : "—")</strong><small>@(v.Corretto ? $"{v.NumParametriFinali} parametri su 9" : "nessuna correzione")</small></div>
+                @if (s.Effetto is { } effetto)
+                {
+                    <div><small>Effetto delle correzioni</small><strong>@Differenza(effetto)</strong></div>
+                }
+            </div>
+
+            @if (_messaggio is not null)
+            {
+                <p class="ib-esito-pannello" role="status">@_messaggio</p>
+            }
+
+            @if (s.ParametriMancanti > 0 || s.Aperti.Count > 0 || v.Differenze || s.DaConfermare > 0 || s.Sistemati.Count > 0)
+            {
+                <h3>Cosa non va</h3>
+                <ul class="ib-avvisi-chiari">
+                    @if (s.ParametriMancanti > 0)
+                    {
+                        <li class="ib-avviso-rosso">
+                            <strong>Mancano @s.ParametriMancanti parametri su 9</strong>
+                            (@string.Join(", ", v.Parametri.Where(p => !p.Presente).Select(p => p.Parametro.Breve.StartsWith("SFE") ? p.Parametro.Breve : p.Parametro.Breve.ToLowerInvariant())))
+                            <p>@StatoControllo.SpiegazioneMancano</p>
+                            <p class="ib-cosa-fare">Cosa fare: @StatoControllo.CosaFareMancano</p>
+                        </li>
+                    }
+                    @foreach (var a in s.Aperti)
+                    {
+                        <li>
+                            <strong>@QualitaIndice.Nome(a.Tipo)</strong>
+                            <p>@StatoControllo.Spiegazione(a.Tipo)</p>
+                            <p class="nota">In questo vigneto: @a.Testo</p>
+                            <p class="ib-cosa-fare">
+                                Cosa fare: @StatoControllo.CosaFare(a.Tipo)
+                                @if (a.Tipo is TipoAvvisoQualita.Vendemmia or TipoAvvisoQualita.Produzione)
+                                {
+                                    @(" ")<button type="button" class="pulsante-link" @onclick="VaiAlleVendemmie">Vai al caricamento</button>
+                                }
+                            </p>
+                        </li>
+                    }
+                    @if (v.Differenze)
+                    {
+                        <li>
+                            <strong>Doppio calcolo diverso</strong>
+                            <p>@StatoControllo.SpiegazioneDifferenza</p>
+                        </li>
+                    }
+                    @if (s.DaConfermare > 0)
+                    {
+                        <li>
+                            <strong>Correzioni dell'anno scorso da confermare</strong>
+                            <p>@StatoControllo.SpiegazioneDaConfermare</p>
+                        </li>
+                    }
+                    @foreach (var a in s.Sistemati)
+                    {
+                        <li class="ib-avviso-sistemato"><strong>✓ @QualitaIndice.Nome(a.Tipo)</strong>: sistemato con la correzione a mano.</li>
+                    }
+                </ul>
+            }
+
+            <h3>I 9 parametri</h3>
+            <p class="nota">Per ogni parametro: il valore rilevato, quello corretto da te e i punti che dà all'indice.</p>
+            @if (_proposte is null && v.Parametri.Any(p => !p.Presente || p.Parametro.Id == "REGIME IDRICO"))
+            {
+                <p><button type="button" class="pulsante-secondario" disabled="@_occupato" @onclick="ProponiAsync">Cerca le ricostruzioni dei dati mancanti</button></p>
+            }
+            <div class="ib-schede">
+                @foreach (var p in v.Parametri)
+                {
+                    @Scheda(v, p)
+                }
+            </div>
+            <p class="nota">
+                Le correzioni stanno in Mappe, non nel database 4Grapes, e valgono per il report fine stagione 2.0. Se correggi SFE o
+                produzione, SFE/kg si ricalcola da solo.
+            </p>
+        </aside>
+    };
+
+    private RenderFragment Scheda(ControlloVigneto v, ControlloParametro p) => __builder =>
+    {
+        var id = p.Parametro.Id;
+        var corretta = p.Correzione is { Valore: not null } c0 ? c0 : null;
+        var proposta = corretta is null ? _proposte?.FirstOrDefault(x => x.IdVigneto == v.IdVigneto && x.Parametro == id) : null;
+        var classe = corretta is not null ? "ib-scheda-corretta" : !p.Presente ? "ib-scheda-manca" : p.Differenza || p.DaAnnoPrima is not null ? "ib-scheda-guardare" : "";
+        var effetto = corretta is not null ? (p.PunteggioCorretto ?? 0) - (p.PunteggioDb ?? 0) : (double?)null;
+        <article class="ib-scheda @classe">
+            <header>
+                <strong>@ObiettiviIndice.Nome(id)</strong>
+                <small>fino a @PuntiMassimi(id) punti</small>
+            </header>
+            <div class="ib-scheda-valori">
+                <div><small>Rilevato</small><span>@(p.ValoreDb is { } val ? Numero(id, ControlloIndice.ValorePagina(id, val)) : "manca")</span></div>
+                <span class="ib-freccia" aria-hidden="true">→</span>
+                <div><small>Corretto</small><span>@(corretta is not null ? Numero(id, corretta.Valore) : "—")</span></div>
+                <span class="ib-freccia" aria-hidden="true">→</span>
+                <div>
+                    <small>Punti</small>
+                    <span>
+                        @(corretta is not null ? $"{Punti(p.PunteggioDb)} → {Punti(p.PunteggioCorretto)}" : Punti(p.PunteggioDb))
+                        @if (effetto is { } e)
+                        {
+                            @Differenza(e)
+                        }
+                    </span>
+                </div>
+            </div>
+            @if (p.Differenza)
+            {
+                <p class="ib-scheda-nota">Il ricalcolo di Mappe dà @Punti(p.PunteggioRicalcolato) punti invece di @Punti(p.PunteggioDb): vale il database.</p>
+            }
+            @if (p.Correzione is { Valore: not null, Versione: ControlloIndice.VersioneAutomatica } auto)
+            {
+                <p class="nota">Calcolato da Mappe: @auto.Motivo</p>
+            }
+            else if (corretta is not null)
+            {
+                <p class="nota">«@corretta.Motivo» · @corretta.Autore · @Ora(corretta.CreatoIl)</p>
+            }
+            else if (p.DaAnnoPrima is { Valore: not null } prima)
+            {
+                <p class="ib-scheda-nota">Nel @(AnnoScelto - 1) era stato corretto a @Numero(id, prima.Valore) («@prima.Motivo»).</p>
+                <button type="button" class="pulsante-grande" disabled="@_occupato" @onclick="() => ConfermaAsync(v.IdVigneto, id, prima)">Usalo anche nel @AnnoScelto</button>
+            }
+            @if (proposta is not null)
+            {
+                <p class="ib-scheda-nota">Ricostruzione proposta: <strong>@Numero(id, proposta.Valore)</strong>. @proposta.Motivo</p>
+                <button type="button" class="pulsante-grande" disabled="@_occupato" @onclick="() => UsaPropostaAsync(proposta)">Usa la ricostruzione</button>
+            }
+            @if (corretta is null && id == "PRODUZIONE" && Vendemmia(v.IdVigneto) is { } vend && VendemmieExcel.KgPerVite(vend, VignetoCampo(v.IdVigneto)) is { } kgVite)
+            {
+                <p class="ib-scheda-nota">Vendemmia caricata: @vend.ProduzioneKg!.Value.ToString("#,0", Cultura) kg = @kgVite.ToString("0.00", Cultura) kg per vite.</p>
+                <button type="button" class="pulsante-grande" disabled="@_occupato" @onclick="() => UsaVendemmiaAsync(v.IdVigneto, vend, kgVite)">Usa la vendemmia reale</button>
+            }
+            @if (_correggendo == (v.IdVigneto, id))
+            {
+                var bozza = Bozza(v.IdVigneto, p);
+                <div class="ib-modulo-correzione">
+                    <label>
+                        <span>Valore corretto <small class="nota">(@Scala(id))</small></span>
+                        <input type="text" inputmode="decimal" aria-label="@($"Valore corretto {p.Parametro.Nome}")"
+                               value="@bozza.Valore" @onchange="e => ScriviBozza(v.IdVigneto, id, e.Value as string, null)" />
+                    </label>
+                    <label>
+                        <span>Perché (obbligatorio)</span>
+                        <input type="text" aria-label="@($"Motivo {p.Parametro.Nome}")" placeholder="es. grappoli danneggiati scartati in campo"
+                               value="@bozza.Motivo" @onchange="e => ScriviBozza(v.IdVigneto, id, null, e.Value as string)" />
+                    </label>
+                    <p class="nota">Puoi anche scrivere una variazione sul dato rilevato: «+20%» sulla produzione aggiunge la quota scartata in campo.</p>
+                    <div class="ib-azioni-scheda">
+                        <button type="button" class="pulsante-grande" disabled="@_occupato" @onclick="() => SalvaAsync(v.IdVigneto, id)">Salva la correzione</button>
+                        <button type="button" class="pulsante-link" @onclick="() => _correggendo = null">Annulla</button>
+                    </div>
+                </div>
+            }
+            else
+            {
+                <div class="ib-azioni-scheda">
+                    <button type="button" class="pulsante-grande pulsante-grande-secondario" @onclick="() => _correggendo = (v.IdVigneto, id)">@(corretta is not null && p.Correzione!.Versione > ControlloIndice.VersioneAutomatica ? "Cambia la correzione" : "Correggi")</button>
+                    @if (corretta is not null && p.Correzione!.Versione > ControlloIndice.VersioneAutomatica)
+                    {
+                        <button type="button" class="pulsante-link" disabled="@_occupato" @onclick="() => TogliAsync(v.IdVigneto, id)">Togli la correzione</button>
+                    }
+                </div>
+            }
+        </article>
+    };
 
     private static string Scala(string parametro)
     {
@@ -372,84 +639,6 @@
         };
         return $"{da.ToString("0.##", Cultura)}–{a.ToString("0.##", Cultura)}{classi}";
     }
-
-    private RenderFragment Dettaglio(ControlloVigneto v) => __builder =>
-    {
-        <table class="ib-tabella ib-tabella-parametri">
-            <thead>
-                <tr>
-                    <th>Parametro (peso)</th>
-                    <th>Valore nel database</th>
-                    <th>Score</th>
-                    <th>Punteggio nel database</th>
-                    <th>Ricalcolato</th>
-                    <th>Correzione a mano</th>
-                    <th>Punteggio corretto</th>
-                </tr>
-            </thead>
-            <tbody>
-                @foreach (var p in v.Parametri)
-                {
-                    var id = p.Parametro.Id;
-                    var bozza = Bozza(v.IdVigneto, p);
-                    <tr class="@(p.Differenza ? "ib-riga-differenza" : p.Correzione is { Valore: not null } ? "ib-riga-corretta" : "")">
-                        <td><strong>@p.Parametro.Breve</strong> <small class="nota">(@p.Parametro.Peso)</small></td>
-                        <td>@(p.ValoreDb is { } val ? Numero(id, ControlloIndice.ValorePagina(id, val)) : "manca")</td>
-                        <td>@(p.ScoreDb?.ToString("0.###", Cultura) ?? "—")</td>
-                        <td>@Punti(p.PunteggioDb)</td>
-                        <td>@Punti(p.PunteggioRicalcolato)@(p.Differenza ? $" ⚠ {(p.PunteggioRicalcolato - p.PunteggioDb)!.Value.ToString("+0.00;-0.00", Cultura)}" : "")</td>
-                        <td class="ib-correzione">
-                            <input type="text" inputmode="decimal" size="5" aria-label="@($"Valore corretto {p.Parametro.Nome}")" placeholder="valore"
-                                   value="@bozza.Valore" @onchange="e => ScriviBozza(v.IdVigneto, id, e.Value as string, null)" />
-                            <input type="text" size="22" aria-label="@($"Motivo {p.Parametro.Nome}")" placeholder="perché (obbligatorio)"
-                                   value="@bozza.Motivo" @onchange="e => ScriviBozza(v.IdVigneto, id, null, e.Value as string)" />
-                            <button type="button" class="pulsante-secondario" disabled="@_occupato" @onclick="() => SalvaAsync(v.IdVigneto, id)">Salva</button>
-                            @if (p.Correzione is { Valore: not null, Versione: ControlloIndice.VersioneAutomatica } auto)
-                            {
-                                <br /><small class="nota">@Numero(id, auto.Valore) · @auto.Motivo</small>
-                            }
-                            else if (p.Correzione is { Valore: not null } c)
-                            {
-                                <button type="button" class="pulsante-link" disabled="@_occupato" @onclick="() => TogliAsync(v.IdVigneto, id)">Togli</button>
-                                <br /><small class="nota">forzato a @Numero(id, c.Valore) · «@c.Motivo» · v@(c.Versione) · @c.Autore · @Ora(c.CreatoIl)</small>
-                            }
-                            else if (p.DaAnnoPrima is { Valore: not null } prima)
-                            {
-                                <br /><small class="ib-attenzione">Da confermare: nel @(AnnoScelto - 1) forzato a @Numero(id, prima.Valore) («@prima.Motivo»).</small>
-                                <button type="button" class="pulsante-link" disabled="@_occupato" @onclick="() => ConfermaAsync(v.IdVigneto, id, prima)">Usalo anche nel @AnnoScelto</button>
-                            }
-                            @if (p.Correzione is not { Valore: not null } && _proposte?.FirstOrDefault(x => x.IdVigneto == v.IdVigneto && x.Parametro == id) is { } proposta)
-                            {
-                                <br /><small class="ib-attenzione">Proposta da rivedere: @proposta.Motivo</small>
-                                <button type="button" class="pulsante-link" disabled="@_occupato" @onclick="() => UsaPropostaAsync(proposta)">Usala</button>
-                            }
-                            @if (id == "PRODUZIONE" && Vendemmia(v.IdVigneto) is { } vend && VendemmieExcel.KgPerVite(vend, VignetoCampo(v.IdVigneto)) is { } kgVite)
-                            {
-                                <br /><small class="nota">Vendemmia caricata: @vend.ProduzioneKg!.Value.ToString("#,0", Cultura) kg = @kgVite.ToString("0.00", Cultura) kg/vite.</small>
-                                <button type="button" class="pulsante-link" disabled="@_occupato" @onclick="() => UsaVendemmiaAsync(v.IdVigneto, vend, kgVite)">Usala come produzione</button>
-                            }
-                            <br /><small class="nota">scala @Scala(id)</small>
-                        </td>
-                        <td>@(p.Correzione is { Valore: not null } ? Punti(p.PunteggioCorretto) : "—")</td>
-                    </tr>
-                }
-                <tr>
-                    <td><strong>Indice</strong></td>
-                    <td></td>
-                    <td></td>
-                    <td><strong>@Punti(v.IndiceDb)</strong></td>
-                    <td><strong>@Punti(v.IndiceRicalcolato)</strong></td>
-                    <td>@(v.Corretto ? $"{v.NumParametriFinali} parametri su 9" : "")</td>
-                    <td><strong>@(v.Corretto ? Punti(v.IndiceFinale) : "—")</strong></td>
-                </tr>
-            </tbody>
-        </table>
-        <p class="nota">
-            Le correzioni stanno in Mappe, non nel database 4Grapes. Il valore si scrive come si legge in questa pagina (sanità in % di
-            grappoli sani), oppure come variazione sul dato: «+20%» sulla produzione aggiunge la quota scartata in campo. Se correggi SFE o
-            produzione, SFE/kg si ricalcola da solo.
-        </p>
-    };
 
     private (string Valore, string Motivo) Bozza(int vigneto, ControlloParametro p) =>
         _bozze.TryGetValue((vigneto, p.Parametro.Id), out var b) ? b
@@ -497,7 +686,7 @@
         _caricati = (Azienda, Anno);
         _errore = null;
         _bozze.Clear();
-        _aperto = null;
+        _correggendo = null;
         try
         {
             _aziende ??= (await AziendeApiClient.GetAziendeAsync()).OrderBy(a => a.Nome).ToList();
@@ -621,6 +810,7 @@
         _avvisi = _campo is { } campo
             ? QualitaIndice.Avvisi(campo, AnnoScelto, _controllo.Where(v => v.NumParametriDb > 0).Select(v => v.IdVigneto), caricate)
             : [];
+        _stati = StatoControllo.Vigneti(_controllo, _avvisi);
     }
 
     private string NomeVigneto(int id) => _report?.Vigneti.FirstOrDefault(v => v.Id == id)?.Nome ?? $"Vigneto {id}";
@@ -706,7 +896,31 @@
     }
 
     private void Cambia(int? azienda, int? anno) =>
-        Navigation.NavigateTo(Navigation.GetUriWithQueryParameters(new Dictionary<string, object?> { ["azienda"] = azienda, ["anno"] = anno }));
+        Navigation.NavigateTo(Navigation.GetUriWithQueryParameters(new Dictionary<string, object?>
+            { ["azienda"] = azienda, ["anno"] = anno, ["vedi"] = null, ["vigneto"] = null }));
+
+    private void Filtra(FiltroControllo f) =>
+        Navigation.NavigateTo(Navigation.GetUriWithQueryParameter("vedi", StatoControllo.Chiave(f)), replace: true);
+
+    private void Apri(int vigneto)
+    {
+        _messaggio = null;
+        _correggendo = null;
+        Navigation.NavigateTo(Navigation.GetUriWithQueryParameter("vigneto", vigneto));
+    }
+
+    private void Chiudi()
+    {
+        _messaggio = null;
+        _correggendo = null;
+        Navigation.NavigateTo(Navigation.GetUriWithQueryParameter("vigneto", (int?)null));
+    }
+
+    private void VaiAlleVendemmie()
+    {
+        _correggendo = null;
+        Navigation.NavigateTo(Navigation.GetUriWithQueryParameter("vigneto", (int?)null) + "#vendemmie");
+    }
 
     private Task SalvaAsync(int vigneto, string parametro)
     {
@@ -749,6 +963,7 @@
             {
                 _correzioni = nuove;
                 _bozze.Remove((richiesta.IdVigneto, richiesta.Parametro));
+                _correggendo = null;
                 Calcola(r);
                 var nome = CalcoloIndiceBigot.Parametro(richiesta.Parametro)?.Breve ?? richiesta.Parametro;
                 _messaggio = richiesta.Valore is null ? $"{nome}: correzione tolta, vale il dato del database." : $"{nome}: corretto, indice ricalcolato.";

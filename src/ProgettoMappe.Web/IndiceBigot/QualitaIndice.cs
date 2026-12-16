@@ -85,9 +85,10 @@ public static class QualitaIndice
 
     public static string Nome(TipoAvvisoQualita tipo) => tipo switch
     {
-        TipoAvvisoQualita.Vendemmia => "Fino alla vendemmia",
-        TipoAvvisoQualita.Produzione => "Produzione",
-        _ => "Stress idrico",
+        // Task #505: «Fino alla vendemmia» non si capiva; la spiegazione intera è in StatoControllo.Spiegazione.
+        TipoAvvisoQualita.Vendemmia => "Rilievi fermi prima della vendemmia",
+        TipoAvvisoQualita.Produzione => "Produzione stimata",
+        _ => "Stress idrico senza l'estate",
     };
 
     private static string Giorno(DateTime d) => d.ToString("dd/MM", Cultura);

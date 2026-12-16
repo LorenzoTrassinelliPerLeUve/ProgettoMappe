@@ -29,5 +29,6 @@ for i in $(seq 1 90); do
   curl --noproxy '*' -s -o /dev/null http://127.0.0.1:5860/salute && curl --noproxy '*' -s -o /dev/null http://127.0.0.1:5861/salute && break
   sleep 1
 done
-node "$qui/foto.mjs" "$qui"
+# FOTO/USCITA: un altro script e un'altra cartella (le schermate «dopo» della task #505, ../ux/giro.sh).
+node "${FOTO:-$qui/foto.mjs}" "${USCITA:-$qui}"
 kill $api $web

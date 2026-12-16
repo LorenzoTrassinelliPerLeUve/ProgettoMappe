@@ -5040,22 +5040,128 @@ button.rs-origine:hover, button.rs-origine:focus-visible { background: #f3f9ea; 
     }
 }
 
-/* Indice Bigot: analisi e controllo (task #501) */
-.ib-controllo .ib-riassunto { margin: 0 0 1rem; padding-left: 1.2rem; line-height: 1.6; }
-.ib-controllo .ib-ok { color: var(--verde-scuro); font-weight: 600; }
-.ib-controllo .ib-attenzione { color: #a35a00; font-weight: 600; }
-.ib-controllo .ib-spunta { flex-direction: row; align-items: center; gap: 0.4rem; }
-.ib-tabella.ib-tabella-controllo td, .ib-tabella.ib-tabella-parametri td { white-space: normal; vertical-align: top; }
-.ib-tabella .ib-riga-differenza td { background: #fff3e0; }
-.ib-tabella .ib-riga-corretta td { background: var(--verde-tenue); }
-.ib-tabella tr.ib-dettaglio > td { background: #fafafa; padding: 0.8rem; }
-.ib-correzione { min-width: 18rem; }
-.ib-correzione input { min-height: 2.2rem; padding: 0.2rem 0.4rem; font: inherit; margin: 0 0.2rem 0.2rem 0; }
-.ib-correzione input[inputmode="decimal"] { width: 4.8rem; }
-.ib-equazione summary { cursor: pointer; font-weight: 600; }
-.ib-controllo .ib-conteggio-avviso { margin-right: 0.8rem; }
-.ib-controllo .ib-avviso-breve { display: block; font-size: 0.85rem; font-weight: 400; white-space: nowrap; }
-.ib-controllo .ib-avvisi { margin: 0 0 0.8rem; padding-left: 1.2rem; }
+/* Indice Bigot: analisi e controllo (task #501, UX rifatta nella #505). Colori con la parola dentro:
+   verde ok, giallo da guardare, rosso dati mancanti, viola corretto. */
+.ib-controllo {
+    --ib-ok: #2e7d32; --ib-ok-fondo: #e8f5e9;
+    --ib-giallo: #8a5a00; --ib-giallo-fondo: #fff4d6; --ib-giallo-bordo: #f0c45a;
+    --ib-rosso: #b3261e; --ib-rosso-fondo: #fdecea;
+    --ib-viola-fondo: #ecebf3;
+}
+.ib-controllo .ib-attenzione { color: var(--ib-giallo); font-weight: 600; }
+.ib-controllo .pulsante-link { border: none; background: none; color: var(--viola); text-decoration: underline; cursor: pointer; padding: 0; font: inherit; }
+.ib-controllo .pulsante-secondario, .ib-controllo .pulsante-grande {
+    display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0.5rem 1rem;
+    border-radius: var(--raggio); font: inherit; font-weight: 600; cursor: pointer; text-decoration: none;
+}
+.ib-controllo .pulsante-secondario { border: 1px solid var(--viola); background: var(--bianco); color: var(--viola); }
+.ib-controllo .pulsante-grande { border: 1px solid var(--viola); background: var(--viola); color: var(--bianco); }
+.ib-controllo .pulsante-grande-secondario { background: var(--bianco); color: var(--viola); }
+.ib-controllo button:disabled { opacity: 0.55; cursor: wait; }
+
+.ib-chip { display: inline-block; padding: 0.1rem 0.55rem; border-radius: 999px; font-size: 0.85rem; font-weight: 600; white-space: nowrap; margin: 0.1rem 0.2rem 0.1rem 0; }
+.ib-chip-ok { background: var(--ib-ok-fondo); color: var(--ib-ok); }
+.ib-chip-guardare { background: var(--ib-giallo-fondo); color: var(--ib-giallo); }
+.ib-chip-mancano { background: var(--ib-rosso-fondo); color: var(--ib-rosso); }
+.ib-chip-corretto { background: var(--ib-viola-fondo); color: var(--viola); }
+
+/* Percorso guidato */
+.ib-passi { list-style: none; margin: 0 0 1rem; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.6rem; }
+.ib-passi li { display: flex; gap: 0.7rem; padding: 0.8rem; border: 1px solid var(--bordo); border-radius: var(--raggio); background: var(--bianco); }
+.ib-passi li p { margin: 0.3rem 0; }
+.ib-passi .ib-passo-numero { flex: none; width: 2rem; height: 2rem; border-radius: 50%; display: grid; place-items: center; font-weight: 700; background: var(--fondo); color: var(--ardesia); }
+.ib-passi .ib-passo-attuale { border: 2px solid var(--viola); }
+.ib-passi .ib-passo-attuale .ib-passo-numero { background: var(--viola); color: var(--bianco); }
+.ib-passi .ib-passo-fatto .ib-passo-numero { background: var(--ib-ok-fondo); color: var(--ib-ok); }
+
+/* Riquadri di sintesi che filtrano */
+.ib-riquadri { display: grid; grid-template-columns: repeat(6, 1fr); gap: 0.5rem; margin: 0 0 0.6rem; }
+.ib-riquadro { display: flex; flex-direction: column; align-items: flex-start; gap: 0.1rem; min-height: 44px; padding: 0.6rem 0.7rem; text-align: left;
+    border: 1px solid var(--bordo); border-left: 5px solid var(--ardesia-chiaro); border-radius: var(--raggio); background: var(--bianco); font: inherit; cursor: pointer; }
+.ib-riquadro strong { font-size: 1.6rem; line-height: 1.1; font-family: var(--font-titoli); }
+.ib-riquadro span { font-weight: 600; }
+.ib-riquadro small { color: var(--ardesia); line-height: 1.25; }
+.ib-riquadro[aria-pressed="true"] { background: var(--fondo); box-shadow: inset 0 0 0 2px var(--viola); }
+.ib-riquadro-tuttook { border-left-color: var(--ib-ok); }
+.ib-riquadro-incompleti { border-left-color: var(--ib-rosso); }
+.ib-riquadro-stimati, .ib-riquadro-differenze { border-left-color: var(--ib-giallo-bordo); }
+.ib-riquadro-corretti { border-left-color: var(--viola); }
+
+/* Tabella per gravità */
+.ib-tabella.ib-tabella-controllo td { white-space: normal; vertical-align: top; }
+.ib-tabella-controllo tbody tr { cursor: pointer; }
+.ib-tabella-controllo tbody tr:hover td { background: var(--fondo); }
+.ib-tabella-controllo tr.ib-riga-mancano td:first-child { box-shadow: inset 5px 0 0 var(--ib-rosso); }
+.ib-tabella-controllo tr.ib-riga-guardare td:first-child { box-shadow: inset 5px 0 0 var(--ib-giallo-bordo); }
+.ib-tabella-controllo tr.ib-riga-ok td:first-child { box-shadow: inset 5px 0 0 var(--ib-ok); }
+.ib-tabella-controllo tr.ib-riga-aperta td { background: var(--ib-viola-fondo); }
+.ib-controllo .ib-nome-vigneto { font-weight: 700; text-align: left; }
+.ib-differenza { font-weight: 700; padding: 0.05rem 0.4rem; border-radius: 4px; }
+.ib-differenza-su { background: var(--ib-ok-fondo); color: var(--ib-ok); }
+.ib-differenza-giu { background: var(--ib-rosso-fondo); color: var(--ib-rosso); }
+.ib-controllo .ib-avviso-breve { display: inline-block; margin: 0.1rem 0.3rem 0.1rem 0; padding: 0.05rem 0.45rem; border-radius: 4px; font-size: 0.85rem;
+    background: var(--ib-giallo-fondo); color: var(--ib-giallo); cursor: help; }
+.ib-controllo .ib-avviso-rosso.ib-avviso-breve { background: var(--ib-rosso-fondo); color: var(--ib-rosso); }
+.ib-controllo .ib-avviso-sistemato.ib-avviso-breve { background: var(--ib-viola-fondo); color: var(--viola); }
+
+/* Pannello laterale del vigneto */
+.ib-velo { position: fixed; inset: 0; background: rgba(33, 35, 49, 0.25); z-index: 900; }
+.ib-pannello { position: fixed; top: 0; right: 0; bottom: 0; width: min(40rem, 100vw); overflow-y: auto; z-index: 901; background: var(--bianco);
+    box-shadow: -4px 0 18px rgba(33, 35, 49, 0.2); padding: 1rem 1.2rem calc(2rem + env(safe-area-inset-bottom)); border-left: 4px solid var(--viola); }
+.ib-pannello > header { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; }
+.ib-pannello h2 { margin: 0.2rem 0 0.6rem; font-size: 1.3rem; }
+.ib-pannello h3 { margin: 1.1rem 0 0.4rem; font-size: 1.05rem; }
+.ib-chiudi { min-width: 44px; min-height: 44px; border: 1px solid var(--bordo); border-radius: var(--raggio); background: var(--bianco); font-size: 1.6rem; line-height: 1; cursor: pointer; }
+.ib-pannello-indice { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 1rem; padding: 0.7rem; background: var(--fondo); border-radius: var(--raggio); }
+.ib-pannello-indice > div { display: flex; flex-direction: column; }
+.ib-pannello-indice strong { font-size: 1.5rem; font-family: var(--font-titoli); }
+.ib-pannello-indice small { color: var(--ardesia); }
+.ib-freccia { color: var(--ardesia); font-size: 1.2rem; }
+.ib-esito-pannello, .ib-esito-pagina { margin: 0.7rem 0; padding: 0.5rem 0.7rem; border-radius: var(--raggio); background: var(--ib-ok-fondo); color: var(--ib-ok); font-weight: 600; }
+.ib-avvisi-chiari { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; }
+.ib-avvisi-chiari li { padding: 0.6rem 0.7rem; border-radius: var(--raggio); background: var(--ib-giallo-fondo); border-left: 4px solid var(--ib-giallo-bordo); }
+.ib-avvisi-chiari li.ib-avviso-rosso { background: var(--ib-rosso-fondo); border-left-color: var(--ib-rosso); }
+.ib-avvisi-chiari li.ib-avviso-sistemato { background: var(--ib-viola-fondo); border-left-color: var(--viola); }
+.ib-avvisi-chiari p { margin: 0.25rem 0 0; }
+.ib-cosa-fare { font-weight: 600; }
+.ib-schede { display: grid; grid-template-columns: 1fr; gap: 0.6rem; }
+.ib-scheda { padding: 0.7rem; border: 1px solid var(--bordo); border-left: 5px solid var(--ib-ok); border-radius: var(--raggio); }
+.ib-scheda.ib-scheda-manca { border-left-color: var(--ib-rosso); background: #fffafa; }
+.ib-scheda.ib-scheda-guardare { border-left-color: var(--ib-giallo-bordo); }
+.ib-scheda.ib-scheda-corretta { border-left-color: var(--viola); }
+.ib-scheda > header { display: flex; justify-content: space-between; gap: 0.5rem; align-items: baseline; }
+.ib-scheda > header small { color: var(--ardesia); white-space: nowrap; }
+.ib-scheda-valori { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.8rem; margin: 0.4rem 0; }
+.ib-scheda-valori > div { display: flex; flex-direction: column; }
+.ib-scheda-valori small { color: var(--ardesia); font-size: 0.8rem; }
+.ib-scheda-valori span { font-weight: 600; }
+.ib-scheda p { margin: 0.3rem 0; }
+.ib-scheda-nota { color: var(--ib-giallo); }
+.ib-azioni-scheda { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; margin-top: 0.4rem; }
+.ib-modulo-correzione { display: grid; gap: 0.4rem; margin-top: 0.4rem; padding: 0.6rem; background: var(--fondo); border-radius: var(--raggio); }
+.ib-modulo-correzione label { display: flex; flex-direction: column; gap: 0.2rem; }
+.ib-modulo-correzione input { min-height: 44px; padding: 0.3rem 0.5rem; font: inherit; border: 1px solid var(--bordo); border-radius: var(--raggio); }
+.ib-equazione summary { cursor: pointer; font-weight: 600; min-height: 44px; display: flex; align-items: center; }
+
+/* Tablet e telefono: passi e riquadri in colonna, tabella a schede, pannello a tutta larghezza */
+@media (max-width: 1100px) {
+    .ib-riquadri { grid-template-columns: repeat(3, 1fr); }
+}
+@media (max-width: 800px) {
+    .ib-passi { grid-template-columns: 1fr; }
+    .ib-riquadri { grid-template-columns: repeat(2, 1fr); }
+    .ib-tabella-controllo thead { display: none; }
+    .ib-tabella-controllo, .ib-tabella-controllo tbody, .ib-tabella-controllo tr, .ib-tabella-controllo td { display: block; width: 100%; }
+    .ib-tabella-controllo tr { margin-bottom: 0.6rem; border: 1px solid var(--bordo); border-radius: var(--raggio); overflow: hidden; }
+    .ib-tabella-controllo td { border: none; padding: 0.25rem 0.7rem; }
+    .ib-tabella-controllo td::before { content: attr(data-etichetta) ": "; color: var(--ardesia); font-size: 0.85rem; }
+    .ib-tabella-controllo td[data-etichetta="Vigneto"]::before { content: none; }
+    .ib-tabella-controllo tr.ib-riga-mancano { border-left: 5px solid var(--ib-rosso); }
+    .ib-tabella-controllo tr.ib-riga-guardare { border-left: 5px solid var(--ib-giallo-bordo); }
+    .ib-tabella-controllo tr.ib-riga-ok { border-left: 5px solid var(--ib-ok); }
+    .ib-tabella-controllo tr td:first-child { box-shadow: none !important; }
+    .ib-pannello { border-left: none; }
+}
 
 /* Indice Bigot: obiettivi e cruscotto «a che punto sono» (task #419, Reportistica R6) */
 .ib-tabella.ib-tabella-obiettivi td, .ib-tabella.ib-tabella-cruscotto td { white-space: normal; }

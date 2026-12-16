@@ -61,7 +61,8 @@ public sealed record ControlloVigneto(int IdVigneto, string Nome, IReadOnlyList<
     public double? IndiceRicalcolato => NumParametriDb > 0 ? Parametri.Sum(p => p.PunteggioRicalcolato ?? 0) : null;
     public double? IndiceFinale => NumParametriFinali > 0 ? Parametri.Sum(p => p.PunteggioFinale ?? 0) : null;
     public bool Differenze => Parametri.Any(p => p.Differenza);
-    public bool Corretto => Parametri.Any(p => p.Correzione is not null);
+    /// <summary>Almeno un parametro con un valore corretto (una correzione tolta non conta, task #505).</summary>
+    public bool Corretto => Parametri.Any(p => p.Correzione is { Valore: not null });
 }
 
 /// <summary>

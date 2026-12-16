@@ -1,7 +1,42 @@
 # Proposta per Giovanni: Mappe secondo le linee guida del 16/12 (task #513)
 
-Fonte: RIASSUNTO.md, trascrizione.txt, telefonata-15-12.md, prototipo-matrici-satta.html (il modello per le matrici).
-Regola di Giovanni: **prima la proposta, poi il codice**. Qui c'è cosa faremmo; si costruisce solo dopo il suo sì.
+Fonte: RIASSUNTO.md, trascrizione.txt, telefonata-15-12.md, prototipo-matrici-satta.html **versione 3** (con
+prototipo-dati-satta.json) e FEEDBACK-PROTOTIPO-V2.md. Decisione del proprietario (16/12 14:32): «se la proposta di Mappe
+rispetta la versione 3 dell'artefatto, iniziamola». Ordine: A → B → D → E → C; a ogni pezzo anteprima, schermate, rilascio.
+
+## Cosa è cambiato rispetto alla prima stesura (allineamento alla versione 3)
+Il pezzo A **non** è più la bozza a dati inventati: Mappe fa **come la versione 3** (stesse schede, stesse regole), con i
+dati di Mappe e le correzioni nell'archivio provvisorio #511. Punto per punto:
+1. **Schede**: Quadro d'insieme, Stress idrico, Sanità, Produzione, Vigoria, SFE, SFE/kg, Morfologia, Meteo, Conferma
+   (prima: Insieme, Stress, Vigoria, Sanità, Produzione, Morfologia, SFE, SFE/kg, «Usa per l'indice»; il Meteo entra qui).
+2. **Filtri**: «seleziona tutti» e poi togli i singoli; filtro per vitigno separato dalla spunta per vigneto; solo i
+   selezionati; righe compatte.
+3. **Vigna → vigneto → sotto-vigneto**: righe raggruppate per vigna con una riga «media vigna» in fondo; sigla «sub» sul
+   vigneto, clic → righe dei sotto-vigneti con rilievi, stessi dati e Indice Bigot ricalcolato per sotto-vigneto, chiudibili.
+4. **Anni prima uno per uno** (ultimi 10 con dati, i più vecchi in una media), corsivi e più piccoli, doppia linea prima
+   dell'anno in corso; mai una mediana sola.
+5. **Stress idrico**: «entra nell'indice» = la classe più alta fino alla vendemmia, come il DB (senza correzioni coincide con
+   «nel DB»); dopo la vendemmia grigio; «completa fino alla vendemmia» = mediana degli altri vigneti della vigna nella
+   settimana, poi l'ultimo dato corretto col meteo (settimane secche +1 ogni 2, piovose −1, irriguo al massimo Medio);
+   colonna AWC del suolo iniziale.
+6. **Sanità**: filtro per causa (peronospora, oidio, tignole, botrite, marciume acido, scottatura…), dettaglio per causa in
+   ogni cella, anni prima; **due numeri distinti**: «uva sana in cantina %» (lo scarto si riaggiunge alla produzione) e
+   «pulizia del danno %» (sanità 80, pulizia 90% → 98); avviso se lo scarto è più grande del danno rilevato.
+7. **Produzione**: spiegazione su ogni colonna, kg pesati in cantina, produzione degli anni prima, colonne «a macchina» solo
+   se dichiarata (+10%), scarto «dichiarato dal produttore» distinto dalla stima in pianta, fallanze con anno e attendibilità,
+   cronaca, certificato.
+8. **Vigoria e morfologia**: scala con legenda (vigoria 1 verde chiaro … 10 rosso; morfologia 6 molto spargolo … 1 molto
+   compatto); proposta in una colonna «2026 proposta» separata, accetta/scarta anche tutte con un clic; celle modificate a righe;
+   vigoria 2026 segnata «senza legno».
+9. **SFE**: proposta mai sotto l'ultima misura né sotto l'anno prima (più alto fra ultima misura, anno prima, anni prima ×
+   andamento dell'azienda); le cimature vere restano; data di vendemmia in colonna; celle apribili.
+10. **SFE/kg**: «nel DB» (prima) e «corretto» (con le correzioni delle schede prima), con quanto e perché è cambiato.
+11. **Conferma**: riepilogo delle celle corrette per parametro e conferma finale esplicita «metti tutto nel report».
+12. **Meteo**: tabelle per fase come il Commento meteo, con le **date delle fasi per anno** (germogliamento, fioritura,
+    invaiatura, vendemmia bianchi/rossi) verificabili e modificabili.
+13. **Dove si salva**: archivio provvisorio #511 (parametri `matrice.*`, tipo «forzato» a mano / «ricostruito» proposta
+    accettata, fonte `pagina_mappe`), mai nel 4g. Entrano nell'indice solo dopo la conferma finale.
+La bozza a dati inventati resta solo per B, C, D ed E finché non si costruiscono.
 
 **Bozza da cliccare** (dati inventati, non salva niente): anteprima → `/bozze/linee-guida-giovanni/index.html`
 (https://prova-mappe.37-27-212-47.sslip.io/bozze/linee-guida-giovanni/index.html). Cinque schede, una per pezzo (A–E).
@@ -81,7 +116,7 @@ Riusa: doppio calcolo e correzioni di `ControlloIndice`, avvisi di `QualitaIndic
 | **Totale** | **17–22** |
 Ordine proposto: A (serve per Satta e per l'indice) → B → D → E → C.
 
-## Domande per Giovanni
+## Domande per Giovanni (intanto si usa la scelta della versione 3)
 1. Matrici: l'ordine dei parametri e le colonne della bozza vanno bene? Il meteo va prima o dopo i parametri?
 2. Sanità: «pulizia in vendemmia» = % dell'uva malata lasciata in campo, e sanità per l'indice = pre-vendemmia + quella quota
    (80 → 98 con 90%)?

@@ -122,6 +122,21 @@ public class ImpaginazionePdfTests
                 "Rilievi delle scottature 4Grapes, 2026: massimo della diffusione per vigneto. Elaborazione Perleuve con Mappe"),
             Slide(57, "Quanto prodotto si è usato, 2024-2026", "  <div class=\"corpo\" style=\"margin-top:14px\">\n" + Grafico("prodotti", "I 5 prodotti più usati nel 2026, per ettaro aziendale") + "  </div>",
                 "Trattamenti registrati in 4Grapes (effettivi e suggeriti visibili; copia dei dati di Mappe del 16/12/2026), 2024-2026: dose per ettaro × ettari del vigneto trattato, diviso i 26,1 ha dell'azienda; kg o litri secondo il formulato. Elaborazione Perleuve con Mappe"),
+            // Slide senza grafico del PDF di Satta delle 20:30: fallanze (tabella), eventi estremi (foto vuota), fonti dei dati.
+            Slide(37, "Piante mancanti e in allevamento", "  <div class=\"corpo\" style=\"gap:44px;margin-top:20px\">\n    <div style=\"flex:1.3;display:flex;flex-direction:column;gap:18px\">\n" +
+                "      <h3 style=\"font-size:23px;font-weight:700\">Fallanze e piante in allevamento, conteggi 2026</h3>\n      <table class=\"tab stretta fallanze\">\n" +
+                "        <tr><th>Vigneto</th><th class=\"n\">Piante contate</th><th>Fallanze</th><th class=\"n\">In allevamento</th></tr>\n" +
+                string.Join("\n", Vigneti.Take(7).Select((v, i) => $"        <tr><td><b>{v}</b></td><td class=\"n\">n.r.</td><td><span class=\"barretta\" style=\"--w:{40 - i * 3}\"></span><b>{40 - i * 3},0%</b></td><td class=\"n\">0,0%</td></tr>")) +
+                "\n        <tr class=\"vuota\"><td colspan=\"4\">Altri 19 vigneti contati, con meno fallanze; 3 vigneti non contati</td></tr>\n      </table>\n    </div>\n" +
+                "    <div class=\"kpi-griglia\" style=\"grid-template-columns:1fr;flex:.7;gap:16px\">\n" + Kpi("2,9 ha", "senza piante") + Kpi("16.226", "piante mancanti") + "\n    </div>\n  </div>",
+                "Stime di produzione 4Grapes 2026 (percentuale di fallanze e di piante in allevamento per vigneto); ettari = fallanze × superficie del vigneto. n.r.: non rilevato. Elaborazione Perleuve con Mappe"),
+            Slide(17, "Gli eventi estremi del 2026", "  <div class=\"corpo\" style=\"gap:36px\">\n    <figure class=\"foto segnaposto\" style=\"flex:1\"><figcaption>[Foto del danno, data e vigneto]</figcaption></figure>\n" +
+                "    <div class=\"riquadri\" style=\"flex:1.3;grid-template-columns:1fr;gap:16px;align-content:center\">\n" +
+                string.Join("\n", new[] { "Siccità · dal 26/06 al 16/08", "Pioggia intensa · 9/09", "Pioggia intensa · 10/09", "Pioggia intensa · 20/10" }
+                    .Select(e => $"      <div class=\"riquadro\"><div class=\"etichetta\">{e}</div><p>52 giorni di fila senza pioggia.</p></div>")) + "\n    </div>\n  </div>",
+                FonteLunga + "; per il 2025 in parte media degli altri vigneti dell'azienda, che hanno i dati (dati al 16/12/2026)"),
+            SlideAutomatiche2.Fonti("Michele Satta", 2026, Enumerable.Range(1, 26).Select(i =>
+                $"Rilievi 4Grapes numero {i} dell'azienda, 2026: media dei vigneti, massimo della stagione per vigneto, valori medi del giorno dei rilievi (copia dei dati di Mappe). Elaborazione Perleuve con Mappe")).Html,
         };
         var html = ModelloKit.Kit.Componi(slide, new IntestazioneReport("Report fine stagione 2026", "Prova", "", "dicembre 2026"), dati);
         html = CorrezioniTesti.Inserisci(html, CorrezioniTesti.Script(null, new Dictionary<string, string>()) + AdattaTesti.Script);

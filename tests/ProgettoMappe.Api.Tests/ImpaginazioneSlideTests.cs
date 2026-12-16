@@ -61,11 +61,26 @@ public class ImpaginazioneSlideTests
         SlideAutomatiche2.PosizioniEtichette(punti, massimo, [massimo * 0.74, massimo * 0.64]);
 
     [Fact]
+    public void Fonti_ElaborazioneUnaVoltaENienteSegnaposto()
+    {
+        var fonti = SlideAutomatiche2.Fonti("Satta", 2026, ["Meteo 4Grapes, 2026. Elaborazione Perleuve con Mappe",
+            "Meteo 4Grapes, 2026. Elaborazione Perleuve con Mappe; rilievi di grandine 4Grapes. Elaborazione Perleuve con Mappe", "Meteo 4Grapes, 2026"]).Html;
+        Assert.Equal(1, System.Text.RegularExpressions.Regex.Matches(fonti, "Perleuve con Mappe").Count);
+        Assert.Equal(2, System.Text.RegularExpressions.Regex.Matches(fonti, "<p>Meteo 4Grapes").Count); // la terza era uguale alla prima
+        Assert.DoesNotContain("[", fonti);
+        Assert.Contains("fonti-lista compatta", fonti);
+    }
+
+    [Fact]
+    public void Copertina_SenzaSegnapostoNellaFonte() =>
+        Assert.DoesNotContain("[", System.Text.RegularExpressions.Regex.Match(SlideAutomatiche2.Copertina(2026).Html, "<span class=\"fonte\">[^<]*</span>").Value);
+
+    [Fact]
     public void Stile_PiedeNelFlussoEGraficiCheSiStringono()
     {
         // Rimedio fisso in CSS: vale anche nel PDF dal server, dove il rimpicciolimento in JavaScript non agiva.
-        Assert.Contains(".slide:has(.grafico) > .piede{position:relative", AdattaTesti.Script);
-        Assert.Contains($"margin-top:{AdattaTesti.MargineSopraPiede}px", AdattaTesti.Script);
+        Assert.Contains(".slide:has(> .corpo) > .piede{position:relative", AdattaTesti.Script);
+        Assert.Contains($"margin-top:auto;padding-top:{AdattaTesti.MargineSopraPiede}px", AdattaTesti.Script);
         Assert.Contains(".grafico > .g > svg{flex:1 1 0;min-height:0;height:auto}", AdattaTesti.Script);
         Assert.DoesNotContain("zoom", AdattaTesti.Script);
     }

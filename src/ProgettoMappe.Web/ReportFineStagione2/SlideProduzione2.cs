@@ -155,7 +155,8 @@ public static partial class SlideAutomatiche2
             .OrderByDescending(r => r.Fallanze).ThenBy(r => r.Nome).ToList();
         if (righe.Count == 0)
             return null;
-        var mostrate = righe.Take(9).ToList();
+        // Al massimo 7 righe e una riga sola per gli altri (task #513, PDF di Satta: con 9 righe e due note la tabella finiva sulla fonte).
+        var mostrate = righe.Take(7).ToList();
         string Perc(double? v) => v is { } x ? $"{N(x, 1)}%" : "n.r.";
         var tabella = string.Join("\n", mostrate.Select(r =>
             $"        <tr><td><b>{H(r.Nome)}</b></td><td class=\"n\">{(r.Piante is > 0 and var p ? N(p) : "n.r.")}</td>" +
@@ -164,10 +165,9 @@ public static partial class SlideAutomatiche2
         var senza = campo.Vigneti.Count - righe.Count;
         var corpo = "  <div class=\"sezione\">Osservare · fallanze</div>\n  <h1>Piante mancanti e in allevamento</h1>\n" +
             "  <div class=\"corpo\" style=\"gap:44px;margin-top:20px\">\n    <div style=\"flex:1.3;display:flex;flex-direction:column;gap:18px\">\n" +
-            $"      <h3 style=\"font-size:23px;font-weight:700\">Fallanze e piante in allevamento, conteggi {annata}</h3>\n      <table class=\"tab fallanze\">\n" +
+            $"      <h3 style=\"font-size:23px;font-weight:700\">Fallanze e piante in allevamento, conteggi {annata}</h3>\n      <table class=\"tab stretta fallanze\">\n" +
             "        <tr><th>Vigneto</th><th class=\"n\">Piante contate</th><th>Fallanze</th><th class=\"n\">In allevamento</th></tr>\n" + tabella +
-            (altri > 0 ? $"\n        <tr class=\"vuota\"><td colspan=\"4\">Altri {altri} vigneti contati, con meno fallanze</td></tr>" : "") +
-            (senza > 0 ? $"\n        <tr class=\"vuota\"><td colspan=\"4\"><b>{N(senza)} vigneti</b>: non contati</td></tr>" : "") +
+            (altri > 0 || senza > 0 ? $"\n        <tr class=\"vuota\"><td colspan=\"4\">{AltriFallanze(altri, senza)}</td></tr>" : "") +
             "\n      </table>\n    </div>\n    <div class=\"kpi-griglia\" style=\"grid-template-columns:1fr;flex:.7;gap:16px\">\n" +
             (calcolo.EttariMancanti is { } ha
                 ? Kpi(N(ha, 1), "ha", "di superficie senza piante", $"{N(ha / Math.Max(calcolo.Ettari, 0.0001) * 100, 1)}% dei {N(calcolo.Ettari, 1)} ettari dell'azienda")
@@ -178,6 +178,17 @@ public static partial class SlideAutomatiche2
         return new(37, Sezione(37, "slide", corpo, fonte,
             "Tabella delle fallanze per vigneto, dalla più alta. Le piante con esca (slide seguenti) sono di fatto improduttive: il consulente le somma alle fallanze nella superficie improduttiva e nel piano dei rimpiazzi."),
             new Dictionary<string, object>(), fonte);
+    }
+
+    private static string AltriFallanze(int altri, int senza)
+    {
+        var parti = new List<string>();
+        if (altri > 0)
+            parti.Add($"altri {N(altri)} vigneti contati, con meno fallanze");
+        if (senza > 0)
+            parti.Add($"{N(senza)} vigneti non contati");
+        var testo = string.Join("; ", parti);
+        return char.ToUpper(testo[0], It) + testo[1..];
     }
 
     /// <summary>Slide 52: piante con sintomi di esca per vigna (corpo) nelle ultime tre annate con censimento.</summary>

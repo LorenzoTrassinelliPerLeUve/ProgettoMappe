@@ -106,8 +106,9 @@ public static partial class SlideAutomatiche2
         "  <div class=\"etichetta\" data-report=\"copertina\"></div>\n" +
         "  <h1 style=\"max-width:700px\" data-report=\"titolo\"></h1>\n" +
         $"  <p class=\"chiave\" style=\"font-size:32px;margin-top:24px;max-width:640px\">Dalle osservazioni in campo al piano operativo {annata + 1}</p>",
-        "[Foto del cliente scelta dal consulente, larga almeno 1600 px, con l'autore]",
-        "Copertina: etichetta e titolo vengono da REPORT. Il consulente sceglie la foto (soggetto a destra, niente logo) e corregge il sottotitolo con i temi del report."),
+        // Fonte vuota (task #513): senza foto la copertina esce pulita, solo il verde; cosa serve lo dice la nota, in Prepara.
+        "",
+        "Copertina: etichetta e titolo vengono da REPORT. Il consulente sceglie la foto (larga almeno 1600 px, soggetto a destra, niente logo, con l'autore) e corregge il sottotitolo con i temi del report."),
         new Dictionary<string, object>(), null);
 
     /// <summary>Slide 5: vigneti, ettari, varietà ed età degli impianti dall'anagrafica dei vigneti.</summary>
@@ -469,13 +470,25 @@ public static partial class SlideAutomatiche2
 
     // ---------------------------------------------------------------- I. Appendice
 
+    /// <summary>Una fonte senza «Elaborazione Perleuve con Mappe» in fondo (scritto una volta sola nella slide delle fonti).</summary>
+    public static string SenzaElaborazione(string fonte)
+    {
+        var f = fonte.Trim().TrimEnd('.');
+        foreach (var coda in new[] { "Elaborazione Perleuve con Mappe" })
+            while (f.EndsWith(coda, StringComparison.Ordinal))
+                f = f[..^coda.Length].TrimEnd(' ', '.', ';', ',', '·');
+        return f.Replace("Elaborazione Perleuve con Mappe; ", "", StringComparison.Ordinal);
+    }
+
     /// <summary>Slide 81: le fonti delle slide automatiche; i documenti della consulenza li aggiunge il consulente.</summary>
     public static SlidePronta Fonti(string azienda, int annata, IEnumerable<string> fontiAutomatiche)
     {
-        var fonti = fontiAutomatiche.Distinct().Select(f => $"    <p>{f}.</p>");
-        var corpo = "  <div class=\"sezione\">Appendice</div>\n  <h1 style=\"font-size:40px\">Fonti dei dati</h1>\n  <div class=\"fonti-lista\" style=\"margin-top:22px\">\n" +
-            "    <h4>Documenti della consulenza</h4>\n    <p>[Offerta, richiesta di consulenza, report di visita con le date, piani consegnati: li aggiunge il consulente.]</p>\n" +
-            $"    <h4>Dati di campo e meteo, {H(azienda)} {annata}</h4>\n" + string.Join("\n", fonti) + "\n  </div>";
+        // Task #513 (PDF di Satta: il testo usciva dal fondo pagina): «Elaborazione Perleuve con Mappe» una volta sola in fondo,
+        // righe uguali una volta, carattere più piccolo (.compatta in AdattaTesti); niente segnaposto dei documenti al cliente.
+        var fonti = fontiAutomatiche.Select(SenzaElaborazione).Where(f => f.Length > 0).Distinct().Select(f => $"    <p>{f}.</p>");
+        var corpo = "  <div class=\"sezione\">Appendice</div>\n  <h1 style=\"font-size:40px\">Fonti dei dati</h1>\n  <div class=\"fonti-lista compatta\" style=\"margin-top:18px\">\n" +
+            $"    <h4>Dati di campo e meteo, {H(azienda)} {annata}</h4>\n" + string.Join("\n", fonti) +
+            "\n    <p>Tutte le elaborazioni: Perleuve con Mappe.</p>\n  </div>";
         return new(81, Sezione(81, "slide", corpo, "Fonti delle slide automatiche: Mappe. Documenti: il consulente",
             "Elenco completo delle fonti. Le righe dei dati le scrive Mappe dalle slide automatiche tenute; documenti della consulenza, dati non Perleuve e riferimenti tecnici li aggiunge il consulente.", appendice: true),
             new Dictionary<string, object>(), null);

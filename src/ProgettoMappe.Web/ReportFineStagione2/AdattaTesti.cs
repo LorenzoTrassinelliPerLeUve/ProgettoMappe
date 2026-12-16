@@ -16,10 +16,18 @@ public static class AdattaTesti
 
     public static readonly string Script = $$"""
         <style>
-        /* Mappe (task #513): impaginazione fissa delle slide con grafici, uguale a schermo e nel PDF. */
-        .slide:has(.grafico){padding-bottom:26px}
-        .slide:has(.grafico) > .piede{position:relative;left:auto;right:auto;bottom:auto;flex:none;margin-top:{{MargineSopraPiede}}px}
-        .slide:has(.grafico) .corpo > .colonna{min-height:0}
+        /* Mappe (task #513): impaginazione fissa delle slide con un corpo, uguale a schermo e nel PDF: la fonte sta sempre in fondo,
+           sotto il corpo, con un margine fisso sopra (anche quando il corpo è più corto della slide). */
+        .slide:has(> .corpo){padding-bottom:26px}
+        .slide:has(> .corpo) > .piede{position:relative;left:auto;right:auto;bottom:auto;flex:none;margin-top:auto;padding-top:{{MargineSopraPiede}}px}
+        .slide:has(> .corpo) .corpo > .colonna{min-height:0}
+        .slide:has(> .corpo) .corpo > *{min-height:0}
+        /* Riquadri delle foto ancora vuoti: si vedono solo in Prepara, mai nel PDF né al cliente. */
+        body.stampa .foto.segnaposto{display:none}
+        @media print{ .foto.segnaposto{display:none} }
+        /* Fonti dei dati in appendice: più compatte, così stanno in una pagina. */
+        .fonti-lista.compatta p{font-size:15px;line-height:1.25;margin-bottom:4px}
+        .fonti-lista.compatta h4{font-size:17px;margin-bottom:6px}
         .slide:has(.grafico) .grafico{min-height:0}
         .slide:has(.grafico) .grafico > .g{flex:1 1 0;min-height:0;display:flex;flex-direction:column}
         .slide:has(.grafico) .grafico > .g > svg{flex:1 1 0;min-height:0;height:auto}

@@ -100,7 +100,7 @@ public static partial class SlideAutomatiche2
             "  <div class=\"corpo\" style=\"gap:36px\">\n" +
             "    <figure class=\"foto segnaposto\" style=\"flex:1\"><figcaption>[Foto del danno, data e vigneto]</figcaption></figure>\n" +
             "    <div class=\"riquadri\" style=\"flex:1.3;grid-template-columns:1fr;gap:16px;align-content:center\">\n" + riquadri + "\n" + altri + "\n    </div>\n  </div>";
-        var fonte = (c?.Fonte ?? "Meteo 4Grapes") + "; rilievi di grandine 4Grapes. Elaborazione Perleuve con Mappe";
+        var fonte = SenzaElaborazione(c?.Fonte ?? "Meteo 4Grapes") + "; rilievi di grandine 4Grapes. Elaborazione Perleuve con Mappe";
         var nota = "Eventi trovati da Mappe nei dati: gelate (minima ≤ " + N(SogliaGelata) + " °C dopo il germogliamento), piogge di almeno " +
                    N(SogliaPioggiaIntensa) + " mm in un giorno, almeno " + GiorniOndataCalore + " giorni di fila con massima ≥ 35 °C, almeno " +
                    GiorniSiccita + " giorni senza pioggia fra giugno e agosto, rilievi di grandine. Soglie da decidere con Giovanni. Il consulente " +

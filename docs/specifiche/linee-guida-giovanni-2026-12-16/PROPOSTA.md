@@ -182,6 +182,38 @@ fuori con «cosa manca»)
 - Bacca: il token (in arrivo) e, per la produzione, l'indirizzo di produzione di Evoseed.
 - Il sì del proprietario a mandare a Claude pezzi di chat e documenti dei clienti (oggi Claude riceve solo i dati di 4Grapes).
 
+## G. Un assistente dentro Mappe per i consulenti (richiesta del proprietario, 16/12 sera)
+È il pezzo C allargato: non più «parla con la slide» ma **«parla con il report»**. Un pannello «Assistente» nelle pagine del
+report 2.0 (Prepara, report, controllo dell'indice, matrici) e una pagina sua, dove il consulente scrive o detta: «fammi il report
+di Satta 2026», «cosa manca per il report di Satta?», «importa le correzioni di Giovanni», «rifai il PDF». L'assistente usa la
+chiave di Claude che Mappe ha già, e lavora **solo attraverso le funzioni di Mappe** (le stesse dei pulsanti), con i permessi di
+chi gli parla: un cliente vede solo le sue aziende, le pagine solo interne restano solo interne.
+
+**Cosa fa da solo** (leggere, spiegare, preparare)
+- Dice a che punto è un report: pallini delle slide, slide da scrivere, avvisi del controllo dell'indice, dati che mancano (snapshot
+  vecchio, analisi delle uve assenti, vendemmie non caricate), con il collegamento alla pagina giusta.
+- Guida la catena nell'ordine giusto: controllo dell'indice → correzioni → archivio → report 2.0 → PDF, e dice a ogni passo cosa
+  serve dal consulente.
+- Scrive le bozze dei testi (gialle, «da confermare») dai dati di Mappe e dalle fonti del pezzo F, citando da dove vengono.
+- Prova un import di correzioni (per esempio il file di Giovanni) **in prova**, senza salvare, e mostra cosa cambierebbe.
+- Mette in coda il PDF e avvisa quando è pronto.
+
+**Cosa chiede sempre prima** (un pulsante «Sì, fallo» con scritto esattamente cosa cambia)
+- Salvare correzioni nell'archivio, confermare una bozza, togliere o rimettere slide e capitoli.
+- Pubblicare il report o renderlo visibile al cliente.
+- Qualunque cosa che esce da Mappe (invio, condivisione).
+
+**Cosa non fa mai** (gli stessi cancelli di oggi, nel codice, non nelle istruzioni a Claude)
+- Inventare un dato: un numero viene solo da Mappe o da una fonte citata; se manca dice che manca.
+- Scrivere in 4Grapes, cambiare i permessi, toccare le aziende di altri.
+- Mandare al cliente slide d'esempio o bozze non confermate (cancello duro).
+
+**Come si costruisce**: Claude con un elenco chiuso di «strumenti», uno per funzione di Mappe (stato del report, avvisi del
+controllo, import in prova, salva correzione, bozza dei testi, coda del PDF…); ogni strumento rifà sul server i controlli di
+permesso, e quelli che cambiano qualcosa partono solo dopo il «Sì» della persona. Ogni azione resta nel registro (chi, quando,
+cosa, con quale richiesta), e c'è un tetto di spesa per persona e per giorno. Prima per il proprietario (l'agente dei report sulla
+macchina, come chiesto), poi lo stesso motore dentro Mappe per i consulenti.
+
 ## Stima (giorni di lavoro dell'agente, con anteprime frequenti per Giovanni)
 | Pezzo | Giorni |
 |---|---|
@@ -205,6 +237,19 @@ Pezzo F (in più, dopo i precedenti o in parallelo alla parte già fatta):
 | Le 29 slide: cosa chiedere a Claude per ognuna, «cosa manca» in Prepara | 2–3 |
 | Prima prova su Satta 2026 con Giovanni | 1 |
 | **Totale F** | **8–10,5** |
+
+Fatto il 16/12 sera: il lettore di Bacca (`Web/Conoscenza/LettoreBacca`, provato con un token finto e risposte registrate) e la
+variabile `MAPPE_SEGRETO_BACCA` nei compose. Restano 7–9,5 giorni.
+
+Pezzo G (dopo C e F, che ne sono la base):
+| Pezzo G | Giorni |
+|---|---|
+| Strumenti di Mappe per Claude (stato del report, avvisi, import in prova, salva, bozze, PDF) con i controlli di permesso | 2,5–3 |
+| Pannello e pagina dell'assistente, storia della conversazione, dettatura | 1,5–2 |
+| Conferme «Sì, fallo», registro delle azioni, tetto di spesa | 1–1,5 |
+| Catena guidata (controllo → correzioni → archivio → report → PDF) e risposte «cosa manca» | 2 |
+| Prova su Satta 2026 con Giovanni, poi apertura ai consulenti | 1–1,5 |
+| **Totale G** | **8–10** |
 
 ## Domande per Giovanni (intanto si usa la scelta della versione 3)
 1. Matrici: l'ordine dei parametri e le colonne della bozza vanno bene? Il meteo va prima o dopo i parametri?

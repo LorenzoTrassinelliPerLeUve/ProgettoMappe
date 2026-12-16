@@ -54,6 +54,9 @@ builder.Services.AddHttpClient<FenologiaApiClient>(client => ChiaveApi.Configura
     .AddHttpMessageHandler<ProgettoMappe.Web.Esperienze.UtenteVersoApi>();
 // Chat della slide del report 2.0 con Claude (task #513): chiamata diretta all'API di Anthropic, senza l'Api di Mappe.
 builder.Services.AddHttpClient<ProgettoMappe.Web.ReportFineStagione2.ChatSlide>(client => client.Timeout = TimeSpan.FromSeconds(60));
+// Bacca (pezzo F della task #513): documenti e chat delle tenute, in sola lettura; senza file del token la fonte è spenta.
+builder.Services.Configure<ProgettoMappe.Web.Conoscenza.BaccaOptions>(builder.Configuration.GetSection("Bacca"));
+builder.Services.AddHttpClient<ProgettoMappe.Web.Conoscenza.LettoreBacca>(client => client.Timeout = TimeSpan.FromSeconds(60));
 builder.Services.AddHttpClient<ProgettoMappe.Web.Portale.PortaleApiClient>(client => ChiaveApi.Configura(client, builder.Configuration))
     .AddHttpMessageHandler<ProgettoMappe.Web.Esperienze.UtenteVersoApi>();
 // Reportistica (task #416): scelte, commenti e pubblicazioni; pubblicare manda dati e PowerPoint, quindi più tempo.

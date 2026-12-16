@@ -408,6 +408,10 @@ motore: si cambia solo DATI e lo stile del riquadro), scottature a barre orizzon
 `ImpaginazionePdfTests` (slide con le forme di Satta, PDF nella cartella temporanea, da guardare con pdftoppm).
 Maturazione (slide 33): acidità e pH dell'ultimo giorno di analisi delle uve (tipo 110, `Rilievo.Zuccheri/AciditaTotale/PH`, dba #513),
 letti dallo snapshot solo se `snapshot-rfs.py` copia le colonne (`SnapshotReportFineStagione.TipoAnalisiUve`); senza, «n.d.».
+**Bacca** (pezzo F, fonte delle slide del consulente): `Web/Conoscenza/LettoreBacca` (sola lettura, `Bacca:Indirizzo`, token dal file
+`Bacca:FileToken` = `MAPPE_SEGRETO_BACCA` a ogni richiesta e mai nei log, pagine con `prossimo`, 1 richiesta al secondo, 429 attende, 409
+riparte; tenuta dal nome con `LettoreBacca.Trova`, dubbio = null). Test `LettoreBaccaTests` con token finto. Media aziendale della slide 31
+= media **semplice** dei vigneti completi (prototipo di Giovanni); la pesata di Qlik resta nel report Indice Bigot.
 Chiave di Claude: `MAPPE_CHIAVE_CLAUDE` nel compose, `~/segreti/anthropic-mappe.txt` predefinito per l'anteprima.
 **Vigneti estirpati** (task #509): lo snapshot dell'indice tiene `Vigneto.Estirpo` e l'anno dell'estirpo (`YEAR(DataEstirpo)`, poi
 `AnnoEstirpo`; `VignetoReportDto.Estirpato/AnnoEstirpo`; snapshot di prima senza le colonne = nessuno estirpato). Controllo dell'indice

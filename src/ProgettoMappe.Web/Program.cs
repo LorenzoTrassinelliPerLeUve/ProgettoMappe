@@ -52,6 +52,8 @@ builder.Services.AddHttpClient<BilancioIdricoApiClient>(client =>
 }).AddHttpMessageHandler<ProgettoMappe.Web.Esperienze.UtenteVersoApi>();
 builder.Services.AddHttpClient<FenologiaApiClient>(client => ChiaveApi.Configura(client, builder.Configuration))
     .AddHttpMessageHandler<ProgettoMappe.Web.Esperienze.UtenteVersoApi>();
+// Chat della slide del report 2.0 con Claude (task #513): chiamata diretta all'API di Anthropic, senza l'Api di Mappe.
+builder.Services.AddHttpClient<ProgettoMappe.Web.ReportFineStagione2.ChatSlide>(client => client.Timeout = TimeSpan.FromSeconds(60));
 builder.Services.AddHttpClient<ProgettoMappe.Web.Portale.PortaleApiClient>(client => ChiaveApi.Configura(client, builder.Configuration))
     .AddHttpMessageHandler<ProgettoMappe.Web.Esperienze.UtenteVersoApi>();
 // Reportistica (task #416): scelte, commenti e pubblicazioni; pubblicare manda dati e PowerPoint, quindi più tempo.
@@ -455,6 +457,35 @@ app.MapPost("/indice-bigot/matrici/salva", async (int azienda, int anno, System.
     {
         logger.LogWarning("Scelta delle matrici dell'azienda {AziendaId} non salvata ({Messaggio})", azienda, ex.Message);
         return Results.Problem("Non riesco a salvare adesso.", statusCode: StatusCodes.Status502BadGateway);
+    }
+});
+app.MapPost("/report-fine-stagione-2/{azienda:int}/{annata:int}/chat", async (int azienda, int annata, System.Text.Json.Nodes.JsonObject corpo,
+    HttpContext contesto, ProgettoMappe.Web.ReportFineStagione2.ChatSlide chat, ILogger<Program> logger, CancellationToken ct) =>
+{
+    // La slide «parlando» (task #513): solo chi è entrato e può correggere il report; Claude propone solo testi.
+    var autore = contesto.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+    if (string.IsNullOrWhiteSpace(autore) || contesto.User.FindFirst(AccessoServizio.ClaimVia) is not null)
+        return Results.StatusCode(StatusCodes.Status403Forbidden);
+    var richiesta = corpo["richiesta"]?.GetValue<string>()?.Trim() ?? "";
+    var testi = (corpo["testi"] as System.Text.Json.Nodes.JsonArray ?? []).Select(t => t?.GetValue<string>() ?? "").ToList();
+    var slide = corpo["slide"]?.GetValue<int>() ?? 0;
+    if (richiesta.Length is 0 or > ProgettoMappe.Web.ReportFineStagione2.ChatSlide.MassimoRichiesta
+        || testi.Count is 0 or > ProgettoMappe.Web.ReportFineStagione2.ChatSlide.MassimoTesti
+        || testi.Any(t => t.Length > ProgettoMappe.Web.ReportFineStagione2.ChatSlide.MassimoTesto))
+        return Results.BadRequest(new { messaggio = "Richiesta vuota o slide troppo lunga." });
+    try
+    {
+        if (await chat.ChiediAsync(slide, testi, richiesta, ct) is not { } risposta)
+            return Results.Json(new { messaggio = "La chat con Claude non è ancora accesa: manca la chiave (la mette Perleuve)." },
+                statusCode: StatusCodes.Status503ServiceUnavailable);
+        logger.LogInformation("Chat della slide {Slide} del report 2.0 dell'azienda {AziendaId} ({Annata}): {Modifiche} modifiche proposte a {Autore}",
+            slide, azienda, annata, risposta.Modifiche.Count, autore);
+        return Results.Json(new { messaggio = risposta.Messaggio, modifiche = risposta.Modifiche.Select(m => new { i = m.I, testo = m.Testo }) });
+    }
+    catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException && !ct.IsCancellationRequested)
+    {
+        logger.LogWarning("Chat della slide non riuscita ({Tipo})", ex.GetType().Name);
+        return Results.Json(new { messaggio = "Claude non risponde adesso: riprova fra poco." }, statusCode: StatusCodes.Status502BadGateway);
     }
 });
 app.MapPost("/report-fine-stagione-2/{azienda:int}/{annata:int}/correzioni", async (int azienda, int annata,

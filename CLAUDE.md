@@ -381,6 +381,10 @@ date delle fasi modificabili, irriguo, scottature con data, colonna AWC. Test `M
 esce due volte, una per periodo (chiave `SlideAutomatiche2.AnnataInNumeriSecondoPeriodo` = 1010, messa subito dopo la 10 in `Crea`).
 **Eventi estremi** (pezzo E): la slide 17 è automatica (`SlideEventi2`): gelate dopo il germogliamento, piogge ≥ 40 mm, ondate di calore,
 siccità dal meteo del clima, grandine dai rilievi con «GRANDIN» nel nome del tipo; soglie in costanti, **da decidere con Giovanni**.
+**Slide «parlando»** (pezzo C): `ChatSlide` (Web, chiama direttamente l'API di Anthropic, `ReportFineStagione2:Chat:FileChiave` = file
+con la chiave, vuoto = spenta, letto a ogni richiesta, mai nei log; `Chat:Modello`), rotta `POST …/{azienda}/{annata}/chat`, script nella
+pagina solo per chi salva e mai in stampa: Claude propone **solo testi** (i dati si correggono nel controllo/matrici), «Tieni» li mette
+nella slide entrando e uscendo dal modo E, così si salvano come le correzioni a mano. Test `ChatSlideTests`.
 **Vigneti estirpati** (task #509): lo snapshot dell'indice tiene `Vigneto.Estirpo` e l'anno dell'estirpo (`YEAR(DataEstirpo)`, poi
 `AnnoEstirpo`; `VignetoReportDto.Estirpato/AnnoEstirpo`; snapshot di prima senza le colonne = nessuno estirpato). Controllo dell'indice
 e report fine stagione 2.0 li tolgono **dall'anno dell'estirpo in poi** (decisione del proprietario 16/12: gli anni prima restano per

@@ -222,6 +222,66 @@ public class ControlloIndiceTests(ITestOutputHelper uscita)
         }
     }
 
+    private static RigaIndiceParametroDto Valore(int vigneto, int anno, string parametro, double valore) =>
+        new(anno, vigneto, null, parametro, null, null, null, valore, null, 1);
+
+    [Fact]
+    public void Ricostruzione_StressIdrico_EstateSeccaNonIrriguo()
+    {
+        var righe = new List<RigaIndiceParametroDto>
+        {
+            Valore(1, 2023, "REGIME IDRICO", 2), Valore(1, 2024, "REGIME IDRICO", 2), Valore(1, 2025, "REGIME IDRICO", 1),
+        };
+        var secca = new EstateMeteo(60, 150, 10, 34);
+
+        var p = RicostruzioneIndice.Proponi(righe, 2026, [(1, "REGIME IDRICO")], new Dictionary<int, int?>(), _ => secca, _ => false).Single();
+
+        Assert.Equal(3, p.Valore);
+        Assert.Contains("34 giorni", p.Motivo);
+        Assert.Contains("-60%", p.Motivo);
+        Assert.Contains("non irriguo", p.Motivo);
+
+        // Irriguo: al più medio.
+        Assert.Equal(2, RicostruzioneIndice.Proponi(righe, 2026, [(1, "REGIME IDRICO")], new Dictionary<int, int?>(), _ => secca, _ => true).Single().Valore);
+        // Già rilevato severo a giugno: non si scende.
+        var conRilievo = righe.Append(Valore(1, 2026, "REGIME IDRICO", 4)).ToList();
+        Assert.Equal(4, RicostruzioneIndice.Proponi(conRilievo, 2026, [(1, "REGIME IDRICO")], new Dictionary<int, int?>(), _ => secca, _ => null).Single().Valore);
+    }
+
+    [Fact]
+    public void Ricostruzione_BiodiversitaMaiZeroEMorfologiaDalVitigno()
+    {
+        var righe = new List<RigaIndiceParametroDto>
+        {
+            Valore(1, 2025, "BIODIVERSITA", 0),
+            Valore(2, 2026, "BIODIVERSITA", 0),
+            Valore(3, 2026, "MORFOLOGIA", 4), Valore(4, 2026, "MORFOLOGIA", 2),
+        };
+        var vitigni = new Dictionary<int, int?> { [1] = 10, [3] = 10, [4] = 20 };
+
+        var proposte = RicostruzioneIndice.Proponi(righe, 2026, [(1, "BIODIVERSITA"), (1, "MORFOLOGIA")], vitigni, _ => null, _ => null);
+
+        Assert.Equal(3, proposte.Single(p => p.Parametro == "BIODIVERSITA").Valore);
+        Assert.Equal(4, proposte.Single(p => p.Parametro == "MORFOLOGIA").Valore);
+    }
+
+    [Fact]
+    public void Ricostruzione_EstateDalMeteo()
+    {
+        var giorni = new List<GiornoMeteoReportDto>();
+        for (var anno = 2015; anno <= 2026; anno++)
+            for (var d = new DateOnly(anno, 6, 1); d.Month <= 8; d = d.AddDays(1))
+                // Ogni anno 1 mm al giorno tranne il 2026: secco fino al 10/7.
+                giorni.Add(new(1, d, false, anno == 2026 && d < new DateOnly(2026, 7, 11) ? 0 : 1, null, null, null));
+
+        var e = RicostruzioneIndice.Estate(giorni, 2026)!;
+
+        Assert.Equal(40, e.GiorniSenzaPioggia);
+        Assert.Equal(92, e.PioggiaStoricaMm);
+        Assert.Equal(11, e.AnniStorico);
+        Assert.Null(RicostruzioneIndice.Estate(giorni.Where(g => g.Data.Month != 7).ToList(), 2026));
+    }
+
     [Fact]
     public void Vigneti_CorrezioneTolta_ValeIlDatoDelDatabase()
     {

@@ -9,6 +9,7 @@
 @inject AziendeApiClient AziendeApiClient
 @inject VignetiApiClient VignetiApiClient
 @inject ReportisticaApiClient Reportistica
+@inject BilancioIdricoApiClient BilancioApi
 @inject PortaleApiClient PortaleApi
 @inject NavigationManager Navigation
 @inject IConfiguration Configurazione
@@ -121,6 +122,21 @@
                             {
                                 <span class="ib-attenzione ib-conteggio-avviso">⚠ @QualitaIndice.Nome(g.Key): @g.Select(a => a.IdVigneto).Distinct().Count() vigneti</span>
                             }
+                        }
+                    </li>
+                    <li>
+                        Dati mancanti:
+                        @if (_proposte is null)
+                        {
+                            <button type="button" class="pulsante-link" disabled="@_occupato" @onclick="ProponiAsync">Proponi le ricostruzioni (stress idrico, morfologia, biodiversità)</button>
+                        }
+                        else if (_proposte.Count == 0)
+                        {
+                            <span class="ib-ok">✓ niente da ricostruire</span>
+                        }
+                        else
+                        {
+                            <span class="ib-attenzione">@_proposte.Count proposte di ricostruzione, da rivedere nel dettaglio dei vigneti</span>
                         }
                     </li>
                     <li><strong>@corretti</strong> vigneti con correzioni a mano nel @AnnoScelto@(DaConfermare(vigneti) is > 0 and var n ? $", {n} valori corretti nel {AnnoScelto - 1} da confermare" : "")</li>
@@ -307,6 +323,9 @@
     private CampoReportFineStagioneDto? _campo;
     private VendemmieCaricateDto? _vendemmie;
     private LetturaVendemmie? _lettura;
+    private IReadOnlyList<PropostaRicostruzione>? _proposte;
+    private MeteoReportFineStagioneDto? _meteo;
+    private ProgettoMappe.Web.BilancioIdrico.ConfigurazioneWeb? _bilancio;
     private string? _nomeFile;
     private IReadOnlyList<AvvisoQualita> _avvisi = [];
     private (int?, int?)? _caricati;
@@ -398,6 +417,11 @@
                             {
                                 <br /><small class="ib-attenzione">Da confermare: nel @(AnnoScelto - 1) forzato a @Numero(id, prima.Valore) («@prima.Motivo»).</small>
                                 <button type="button" class="pulsante-link" disabled="@_occupato" @onclick="() => ConfermaAsync(v.IdVigneto, id, prima)">Usalo anche nel @AnnoScelto</button>
+                            }
+                            @if (p.Correzione is not { Valore: not null } && _proposte?.FirstOrDefault(x => x.IdVigneto == v.IdVigneto && x.Parametro == id) is { } proposta)
+                            {
+                                <br /><small class="ib-attenzione">Proposta da rivedere: @proposta.Motivo</small>
+                                <button type="button" class="pulsante-link" disabled="@_occupato" @onclick="() => UsaPropostaAsync(proposta)">Usala</button>
                             }
                             @if (id == "PRODUZIONE" && Vendemmia(v.IdVigneto) is { } vend && VendemmieExcel.KgPerVite(vend, VignetoCampo(v.IdVigneto)) is { } kgVite)
                             {
@@ -510,8 +534,84 @@
             _errore = "Non riesco a leggere le correzioni (serve un utente Perleuve).";
         _vendemmie = await Reportistica.GetVendemmieCaricateAsync(id, AnnoScelto);
         _lettura = null;
+        _proposte = null;
+        _meteo = null;
+        _bilancio = null;
         Calcola(r);
     }
+
+    /// <summary>Punto 4: meteo e irrigazione si leggono solo quando si chiedono le proposte (il meteo storico è pesante).</summary>
+    private async Task ProponiAsync()
+    {
+        if (Azienda is not { } id || _report is not { } r || _controllo is null)
+            return;
+        _occupato = true;
+        _messaggio = null;
+        try
+        {
+            _meteo ??= await VignetiApiClient.GetMeteoReportFineStagioneAsync(id);
+            if (_bilancio is null)
+            {
+                try
+                {
+                    _bilancio = ProgettoMappe.Web.BilancioIdrico.ConfigurazioneWeb.Da(await BilancioApi.GetVociAsync(id));
+                }
+                catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException)
+                {
+                    Logger.LogWarning("Controllo indice: configurazione del bilancio idrico non letta ({Messaggio})", ex.Message);
+                }
+            }
+            CalcolaProposte(r);
+            if (_meteo is null)
+                _messaggio = "Meteo non disponibile per questa azienda: lo stress idrico è proposto solo dagli anni prima.";
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            Logger.LogWarning("Controllo indice: meteo non letto ({Messaggio})", ex.Message);
+            _messaggio = "Non riesco a leggere il meteo, riprova fra poco.";
+        }
+        finally
+        {
+            _occupato = false;
+        }
+    }
+
+    private void CalcolaProposte(IndiceBigotReportDto r)
+    {
+        string[] ricostruibili = ["REGIME IDRICO", "MORFOLOGIA", "BIODIVERSITA"];
+        var stressDebole = _avvisi.Where(a => a.Tipo == TipoAvvisoQualita.StressIdrico).Select(a => a.IdVigneto).ToHashSet();
+        var daRicostruire = _controllo!.Where(v => v.NumParametriDb > 0)
+            .SelectMany(v => v.Parametri.Where(p => ricostruibili.Contains(p.Parametro.Id) && p.Correzione is not { Valore: not null }
+                                                   && (p.PunteggioDb is null || (p.Parametro.Id == "REGIME IDRICO" && stressDebole.Contains(v.IdVigneto))))
+                .Select(p => (v.IdVigneto, p.Parametro.Id)))
+            .ToList();
+        var estati = new Dictionary<int, EstateMeteo?>();
+        EstateMeteo? Estate(int vigneto)
+        {
+            if (_meteo is null)
+                return null;
+            if (!estati.TryGetValue(vigneto, out var e))
+                estati[vigneto] = e = RicostruzioneIndice.Estate(RicostruzioneIndice.MeteoDel(_meteo, vigneto), AnnoScelto);
+            return e;
+        }
+        _proposte = RicostruzioneIndice.Proponi(r.Righe, AnnoScelto, daRicostruire, r.Vigneti.ToDictionary(v => v.Id, v => v.IdVitigno),
+            Estate, Irriguo);
+    }
+
+    /// <summary>Irriguo dalla configurazione del bilancio idrico: l'azienda «non irriga», o il vigneto in un gruppo irriguo con impianto.</summary>
+    private bool? Irriguo(int vigneto)
+    {
+        if (_bilancio is not { } c)
+            return null;
+        if (c.Azienda?.Dati.Irriga == false)
+            return false;
+        var settori = c.Quote.Where(q => q.Dati.IdVigneto == vigneto && q.Dati.Percentuale > 0).Select(q => q.Dati.IdSettore).ToHashSet();
+        return c.Impianti.Any(i => settori.Contains(i.Dati.IdSettore)) ? true : null;
+    }
+
+    private Task UsaPropostaAsync(PropostaRicostruzione p) =>
+        ScriviAsync(new SalvaCorrezioneIndiceDto(Azienda ?? 0, p.IdVigneto, AnnoScelto, p.Parametro, p.Valore,
+            $"Ricostruita: {p.Motivo}" is var m && m.Length > CorrezioniIndice.MotivoMassimo ? m[..(CorrezioniIndice.MotivoMassimo - 1)] + "…" : m, _autore));
 
     private void Calcola(IndiceBigotReportDto r)
     {

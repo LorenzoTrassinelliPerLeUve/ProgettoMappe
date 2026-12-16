@@ -26,6 +26,9 @@
 
   <!-- Report fine stagione 2.0 (task #444): il motore del kit di Marco Broggi, copiato senza modifiche (ReportFineStagione2/Kit). -->
   <ItemGroup>
+    <Content Remove="IndiceBigot\Matrici\matrici.html" />
+    <None Remove="IndiceBigot\Matrici\matrici.html" />
+    <EmbeddedResource Include="IndiceBigot\Matrici\matrici.html" LogicalName="ProgettoMappe.Web.matrici.html" />
     <Content Remove="ReportFineStagione2\Kit\**" />
     <None Remove="ReportFineStagione2\Kit\**" />
     <EmbeddedResource Include="ReportFineStagione2\Kit\modello-report.html" LogicalName="ProgettoMappe.Web.rfs2.modello-report.html" />

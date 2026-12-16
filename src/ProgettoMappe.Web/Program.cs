@@ -405,6 +405,54 @@ app.MapGet("/report-fine-stagione-2/{azienda:int}/{annata:int}/{cartella:regex(^
     ProgettoMappe.Web.ReportFineStagione2.ModelloKit.FileKit(cartella, nome) is { } file
         ? Results.File(file.Contenuto, file.Tipo)
         : Results.NotFound());
+app.MapGet("/indice-bigot/matrici", async (int azienda, int? anno, HttpContext contesto, VignetiApiClient api, ReportisticaApiClient reportistica,
+    ILogger<Program> logger, CancellationToken ct) =>
+{
+    // Pagina a matrici del controllo dell'indice (task #513, versione 3 del prototipo di Giovanni): solo interni, come il controllo
+    // (lo decide l'Api: senza permesso le scelte salvate tornano null).
+    var annata = anno ?? DateTime.Today.Year;
+    if (annata is < 2000 or > 2100)
+        return Results.BadRequest();
+    try
+    {
+        if (await reportistica.GetMatriciAsync(azienda, annata, ct) is not { } scelte)
+            return Results.Content("<p>Pagina solo per Perleuve, o azienda non disponibile.</p>", "text/html; charset=utf-8", statusCode: StatusCodes.Status403Forbidden);
+        if (await api.GetIndiceBigotReportAsync(azienda, ct) is not { Pronto: true } indice)
+            return Results.Content("<p>I dati dell'indice non sono ancora pronti: riprova fra qualche minuto.</p>", "text/html; charset=utf-8", statusCode: StatusCodes.Status503ServiceUnavailable);
+        var campo = await api.GetCampoReportFineStagioneAsync(azienda, ct);
+        var meteo = await api.GetMeteoReportFineStagioneAsync(azienda, ct);
+        var vendemmie = (await reportistica.GetVendemmieCaricateAsync(azienda, annata, ct))?.Vendemmie;
+        var dati = ProgettoMappe.Web.IndiceBigot.Matrici.DatiMatrici.Crea(indice, annata, campo, meteo, vendemmie, indice.Snapshot);
+        var html = ProgettoMappe.Web.IndiceBigot.Matrici.PaginaMatrici.Crea(dati, ProgettoMappe.Web.IndiceBigot.Matrici.MatriciArchivio.Iniziali(scelte),
+            $"/indice-bigot/matrici/salva?azienda={azienda}&anno={annata}", $"/indice-bigot/controllo?azienda={azienda}&anno={annata}");
+        return Results.Content(html, "text/html; charset=utf-8");
+    }
+    catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException && !ct.IsCancellationRequested)
+    {
+        logger.LogWarning("Matrici dell'azienda {AziendaId} non disponibili ({Messaggio})", azienda, ex.Message);
+        return Results.Content("<p>Mappe non riesce a leggere i dati adesso: riprova fra poco.</p>", "text/html; charset=utf-8", statusCode: StatusCodes.Status502BadGateway);
+    }
+});
+app.MapPost("/indice-bigot/matrici/salva", async (int azienda, int anno, System.Text.Json.Nodes.JsonObject corpo, HttpContext contesto,
+    ReportisticaApiClient reportistica, ILogger<Program> logger, CancellationToken ct) =>
+{
+    var autore = contesto.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+    if (string.IsNullOrWhiteSpace(autore) || contesto.User.FindFirst(AccessoServizio.ClaimVia) is not null)
+        return Results.StatusCode(StatusCodes.Status403Forbidden);
+    if (ProgettoMappe.Web.IndiceBigot.Matrici.MatriciArchivio.DaDocumento(azienda, anno, corpo["coll"]?.GetValue<string>(),
+            corpo["id"]?.ToString(), corpo["doc"] as System.Text.Json.Nodes.JsonObject, autore) is not { } dato)
+        return Results.BadRequest("Scelta non valida.");
+    try
+    {
+        var esito = await reportistica.SalvaMatriceAsync(dato, ProgettoMappe.Web.Portale.UtentePortale.IdUtente(contesto.User), ct);
+        return esito.Valore is not null ? Results.NoContent() : Results.BadRequest(esito.Errore ?? "Non salvata.");
+    }
+    catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException && !ct.IsCancellationRequested)
+    {
+        logger.LogWarning("Scelta delle matrici dell'azienda {AziendaId} non salvata ({Messaggio})", azienda, ex.Message);
+        return Results.Problem("Non riesco a salvare adesso.", statusCode: StatusCodes.Status502BadGateway);
+    }
+});
 app.MapPost("/report-fine-stagione-2/{azienda:int}/{annata:int}/correzioni", async (int azienda, int annata,
     System.Text.Json.JsonElement corpo, HttpContext contesto, ReportisticaApiClient reportistica, ILogger<Program> logger, CancellationToken ct) =>
 {

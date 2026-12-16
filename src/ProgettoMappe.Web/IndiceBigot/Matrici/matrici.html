@@ -1,0 +1,634 @@
+<!doctype html>
+<html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<!-- Mappe, task #513: la versione 3 del prototipo a matrici di Giovanni (docs/specifiche/linee-guida-giovanni-2026-12-16), con i
+     dati di Mappe al posto di __DATI__ e le correzioni nell'archivio provvisorio (#511) al posto del salvataggio di claude.ai.
+     Cambiato rispetto al prototipo solo: titoli con l'azienda, niente caratteri da Google (nessun CDN in Mappe), chiavi del browser. -->
+<title>Matrici di controllo</title>
+<style>
+:root{
+  --bg:#f3f5f1; --panel:#ffffff; --ink:#1c2620; --muted:#5d6b62; --line:#d9dfd6; --soft:#eaeee7;
+  --accent:#2f6b45; --accent-ink:#ffffff; --sel:#e3efe6;
+  --c0:#d7ecdc; --c1:#b7dc9a; --c2:#f3dd73; --c3:#f0a24a; --c4:#d9534a;
+  --ok:#2f8a4f; --warn:#c98a12; --bad:#c2413a; --ia:#6a5acd;
+  --hatch:rgba(106,90,205,.28); --after:#e6e8e3;
+  --font:"Barlow Semi Condensed",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  color-scheme:dark; --bg:#141a16; --panel:#1b231e; --ink:#e4ebe5; --muted:#9aa89f; --line:#2f3a33; --soft:#232d27;
+  --accent:#5fae7b; --accent-ink:#0f1511; --sel:#22352a;
+  --c0:#2b4a35; --c1:#4f7a3c; --c2:#9a8a2c; --c3:#a8622a; --c4:#a83a33; --after:#262d28; --hatch:rgba(150,140,255,.32);
+}}
+:root[data-theme="dark"]{
+  color-scheme:dark; --bg:#141a16; --panel:#1b231e; --ink:#e4ebe5; --muted:#9aa89f; --line:#2f3a33; --soft:#232d27;
+  --accent:#5fae7b; --accent-ink:#0f1511; --sel:#22352a;
+  --c0:#2b4a35; --c1:#4f7a3c; --c2:#9a8a2c; --c3:#a8622a; --c4:#a83a33; --after:#262d28; --hatch:rgba(150,140,255,.32);
+}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font:15px/1.4 var(--font);padding-inline:16px;padding-block:12px 40px}
+h1{font-size:22px;margin:0;font-weight:700;letter-spacing:.01em}
+.top{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:baseline;justify-content:space-between;margin-bottom:10px}
+.sub{color:var(--muted);font-size:14px}
+.stato{font-size:13px;color:var(--muted)}
+.stato b{color:var(--ink)}
+nav.tabs{display:flex;gap:4px;overflow-x:auto;border-bottom:1px solid var(--line);margin-bottom:10px;position:sticky;top:env(safe-area-inset-top,0px);background:var(--bg);z-index:5;padding-top:4px}
+nav.tabs button{font:600 15px var(--font);background:none;border:0;border-bottom:3px solid transparent;padding:8px 12px;color:var(--muted);cursor:pointer;white-space:nowrap}
+nav.tabs button[aria-selected="true"]{color:var(--ink);border-color:var(--accent)}
+nav.tabs .n{font:500 11px var(--mono);background:var(--soft);border-radius:8px;padding:1px 6px;margin-left:4px;color:var(--muted)}
+nav.tabs .n.w{background:var(--c2);color:#3b2f00}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:6px 0 10px}
+.bar .spazio{flex:1}
+button.b{font:600 14px var(--font);border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:6px;padding:6px 12px;cursor:pointer}
+button.b:hover{border-color:var(--accent)}
+button.b.p{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+button.b:disabled{opacity:.5;cursor:default}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+label.chk{display:inline-flex;gap:6px;align-items:center;font-size:14px;color:var(--muted)}
+.spiega{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:8px 12px;font-size:14px;color:var(--muted);max-width:80ch;margin-bottom:8px}
+.spiega b{color:var(--ink)}
+.leg{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:13px;color:var(--muted);align-items:center}
+.leg i{display:inline-block;width:14px;height:14px;border-radius:3px;vertical-align:-2px;margin-right:4px;border:1px solid var(--line)}
+.wrap{overflow:auto;max-height:calc(100vh - 210px);border:1px solid var(--line);border-radius:6px;background:var(--panel)}
+table.m{border-collapse:separate;border-spacing:0;font-size:13px;min-width:100%}
+table.m th,table.m td{border-bottom:1px solid var(--line);border-right:1px solid var(--soft);padding:0;text-align:center;white-space:nowrap}
+table.m thead th{position:sticky;top:0;background:var(--panel);z-index:3;font-weight:600;font-size:12px;color:var(--muted);padding:6px 4px}
+table.m thead th.wk{font:500 11px var(--mono);min-width:30px}
+table.m th.v{position:sticky;left:0;background:var(--panel);z-index:2;text-align:left;padding:4px 8px;font-weight:600;min-width:190px;max-width:240px;white-space:normal;line-height:1.2}
+table.m thead th.v{z-index:4}
+table.m th.v small{display:block;font-weight:400;color:var(--muted);font-size:12px}
+table.m tr.sel th.v{background:var(--sel)}
+table.m.compatta th.v small{display:none}
+table.m.compatta td .c{height:20px;font-size:11px}
+td .c{display:flex;align-items:center;justify-content:center;height:34px;min-width:30px;font:500 12px var(--mono);cursor:pointer;position:relative;color:#1c2620}
+td .c.vuota{color:var(--muted);cursor:pointer}
+td .c.dopo{background:var(--after);cursor:default}
+td .c.ia{background-image:repeating-linear-gradient(135deg,var(--hatch) 0 4px,transparent 4px 8px)}
+td .c.man{box-shadow:inset 0 0 0 2px var(--accent)}
+td .c.vend::after{content:"";position:absolute;right:-1px;top:0;bottom:0;border-right:3px solid var(--ink)}
+td .c.anom{box-shadow:inset 0 0 0 2px var(--bad)}
+td.num{font:500 13px var(--mono);padding:4px 8px;text-align:right}
+td.txt{padding:4px 8px;text-align:left;font-size:13px}
+td.fin{background:var(--soft);font-weight:600}
+.pill{display:inline-block;border-radius:10px;padding:1px 8px;font:600 12px var(--font)}
+.pill.ok{background:color-mix(in srgb,var(--ok) 18%,transparent);color:var(--ok)}
+.pill.w{background:color-mix(in srgb,var(--warn) 22%,transparent);color:var(--warn)}
+.pill.bad{background:color-mix(in srgb,var(--bad) 18%,transparent);color:var(--bad)}
+.pill.ia{background:color-mix(in srgb,var(--ia) 18%,transparent);color:var(--ia)}
+input.n{width:62px;font:500 13px var(--mono);padding:3px 4px;border:1px solid var(--line);border-radius:4px;background:var(--panel);color:var(--ink);text-align:right}
+.pop{position:fixed;z-index:50;background:var(--panel);border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 28px rgba(0,0,0,.18);padding:10px;width:280px;font-size:14px}
+.pop h4{margin:0 0 4px;font-size:15px}
+.pop .r{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0}
+.pop .r button{flex:1 1 auto}
+.pop textarea{width:100%;font:14px var(--font);border:1px solid var(--line);border-radius:4px;background:var(--panel);color:var(--ink);padding:4px}
+.pop .info{color:var(--muted);font-size:13px}
+.cron,table.m td.cron{white-space:normal;font-size:12px;color:var(--muted);white-space:normal;text-align:left;min-width:220px;padding:4px 8px}
+.toast{position:fixed;bottom:calc(16px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 14px;border-radius:6px;font-size:14px;z-index:60}
+.griglia{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin-bottom:10px}
+.tile{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:10px 12px}
+.tile .k{font:600 24px var(--mono)}
+.tile .l{color:var(--muted);font-size:13px}
+
+td .c.man{background-image:repeating-linear-gradient(135deg,color-mix(in srgb,var(--accent) 35%,transparent) 0 3px,transparent 3px 7px);box-shadow:inset 0 0 0 2px var(--accent)}
+tr.gruppo th{background:var(--soft);text-align:left;padding:5px 8px;font-size:13px;color:var(--ink);position:sticky;left:0}
+tr.media th.v{font-style:italic;color:var(--muted);font-weight:500}
+tr.media td .c{opacity:.75;cursor:default;font-style:italic}
+th.prima,td.prima{font-style:italic}
+th.prima{font-size:11px}
+th.ora,td.ora{border-left:3px double var(--ink)!important}
+th.ora{color:var(--ink)!important;font-weight:700}
+.chips{display:flex;flex-wrap:wrap;gap:4px}
+.chips button{font:500 12px var(--font);border:1px solid var(--line);background:var(--panel);color:var(--muted);border-radius:12px;padding:2px 9px;cursor:pointer}
+.chips button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+select.s{font:14px var(--font);border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink);padding:5px 8px}
+th[title]{cursor:help;text-decoration:underline dotted color-mix(in srgb,var(--muted) 60%,transparent)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head><body>
+<div class="top">
+  <div><h1>__TITOLO__</h1>
+  <div class="sub">__AZIENDA__, <span id="nv"></span> vigneti · dati 4Grapes del <span id="estr"></span> · le correzioni vanno nell'archivio provvisorio di Mappe, non nel database · <a href="__INDIETRO__">torna al controllo dell'indice</a></div></div>
+  <div class="stato" id="stato">Caricamento correzioni…</div>
+</div>
+<nav class="tabs" role="tablist" id="tabs"></nav>
+<section id="vista"></section>
+<div id="pop" class="pop" hidden></div>
+<div id="toast" class="toast" hidden></div>
+
+<script id="dati" type="application/json">__DATI__</script>
+<script>
+const D = JSON.parse(document.getElementById('dati').textContent);
+const V = D.vigneti;
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt = (x, d=2) => x == null || isNaN(x) ? '' : Number(x).toLocaleString('it-IT', {minimumFractionDigits:d, maximumFractionDigits:d});
+const settimana = iso => { const d = new Date(iso + 'T12:00:00'); const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())); const g = t.getUTCDay() || 7; t.setUTCDate(t.getUTCDate() + 4 - g); const y0 = new Date(Date.UTC(t.getUTCFullYear(),0,1)); return Math.ceil(((t - y0) / 864e5 + 1) / 7); };
+const lunedi = w => { const j4 = new Date(Date.UTC(D.anno,0,4)); const g = j4.getUTCDay() || 7; const m = new Date(j4); m.setUTCDate(j4.getUTCDate() - g + 1 + (w-1)*7); return m; };
+const etW = w => { const m = lunedi(w); return m.getUTCDate() + '/' + (m.getUTCMonth()+1); };
+const SETT = []; for (let w = 14; w <= 44; w++) SETT.push(w);
+const ANNI = ['2018','2019','2020','2021','2022','2023','2024','2025','2026'];
+const ANNI_TUTTI = [...new Set(V.flatMap(v => Object.keys(v.anni)))].sort();
+const CLASSI = ['Assente','Lieve','Medio','Severo','Molto severo'];
+const COL = i => `var(--c${i})`;
+const vw = v => v.vend && v.vend.data ? settimana(v.vend.data) : null;
+const median = a => { const b = a.filter(x => x != null).sort((x,y) => x-y); if (!b.length) return null; const m = b.length >> 1; return b.length % 2 ? b[m] : (b[m-1]+b[m])/2; };
+
+/* ---------- stato condiviso: correzioni (db) ---------- */
+const S = { corr: {}, righe: {}, conferme: {}, sel: new Set(), soloSel: false, compatta: false, tab: 'insieme', db: null, scrive: true, vitigno: '', cause: null, macchinaOn: null };
+const VITIGNI = [...new Set(V.map(v => v.vitigno).filter(Boolean))].sort();
+const CAUSE = [...new Set(V.flatMap(v => Object.values(v.cause || {}).flatMap(o => Object.keys(o))))].sort();
+V.sort((a, b) => (a.vigna || '').localeCompare(b.vigna || '') || a.nome.localeCompare(b.nome));
+try { const t = localStorage.getItem('matrici-tab'); if (t) S.tab = t; S.compatta = localStorage.getItem('matrici-compatta') === '1'; } catch (e) {}
+const kC = (vid, par, col) => `${vid}_${par}_${col}`;
+const corr = (vid, par, col) => S.corr[kC(vid, par, col)];
+const riga = vid => S.righe[vid] || {};
+
+function toast(t) { const el = document.getElementById('toast'); el.textContent = t; el.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => el.hidden = true, 2600); }
+
+async function salvaCorr(vid, par, col, dati) {
+  const k = kC(vid, par, col);
+  if (dati == null) delete S.corr[k]; else S.corr[k] = { vid, par, col: String(col), ...dati, quando: new Date().toISOString() };
+  disegna();
+  if (!S.db) { toast('Correzione tenuta solo su questa pagina: il salvataggio condiviso non è disponibile'); return; }
+  try { if (dati == null) await S.db.doc('correzioni/' + k).delete(); else await S.db.doc('correzioni/' + k).set(S.corr[k]); }
+  catch (e) { toast('Non salvata: ' + (e.message || e.code || 'errore')); }
+}
+async function salvaRiga(vid, patch) {
+  S.righe[vid] = { ...riga(vid), ...patch, vid, quando: new Date().toISOString() };
+  disegna();
+  if (!S.db) return;
+  try { await S.db.doc('righe/' + vid).set(S.righe[vid]); } catch (e) { toast('Non salvata: ' + (e.message || e.code || 'errore')); }
+}
+async function salvaConferma(par, ok) {
+  S.conferme[par] = { par, ok, quando: new Date().toISOString() };
+  disegna();
+  if (S.db) try { await S.db.doc('conferme/' + par).set(S.conferme[par]); } catch (e) { toast('Non salvata'); }
+}
+
+/* ---------- modelli che propongono ---------- */
+// Stress idrico: dall'ultimo rilievo in avanti fino alla vendemmia. Settimane secche (pioggia < 30% della media e massime > 30 °C)
+// alzano la classe di uno ogni 2; una settimana piovosa (pioggia > 2 volte la media e > 10 mm) la abbassa di uno.
+// Irriguo: al massimo Medio. Senza rilievi: si parte dalla mediana degli anni prima.
+// Stress idrico proposto: settimana per settimana fino alla vendemmia. Se la settimana ha rilievi in altri vigneti della
+// stessa vigna si usa la loro mediana (Giovanni: «la logica la prende dalla media di vigna»); altrimenti si porta avanti
+// l'ultima classe e la si corregge col meteo (settimane secche +1 ogni 2, piovose −1), irriguo al massimo Medio.
+function mediaVignaStress(vigna, w, escluso) {
+  const a = V.filter(x => x.vigna === vigna && x.id !== escluso).map(x => cellaStress(x, w)).filter(c => c.tipo === 'ril' || c.tipo === 'man').map(c => c.val);
+  return a.length ? Math.round(median(a)) : null;
+}
+function completaStress(v) {
+  if (v.vend?.kgVite == null && !v.stress.length) return { prop: {}, storico: null };
+  const fine = vw(v) || 38; const oss = {}; v.stress.forEach(([g, c]) => { const w = settimana(g); oss[w] = Math.max(oss[w] ?? -1, c); });
+  const prop = {}, mot = {}; let cl = null, secche = 0;
+  const storico = median(ANNI.slice(0, -1).map(a => v.anni[a]?.['REGIME IDRICO']));
+  for (const w of SETT) {
+    if (w > fine) break;
+    const c = cellaStress(v, w); if (c.tipo === 'ril' || c.tipo === 'man') { cl = c.val; secche = 0; continue; }
+    const mv = mediaVignaStress(v.vigna, w, v.id);
+    if (mv != null) { cl = mv; prop[w] = cl; mot[w] = `mediana dei rilievi degli altri vigneti della vigna ${v.vigna} in quella settimana`; continue; }
+    const m = D.meteoSettimane[w] || {};
+    if (cl == null) { if (w < 24) continue; cl = storico != null ? Math.round(storico) : 1; }
+    const secca = m.p26 != null && m.pMedia != null && m.p26 < 0.3 * Math.max(m.pMedia, 1) && (m.tx26 ?? 0) > 30;
+    const piovosa = m.p26 != null && m.p26 > 10 && m.p26 > 2 * (m.pMedia ?? 0);
+    if (secca) { secche++; if (secche % 2 === 0 && cl < 4) cl++; } else secche = 0;
+    if (piovosa && cl > 0) cl--;
+    if (v.irriguo && v.irriguo !== 9 && cl > 2) cl = 2;
+    prop[w] = cl; mot[w] = `dall'ultimo dato; pioggia ${m.p26 ?? '—'} mm contro ${m.pMedia ?? '—'} di media, massime ${m.tx26 ?? '—'} °C${v.irriguo && v.irriguo !== 9 ? ', irriguo' : ''}`;
+  }
+  return { prop, mot, storico };
+}
+function cellaStress(v, w) {
+  const c = corr(v.id, 'stress', w); if (c) return { val: c.valore, tipo: c.tipo === 'ia' ? 'ia' : 'man', c };
+  let o = null; v.stress.forEach(([g, cl]) => { if (settimana(g) === w) o = Math.max(o ?? -1, cl); });
+  return o != null ? { val: o, tipo: 'ril' } : { val: null, tipo: 'vuota' };
+}
+function stagioneStress(v) { // come il database: la classe più alta raggiunta fino alla vendemmia (logica da rivedere in futuro, Giovanni 16/12)
+  const fine = vw(v) || 44; let mx = null; for (const w of SETT) if (w <= fine) { const c = cellaStress(v, w); if (c.val != null) mx = Math.max(mx ?? -1, c.val); }
+  return mx;
+}
+
+// danno sul grappolo per data, sommando solo le cause scelte (Giovanni: «seleziono solo peronospora… voglio vedere solo le scottature»)
+const causeOn = () => S.cause || new Set(CAUSE);
+const dannoData = v => Object.entries(v.cause || {}).map(([g, o]) => [g, Math.min(100, Object.entries(o).filter(([k]) => causeOn().has(k)).reduce((t, [, x]) => t + x, 0))]);
+const sanitaPre = v => { const d = dannoData(v); if (!d.length) return null; return Math.max(0, 100 - d[d.length - 1][1]); };
+// Selezione = quota dell'uva malata tolta in vendemmia (Giovanni: sanità 80, pulizia 90% → 98). Se il consulente non l'ha
+// scritta, si parte dal valore che Matteo ha messo nell'Excel dell'11/12 (colonna «Selezione grappolo in vendemmia %»).
+// Due numeri diversi (riunione 16/12 + mail di Matteo dell'11/12):
+// - uva sana in cantina %: Matteo «70% = in cantina è arrivato il 70% sano, il 30% con ampelopatie è stato scartato»;
+//   la quota scartata (100 − x) va riaggiunta alla produzione: l'indice usa l'uva prodotta, non quella arrivata in cantina;
+// - pulizia del danno %: quanto del danno rilevato in pre-vendemmia è stato tolto (Giovanni: sanità 80, pulizia 90% → 98).
+//   Se c'è stata una selezione e non è scritta, si assume pulizia completa (100%).
+const uvaSana = v => riga(v.id).uvaSana ?? v.selMatteo ?? null;
+const uvaSanaDa = v => riga(v.id).uvaSana != null ? 'consulente' : v.selMatteo != null ? 'Excel dell\'azienda' : null;
+const pulizia = v => riga(v.id).pulizia ?? (uvaSana(v) != null && uvaSana(v) < 100 ? 100 : 0);
+const selezione = v => uvaSana(v) != null ? 100 - uvaSana(v) : 0; // % del raccolto scartata
+const sanitaIndice = v => { const s = sanitaPre(v); if (s == null) return null; return 100 - (100 - s) * (1 - pulizia(v) / 100); };
+const quotaATerra = v => selezione(v) / 100;
+
+function produzione(v) {
+  const r = riga(v.id); const base = v.vend?.kgVite ?? null;
+  const mac = r.macchina ? Number(r.perdita ?? 10) : 0; const q = quotaATerra(v);
+  if (base == null) return { base: null, finale: r.kgForzato ?? null, passi: [] };
+  let k = base; const passi = [`${fmt(base)} kg/vite in cantina`];
+  if (mac) { k = k * (1 + mac / 100); passi.push(`+${mac}% vendemmia a macchina → ${fmt(k)}`); }
+  if (q > 0.001 && q < 1) { k = k / (1 - q); passi.push(`${fmt(selezione(v), 0)}% scartato in vendemmia (uva sana in cantina ${fmt(uvaSana(v), 0)}%, dato ${uvaSanaDa(v)}) → ${fmt(k)}`); }
+  if (r.kgForzato != null) { passi.push(`forzato a mano: ${fmt(r.kgForzato)}`); k = r.kgForzato; }
+  return { base, finale: k, passi };
+}
+
+function sfe2026(v) { const c = corr(v.id, 'sfe', 'stagione'); if (c) return { val: c.valore, tipo: c.tipo }; const x = v.sfe.length ? v.sfe[v.sfe.length-1][1] : (v.anni['2026']?.SFE ?? null); return { val: x, tipo: x == null ? 'vuota' : 'ril' }; }
+// Proposta SFE (regola di Giovanni 16/12): mai sotto l'ultima misura del 2026 né sotto l'anno prima; se l'ultima misura è
+// lontana dalla vendemmia (>30 gg) la chioma è ancora cresciuta: si prende il più alto fra ultima misura, anno prima e
+// mediana degli anni prima × andamento 2026 dell'azienda.
+function propostaSfe(v) {
+  const ult = v.sfe.length ? v.sfe[v.sfe.length - 1] : null; const prec = v.anni[String(D.anno - 1)]?.SFE ?? null;
+  const prima = median(ANNI.slice(0,-1).map(a => v.anni[a]?.SFE));
+  const rap = []; V.forEach(x => { const p = median(ANNI.slice(0,-1).map(a => x.anni[a]?.SFE)); const n = x.anni['2026']?.SFE; if (p && n) rap.push(n / p); });
+  const r = median(rap) ?? 1; const trend = prima != null ? prima * r : null;
+  const cand = [[ult?.[1], `ultima misura ${ult ? fmt(ult[1]) + ' del ' + new Date(ult[0]).toLocaleDateString('it-IT') : ''}`], [prec, `valore ${D.anno - 1} ${fmt(prec)}`], [trend, `anni prima × andamento 2026 ${fmt(trend)}`]].filter(c => c[0] != null);
+  if (!cand.length) return null; const best = cand.reduce((m, c) => c[0] > m[0] ? c : m);
+  return { val: Math.round(best[0] * 100) / 100, motivo: `il più alto fra: ${cand.map(c => c[1]).join(', ')} (mai sotto l'ultima misura: dopo, la chioma cresce ancora fino alla vendemmia)` };
+}
+function annoVal(v, par, a) { const c = corr(v.id, par, a); if (c) return { val: c.valore, tipo: c.tipo === 'ia' ? 'ia' : 'man' }; const x = v.anni[a]?.[par]; return { val: x ?? null, tipo: x == null ? 'vuota' : 'ril' }; }
+function anomaliaVigoria(v) {
+  const prima = ANNI.slice(0,-1).map(a => v.anni[a]?.VIGORIA).filter(x => x != null); const n = v.anni['2026']?.VIGORIA;
+  if (prima.length < 2 || n == null) return null; const m = median(prima);
+  const scarti = V.map(x => { const p = median(ANNI.slice(0,-1).map(a => x.anni[a]?.VIGORIA)); const k = x.anni['2026']?.VIGORIA; return p != null && k != null ? k - p : null; }).filter(x => x != null);
+  const tutti = median(scarti) ?? 0;
+  if (Math.abs((n - m) - tutti) >= 2) return { val: Math.round(m + tutti), motivo: `negli anni prima ${fmt(m,1)}, nel 2026 ${fmt(n,1)}: gli altri vigneti si sono spostati di ${fmt(tutti,1)}, questo molto di più. Probabile errore di digitazione.` };
+  return null;
+}
+
+/* ---------- quadro d'insieme ---------- */
+function problemi(v) {
+  const p = [];
+  const fine = vw(v);
+  if (!v.vend?.data) p.push(['bad', 'Manca la data di vendemmia']);
+  const ultS = v.stress.length ? settimana(v.stress[v.stress.length-1][0]) : null;
+  if (!ultS) p.push(['bad', 'Stress idrico: nessun rilievo']);
+  else if (fine && fine - ultS >= 5) p.push(['w', `Stress idrico fermo alla sett. ${ultS}, vendemmia sett. ${fine}`]);
+  if (!v.sfe.length) p.push(['w', 'SFE: nessuna misura nel 2026']);
+  else if (v.vend?.data && (new Date(v.vend.data) - new Date(v.sfe[v.sfe.length-1][0])) / 864e5 > 30) p.push(['w', 'SFE: nessuna misura nei 30 giorni prima della vendemmia']);
+  if (v.vend?.kgVite == null) p.push(['bad', 'Produzione reale mancante']);
+  if (v.fallanzeAnno && v.fallanzeAnno < D.anno) p.push(['w', `Fallanze vecchie di ${D.anno - v.fallanzeAnno} anni`]);
+  if (anomaliaVigoria(v)) p.push(['w', 'Vigoria 2026 anomala']);
+  if (v.anni['2026']?.VIGORIA != null && !v.anni['2026']?.legno) p.push(['w', 'Vigoria senza legno di potatura']);
+  if (!v.danno.length) p.push(['w', 'Sanità: nessun rilievo sul grappolo']);
+  return p;
+}
+
+/* ---------- viste ---------- */
+const TABS = [
+  ['insieme', 'Quadro d\'insieme'], ['stress', 'Stress idrico'], ['sanita', 'Sanità'], ['produzione', 'Produzione'],
+  ['vigoria', 'Vigoria'], ['sfe', 'SFE'], ['sfekg', 'SFE/kg'], ['morfologia', 'Morfologia'], ['meteo', 'Meteo'], ['conferma', 'Conferma']];
+function disegnaTabs() {
+  const n = { stress: V.filter(v => problemi(v).some(p => p[1].startsWith('Stress'))).length,
+    produzione: V.filter(v => v.vend?.kgVite == null || (v.fallanzeAnno && v.fallanzeAnno < D.anno)).length,
+    vigoria: V.filter(v => anomaliaVigoria(v)).length, sfe: V.filter(v => problemi(v).some(p => p[1].startsWith('SFE'))).length };
+  document.getElementById('tabs').innerHTML = TABS.map(([k, t]) =>
+    `<button role="tab" aria-selected="${S.tab === k}" data-tab="${k}">${t}${n[k] ? `<span class="n w">${n[k]}</span>` : ''}${S.conferme[k]?.ok ? ' <span class="pill ok">✓</span>' : ''}</button>`).join('');
+}
+function righeVisibili() { let r = S.soloSel && S.sel.size ? V.filter(v => S.sel.has(v.id)) : V; if (S.vitigno) r = r.filter(v => v.vitigno === S.vitigno); return r; }
+// righe raggruppate per vigna: intestazione, vigneti, riga di media (se mediaFn)
+function righeVigna(rigaFn, nCol, mediaFn) {
+  const out = []; let cur = null, gruppo = [];
+  const chiudi = () => { if (cur != null && mediaFn && gruppo.length > 1) out.push(mediaFn(gruppo, cur)); };
+  for (const v of righeVisibili()) { if (v.vigna !== cur) { chiudi(); cur = v.vigna; gruppo = []; out.push(`<tr class="gruppo"><th colspan="${nCol}">Vigna ${esc(cur)}</th></tr>`); } gruppo.push(v); out.push(rigaFn(v)); }
+  chiudi(); return out.join('');
+}
+function thVig(v) { const f = v.vend?.data ? new Date(v.vend.data).toLocaleDateString('it-IT', {day:'numeric', month:'short'}) : '—';
+  return `<th class="v" scope="row"><label style="display:flex;gap:6px;align-items:flex-start;cursor:pointer"><input type="checkbox" data-sel="${v.id}" ${S.sel.has(v.id) ? 'checked' : ''} aria-label="Seleziona ${esc(v.nome)}"><span>${esc(v.nome)}<small>${esc(v.vitigno || '')}${v.impianto ? ' · impianto ' + v.impianto : ''} · vend. ${f}${v.irriguo && v.irriguo !== 9 ? ' · irriguo' : ''}</small></span></label></th>`; }
+function barraComune(extra = '') {
+  return `<div class="bar">${extra}<span class="spazio"></span>
+  <select class="s" id="vitigno" aria-label="Filtra per vitigno"><option value="">Tutti i vitigni</option>${VITIGNI.map(x => `<option ${S.vitigno === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>
+  <button class="b" id="selTuttiV">Seleziona tutti</button><button class="b" id="selNessuno">Nessuno</button>
+  <label class="chk"><input type="checkbox" id="soloSel" ${S.soloSel ? 'checked' : ''}> solo i vigneti selezionati (${S.sel.size})</label>
+  <label class="chk"><input type="checkbox" id="compatta" ${S.compatta ? 'checked' : ''}> righe compatte</label></div>`;
+}
+function bottoneConferma(k, testo) {
+  const c = S.conferme[k];
+  return `<div class="bar"><button class="b p" data-conferma="${k}">${c?.ok ? 'Confermato ✓ · togli la conferma' : testo}</button>${c?.ok ? `<span class="sub">confermato il ${new Date(c.quando).toLocaleString('it-IT')}</span>` : ''}</div>`;
+}
+
+function vInsieme() {
+  const tot = V.length, conP = V.filter(v => problemi(v).length).length;
+  const ncorr = Object.keys(S.corr).length + Object.values(S.righe).filter(r => r.uvaSana != null || r.pulizia != null || r.macchina || r.kgForzato != null).length;
+  const cols = ['Vendemmia', 'Stress idrico', 'Sanità', 'Produzione', 'Vigoria', 'SFE', 'Morfologia'];
+  const stato = v => {
+    const p = problemi(v).map(x => x[1]);
+    const t = (k, bad) => p.some(x => x.startsWith(k)) ? (bad ? 'bad' : 'w') : 'ok';
+    return [v.vend?.data ? 'ok' : 'bad', t('Stress', !v.stress.length), t('Sanità'), v.vend?.kgVite == null ? 'bad' : t('Fallanze'),
+      t('Vigoria'), t('SFE'), v.anni['2026']?.MORFOLOGIA != null ? 'ok' : (median(ANNI.slice(0,-1).map(a => v.anni[a]?.MORFOLOGIA)) != null ? 'w' : 'bad')];
+  };
+  const col = { ok: 'var(--c0)', w: 'var(--c2)', bad: 'var(--c4)' }, lab = { ok: 'completo', w: 'da guardare', bad: 'manca' };
+  return `<div class="griglia">
+    <div class="tile"><div class="k">${tot}</div><div class="l">vigneti attivi</div></div>
+    <div class="tile"><div class="k">${tot - conP}</div><div class="l">senza nulla da guardare</div></div>
+    <div class="tile"><div class="k">${conP}</div><div class="l">con almeno un dato incompleto o strano</div></div>
+    <div class="tile"><div class="k">${ncorr}</div><div class="l">correzioni fatte finora</div></div></div>
+  <div class="spiega">Ogni riga è un vigneto, ogni colonna un parametro: <b>verde</b> completo, <b>giallo</b> da guardare, <b>rosso</b> manca. Passa sopra una cella per il motivo; spunta i vigneti su cui vuoi lavorare e usa «solo i vigneti selezionati» nelle matrici.</div>
+  ${barraComune()}
+  <div class="wrap"><table class="m ${S.compatta ? 'compatta' : ''}"><thead><tr><th class="v">Vigneto</th>${cols.map(c => `<th>${c}</th>`).join('')}<th style="text-align:left">Cosa non va</th></tr></thead><tbody>
+  ${righeVisibili().map(v => { const s = stato(v), p = problemi(v); return `<tr class="${S.sel.has(v.id) ? 'sel' : ''}">${thVig(v)}${s.map((x, i) => `<td><div class="c" style="background:${col[x]};cursor:default" title="${esc(cols[i] + ': ' + lab[x])}"></div></td>`).join('')}<td class="cron">${p.map(x => `<span class="pill ${x[0]}">${esc(x[1])}</span>`).join(' ') || '<span class="pill ok">tutto a posto</span>'}</td></tr>`; }).join('')}
+  </tbody></table></div>`;
+}
+
+function vStress() {
+  const AP = ['2023', '2024', '2025'];
+  const riga = v => { const fine = vw(v) || 99; const sI = stagioneStress(v); const db = v.anni['2026']?.['REGIME IDRICO'];
+    const diverso = sI != null && db != null && Math.round(db) !== sI;
+    return `<tr class="${S.sel.has(v.id) ? 'sel' : ''}">${thVig(v)}${AP.map((a, i) => { const x = v.anni[a]?.['REGIME IDRICO']; return `<td class="prima ${i === 0 ? '' : ''}"><div class="c ${x == null ? 'vuota' : ''}" style="${x != null ? 'background:' + COL(Math.round(x)) : ''};cursor:default" title="${esc(a + ': ' + (x != null ? CLASSI[Math.round(x)] : 'nessun dato'))}">${x == null ? '·' : Math.round(x)}</div></td>`; }).join('')}
+      ${SETT.map((w, i) => {
+      if (w > fine) return `<td class="${i === 0 ? 'ora' : ''}"><div class="c dopo"></div></td>`;
+      const c = cellaStress(v, w); const cls = ['c', c.tipo === 'vuota' ? 'vuota' : '', c.tipo === 'ia' ? 'ia' : '', c.tipo === 'man' ? 'man' : '', w === fine ? 'vend' : ''].join(' ');
+      return `<td class="${i === 0 ? 'ora' : ''}"><div class="${cls}" style="${c.val != null ? `background-color:${COL(c.val)}` : ''}" data-s="${v.id}" data-w="${w}" title="${esc((w === fine ? 'SETTIMANA DI VENDEMMIA · ' : '') + (c.val != null ? CLASSI[c.val] : 'nessun dato') + (c.tipo === 'ril' ? ' · rilevato' : c.tipo === 'ia' ? ' · proposto: ' + (c.c?.motivo || '') : c.tipo === 'man' ? ' · corretto a mano: ' + (c.c?.motivo || '') : ''))}">${c.val ?? '·'}${w === fine ? '<span style="position:absolute;top:1px;right:3px;font-size:9px">V</span>' : ''}</div></td>`; }).join('')}
+      <td class="num fin">${sI != null ? CLASSI[sI] : '—'}</td><td class="num">${db != null ? CLASSI[Math.round(db)] : '—'}${diverso ? ' <span class="pill w" title="cambia per le correzioni fatte qui">corretto</span>' : ''}</td></tr>`; };
+  const media = (g, vigna) => `<tr class="media"><th class="v">Media vigna ${esc(vigna)}</th>${AP.map(() => '<td class="prima"></td>').join('')}${SETT.map((w, i) => { const a = g.map(x => cellaStress(x, w)).filter(c => c.val != null).map(c => c.val); const m = a.length ? Math.round(median(a)) : null;
+    return `<td class="${i === 0 ? 'ora' : ''}"><div class="c ${m == null ? 'vuota' : ''}" style="${m != null ? 'background:' + COL(m) : ''}" title="mediana dei vigneti della vigna in quella settimana">${m ?? '·'}</div></td>`; }).join('')}<td></td><td></td></tr>`;
+  return `<div class="spiega"><b>Stress idrico, vigna per vigna.</b> A sinistra gli anni prima (corsivo), poi le settimane del ${D.anno}. «V» è la settimana di vendemmia; dopo, grigio. In fondo a ogni vigna la <b>media della vigna</b>. «Completa fino alla vendemmia» riempie le settimane vuote (righe viola) prima con la media degli altri vigneti della vigna, poi con il meteo. Celle a righe verdi = corrette a mano. <b>Entra nell'indice</b> = la classe più alta raggiunta fino alla vendemmia, come fa oggi il database: se non correggi niente coincide con «Nel DB».</div>
+  ${barraComune(`<button class="b p" id="completaTutti">Completa fino alla vendemmia (${S.sel.size ? 'selezionati' : 'tutti'})</button><button class="b" id="togliIA">Togli le proposte</button>`)}
+  <div class="leg">${CLASSI.map((c, i) => `<span><i style="background:${COL(i)}"></i>${i} ${c}</span>`).join('')}<span><i style="background-image:repeating-linear-gradient(135deg,var(--hatch) 0 4px,transparent 4px 8px)"></i>proposta</span><span><i style="box-shadow:inset 0 0 0 2px var(--accent)"></i>corretta a mano</span></div>
+  <div class="wrap"><table class="m ${S.compatta ? 'compatta' : ''}"><thead><tr><th class="v">Vigneto</th>${AP.map(a => `<th class="prima">${a}</th>`).join('')}${SETT.map((w, i) => { const m = D.meteoSettimane[w]; const secca = m && m.p26 != null && m.p26 < 0.3 * Math.max(m.pMedia, 1) && m.tx26 > 30; return `<th class="wk ${i === 0 ? 'ora' : ''}" title="${esc(`settimana ${w}, dal ${etW(w)} · pioggia 2026 ${m?.p26 ?? '—'} mm, media ${m?.pMedia ?? '—'} mm · massime ${m?.tx26 ?? '—'} °C`)}">${etW(w)}${secca ? '<br>☀' : ''}</th>`; }).join('')}<th title="la classe più alta raggiunta fino alla vendemmia, con le correzioni">Entra nell'indice</th><th title="il valore nel database 4Grapes, prima delle correzioni">Nel DB</th></tr></thead><tbody>
+  ${righeVigna(riga, AP.length + SETT.length + 3, media)}
+  </tbody></table></div>${bottoneConferma('stress', 'Ho controllato lo stress idrico: usalo per l\'indice')}`;
+}
+
+function vSanita() {
+  const date = [...new Set(V.flatMap(v => Object.keys(v.cause || {}).map(settimana)))].sort((a, b) => a - b);
+  const AP = ['2023', '2024', '2025'];
+  const colS = s => s == null ? '' : `background:${s >= 98 ? COL(0) : s >= 90 ? COL(1) : s >= 80 ? COL(2) : s >= 60 ? COL(3) : COL(4)}`;
+  const riga = v => { const pre = sanitaPre(v); const fin = sanitaIndice(v); const sc = selezione(v); const incoer = pre != null && sc > (100 - pre) + 5;
+    return `<tr class="${S.sel.has(v.id) ? 'sel' : ''}">${thVig(v)}${AP.map(a => { const x = v.anni[a]?.AMPELOPATIE; return `<td class="num prima">${x != null ? fmt(100 - x, 0) + '%' : '—'}</td>`; }).join('')}${date.map((w, i) => { const g = Object.keys(v.cause || {}).filter(x => settimana(x) === w).pop();
+      const o = g ? v.cause[g] : null; const dn = o ? Math.min(100, Object.entries(o).filter(([k]) => causeOn().has(k)).reduce((t, [, x]) => t + x, 0)) : null; const sn = dn == null ? null : 100 - dn;
+      const tip = o ? g + ': ' + Object.entries(o).map(([k, x]) => `${k} ${fmt(x, 1)}%`).join(', ') : 'nessun rilievo';
+      return `<td class="${i === 0 ? 'ora' : ''}"><div class="c ${sn == null ? 'vuota' : ''}" style="${colS(sn)};cursor:default" title="${esc(tip)}">${sn == null ? '·' : fmt(sn, 0)}</div></td>`; }).join('')}
+      <td class="num">${pre != null ? fmt(pre, 1) + '%' : '—'}</td>
+      <td title="${esc(uvaSanaDa(v) ? 'dato: ' + uvaSanaDa(v) : 'nessun dato')}"><input class="n" type="number" min="0" max="100" step="5" data-uva="${v.id}" value="${uvaSana(v) ?? ''}" placeholder="—" aria-label="Uva sana in cantina per ${esc(v.nome)}">${uvaSanaDa(v) === 'Excel dell\'azienda' ? ' <span class="pill ia" style="font-size:10px">Matteo</span>' : ''}${incoer ? ` <span class="pill w" title="${esc(`scartato ${fmt(sc, 0)}% ma il danno rilevato in pre-vendemmia era ${fmt(100 - pre, 1)}%: mancano rilievi (scottature, disidratazione?) o lo scarto ha altri motivi`)}">non torna</span>` : ''}</td>
+      <td><input class="n" type="number" min="0" max="100" step="5" data-selez="${v.id}" value="${riga_(v.id).pulizia ?? ''}" placeholder="${pulizia(v)}" aria-label="Pulizia del danno per ${esc(v.nome)}"></td>
+      <td class="num fin">${fin != null ? fmt(fin, 1) + '%' : '—'}</td></tr>`; };
+  return `<div class="spiega"><b>Sanità del grappolo</b> = 100 − danno sul grappolo (diffusione × intensità) delle cause scelte qui sotto: passa sopra una cella per vedere causa per causa. Anni prima in corsivo. Poi la vendemmia: <b>Uva sana in cantina %</b> dichiarata dal produttore (Excel di Matteo 11/12: «70% = in cantina il 70% sano, il 30% scartato»), riaggiunta alla produzione; <b>Pulizia del danno %</b> = quanto del danno di pre-vendemmia è stato tolto (80 → pulizia 90% → 98). «non torna» = lo scarto è più grande del danno rilevato.</div>
+  <div class="bar"><b style="font-size:14px">Cause:</b><div class="chips">${CAUSE.map(c => `<button data-causa="${esc(c)}" aria-pressed="${causeOn().has(c)}">${esc(c)}</button>`).join('')}</div><button class="b" id="causeTutte">Tutte</button><button class="b" id="causeScott">Solo scottature</button></div>
+  ${barraComune(`<label class="chk">Pulizia <input class="n" id="selTutti" type="number" min="0" max="100" step="5" value="90">%</label><button class="b" id="applicaSel">Applica ai selezionati</button>`)}
+  <div class="wrap"><table class="m ${S.compatta ? 'compatta' : ''}"><thead><tr><th class="v">Vigneto</th>${AP.map(a => `<th class="prima">${a}</th>`).join('')}${date.map((w, i) => `<th class="wk ${i === 0 ? 'ora' : ''}">${etW(w)}</th>`).join('')}<th title="sanità all'ultimo rilievo prima della vendemmia, con le cause scelte">Pre-vendemmia</th><th title="dichiarata dal produttore: quanta dell'uva arrivata in cantina era sana; il resto è stato scartato in vigna">Uva sana in cantina %</th><th title="quanto del danno rilevato in pre-vendemmia è stato tolto con la selezione">Pulizia del danno %</th><th title="sanità che entra nell'indice">Entra nell'indice</th></tr></thead><tbody>
+  ${righeVigna(riga, AP.length + date.length + 5)}
+  </tbody></table></div>${bottoneConferma('sanita', 'Ho controllato la sanità: usala per l\'indice')}`;
+}
+
+function vProduzione() {
+  const mOn = S.macchinaOn ?? Object.values(S.righe).some(r => r.macchina);
+  const AP = ['2023', '2024', '2025'];
+  const riga = v => { const r = riga_(v.id); const p = produzione(v); const st = v.stima?.grappoli && v.stima?.pesoGr ? v.stima.grappoli * v.stima.pesoGr / 1000 : null; const sc = st && p.base ? (p.base - st) / st * 100 : null;
+    const fa = v.vend?.fallanze; const fv = v.fallanzeAnno; const fOk = fv === D.anno;
+    return `<tr class="${S.sel.has(v.id) ? 'sel' : ''}">${thVig(v)}
+      ${AP.map(a => `<td class="num prima">${fmt(v.anni[a]?.PRODUZIONE)}</td>`).join('')}
+      <td class="num ora">${fmt(st)}</td>
+      <td class="num">${v.vend?.kg != null ? fmt(v.vend.kg, 0) : '<span class="pill bad">manca</span>'}</td>
+      <td class="num">${p.base != null ? fmt(p.base) : '<span class="pill bad">manca</span>'}</td>
+      <td class="num">${sc == null ? '' : `<span class="pill ${Math.abs(sc) > 30 ? 'w' : 'ok'}">${sc > 0 ? '+' : ''}${fmt(sc, 0)}%</span>`}</td>
+      <td class="num">${v.vend?.data ? new Date(v.vend.data).toLocaleDateString('it-IT') : '<span class="pill bad">manca</span>'}</td>
+      <td class="num" title="${fv ? esc(fOk ? 'fallanze rilevate nel ' + fv : 'fallanza vecchia di ' + (D.anno - fv) + ' anni (ultimo rilievo ' + fv + '): da aggiornare') : 'nessun rilievo di fallanze'}"><span class="pill ${fOk ? 'ok' : 'bad'}">${fa != null ? fmt(fa, 1) + '%' : '—'}${fv && !fOk ? ' · ' + fv : ''}</span></td>
+      ${mOn ? `<td><input type="checkbox" data-mac="${v.id}" ${r.macchina ? 'checked' : ''} aria-label="Vendemmia a macchina ${esc(v.nome)}"></td>
+      <td><input class="n" type="number" min="0" max="40" step="1" data-perd="${v.id}" value="${r.perdita ?? 10}" ${r.macchina ? '' : 'disabled'} aria-label="Perdita della vendemmiatrice"></td>` : ''}
+      <td class="num">${selezione(v) ? fmt(selezione(v), 0) + '%' : '—'}</td>
+      <td class="num fin" data-kg="${v.id}" title="tocca per forzare a mano" style="cursor:pointer">${p.finale != null ? fmt(p.finale) : '—'}</td>
+      <td class="cron">${esc(p.passi.join(' → '))}</td>
+      <td><input type="checkbox" data-cert="${v.id}" ${r.certificato ? 'checked' : ''} aria-label="Certifica ${esc(v.nome)}"></td></tr>`; };
+  const n = 12 + AP.length + (mOn ? 2 : 0);
+  return `<div class="spiega"><b>Dalla stima alla produzione in pianta.</b> Passa sopra il titolo di ogni colonna per sapere da dove arriva il dato. La produzione che entra nell'indice è l'uva <b>prodotta</b> in vigna: a quella pesata in cantina si riaggiunge lo scarto dichiarato dal produttore (e, se attivi la vendemmia a macchina, la perdita della vendemmiatrice).</div>
+  ${barraComune(`<label class="chk"><input type="checkbox" id="macchinaOn" ${mOn ? 'checked' : ''}> c'è stata vendemmia a macchina</label>${mOn ? '<button class="b" id="macchinaSel">A macchina sui selezionati</button>' : ''}`)}
+  <div class="wrap"><table class="m ${S.compatta ? 'compatta' : ''}"><thead><tr><th class="v">Vigneto</th>${AP.map(a => `<th class="prima" title="kg per vite che sono entrati nell'indice nel ${a}">${a}</th>`).join('')}
+  <th class="ora" title="stima in pianta: grappoli per vite × peso medio del grappolo">Stima kg/vite</th>
+  <th title="uva pesata in cantina all'arrivo, totale del vigneto (rilievo BBCH 89)">Pesata in cantina kg</th>
+  <th title="uva pesata in cantina divisa per le viti produttive (al netto delle fallanze)">Cantina kg/vite</th>
+  <th title="differenza fra quello arrivato in cantina e la stima in pianta">Cantina vs stima</th>
+  <th title="data di vendemmia registrata">Vendemmia</th>
+  <th title="fallanze dall'ultimo rilievo: verde se del ${D.anno}, rosso se più vecchio">Fallanze</th>
+  ${mOn ? '<th title="vendemmia fatta con la vendemmiatrice">A macchina</th><th title="uva lasciata in vigna dalla vendemmiatrice, circa 10% (fino a 15-18%)">Perdita %</th>' : ''}
+  <th title="dichiarato dal produttore: 100 − uva sana in cantina (scheda Sanità)">Scartato in vendemmia</th>
+  <th title="produzione per vite che entra nell'indice: uva prodotta in vigna">In pianta kg/vite</th><th style="text-align:left">Cronaca</th><th title="spunta quando la riga è giusta">Certificato</th></tr></thead><tbody>
+  ${righeVigna(riga, n)}
+  </tbody></table></div>${bottoneConferma('produzione', 'Ho controllato le produzioni: usale per l\'indice')}`;
+}
+const riga_ = riga;
+
+// Anni: gli ultimi 10 con almeno un dato, i più vecchi in una colonna di media (Giovanni 16/12).
+function anniCon(par) { const tutti = ANNI_TUTTI.filter(a => +a < D.anno && V.some(v => v.anni[a]?.[par] != null)); return { recenti: tutti.slice(-10), vecchi: tutti.slice(0, -10) }; }
+// La proposta sta in una colonna sua: non sovrascrive il dato finché non la accetti (✓) o la scarti (✕).
+function matriceAnni(par, spiega, colore, legenda, propostaFn) {
+  const { recenti, vecchi } = anniCon(par); const A = String(D.anno);
+  const riga = v => { const c = annoVal(v, par, A); const pr = corr(v.id, par, A); const prop = pr?.tipo === 'ia' ? pr : null; const val26 = prop ? (v.anni[A]?.[par] ?? null) : c.val; const man = pr?.tipo === 'man';
+    const anom = par === 'VIGORIA' ? anomaliaVigoria(v) : null; const medV = vecchi.length ? median(vecchi.map(a => v.anni[a]?.[par])) : null;
+    return `<tr class="${S.sel.has(v.id) ? 'sel' : ''}">${thVig(v)}${vecchi.length ? `<td class="num prima">${medV != null ? fmt(medV, 1) : '—'}</td>` : ''}${recenti.map(a => { const x = v.anni[a]?.[par]; const lg = par === 'VIGORIA' && x != null ? (v.anni[a]?.legno ? '●' : '○') : '';
+      return `<td class="prima"><div class="c ${x == null ? 'vuota' : ''}" style="${x != null ? 'background:' + colore(x) : ''};cursor:default" title="${esc(a + ': ' + (x == null ? 'nessun dato' : legenda(x) + (par === 'VIGORIA' ? (v.anni[a]?.legno ? ' · con il legno di potatura' : ' · solo visiva') : '')))}">${x == null ? '·' : fmt(x, 1)}${lg ? `<sup style="font-size:9px">${lg}</sup>` : ''}</div></td>`; }).join('')}
+      <td class="ora"><div class="c ${val26 == null ? 'vuota' : ''} ${man ? 'man' : ''} ${anom && !man ? 'anom' : ''}" style="${val26 != null ? 'background-color:' + colore(val26) : ''}" data-par="${par}" data-a="${A}" data-v="${v.id}" title="${esc((val26 == null ? 'nessun dato' : legenda(val26)) + (man ? ' · corretto a mano: ' + (pr.motivo || '') : '') + (anom && !man ? ' · ' + anom.motivo : '') + (par === 'VIGORIA' && val26 != null && !v.anni[A]?.legno ? ' · manca il legno di potatura 2026' : ''))}">${val26 == null ? '·' : fmt(val26, 1)}</div></td>
+      <td>${prop ? `<div style="display:flex;gap:3px;align-items:center;justify-content:center"><div class="c ia" style="background-color:${colore(prop.valore)};min-width:34px" title="${esc(prop.motivo || '')}">${fmt(prop.valore, 1)}</div><button class="b" style="padding:2px 6px" data-acc="${v.id}" data-accp="${par}" title="Accetta la proposta">✓</button><button class="b" style="padding:2px 6px" data-rif="${v.id}" data-rifp="${par}" title="Scarta la proposta">✕</button></div>` : ''}</td></tr>`; };
+  const media = (g, vigna) => `<tr class="media"><th class="v">Media vigna ${esc(vigna)}</th>${vecchi.length ? '<td class="prima"></td>' : ''}${[...recenti, A].map(a => { const m = median(g.map(x => a === A ? annoVal(x, par, a).val : x.anni[a]?.[par])); return `<td class="${a === A ? 'ora' : 'prima'}"><div class="c ${m == null ? 'vuota' : ''}" style="${m != null ? 'background:' + colore(m) : ''}">${m == null ? '·' : fmt(m, 1)}</div></td>`; }).join('')}<td></td></tr>`;
+  const nProp = Object.values(S.corr).filter(c => c.par === par && c.tipo === 'ia').length;
+  return `<div class="spiega">${spiega}</div>${barraComune(`${propostaFn ? `<button class="b p" id="proponi_${par}">Proponi dove manca o non torna</button>` : ''}${nProp ? `<button class="b" data-accall="${par}">Accetta tutte le proposte (${nProp})</button><button class="b" data-rifall="${par}">Scarta tutte</button>` : ''}`)}
+  <div class="wrap"><table class="m ${S.compatta ? 'compatta' : ''}"><thead><tr><th class="v">Vigneto</th>${vecchi.length ? `<th class="prima" title="mediana degli anni ${vecchi[0]}-${vecchi[vecchi.length - 1]}">${vecchi[0]}-${vecchi[vecchi.length - 1].slice(2)}</th>` : ''}${recenti.map(a => `<th class="prima">${a}</th>`).join('')}<th class="ora">${A}</th><th title="proposta del modello: accetta ✓ o scarta ✕">${A} proposta</th></tr></thead><tbody>
+  ${righeVigna(riga, recenti.length + (vecchi.length ? 1 : 0) + 3, media)}
+  </tbody></table></div>${bottoneConferma(par.toLowerCase(), 'Ho controllato: usa questi valori per l\'indice')}`;
+}
+const scala = (vals, inv) => { const a = vals.filter(x => x != null).sort((x, y) => x - y); const q = p => a[Math.floor(p * (a.length - 1))];
+  return x => { if (!a.length) return 'var(--soft)'; const i = x <= q(.2) ? 0 : x <= q(.4) ? 1 : x <= q(.6) ? 2 : x <= q(.8) ? 3 : 4; return COL(inv ? 4 - i : i); }; };
+const COLV = x => { const t = Math.max(0, Math.min(1, (x - 1) / 9)); const h = 120 - 120 * t; return `hsl(${h} 55% ${78 - 18 * t}%)`; };
+const legVig = x => `vigoria ${fmt(x, 1)} su 10 (1 molto bassa, 10 eccessiva)`;
+const legMorf = x => `${fmt(x, 1)} = ${D.morfologiaScala?.[String(Math.round(x))] || ''} (6 molto spargolo … 1 molto compatto)`;
+const COLM = x => ['', '#d9534a', '#f0a24a', '#f3dd73', '#b7dc9a', '#8cc68f', '#6aae74'][Math.max(1, Math.min(6, Math.round(x)))];
+const tuttiAnni = par => V.flatMap(v => ANNI.map(a => v.anni[a]?.[par]));
+
+function vSfe() {
+  const sett = [...new Set(V.flatMap(v => v.sfe.map(s => settimana(s[0]))))].sort((a, b) => a - b);
+  const AP = ANNI.slice(3, -1); const col = scala(tuttiAnni('SFE'), true);
+  const sotto = v => { const c = corr(v.id, 'sfe', 'stagione'); const ult = v.sfe.length ? v.sfe[v.sfe.length - 1][1] : null; return c && c.tipo === 'ia' && ult != null && c.valore < ult - 0.01; };
+  const riga = v => { const s2 = sfe2026(v); const ult = v.sfe.length ? v.sfe[v.sfe.length-1][0] : null; const gg = ult && v.vend?.data ? Math.round((new Date(v.vend.data) - new Date(ult)) / 864e5) : null;
+    return `<tr class="${S.sel.has(v.id) ? 'sel' : ''}">${thVig(v)}${AP.map(a => { const x = v.anni[a]?.SFE; return `<td class="prima"><div class="c ${x == null ? 'vuota' : ''}" style="${x != null ? 'background:' + col(x) : ''};cursor:default">${x == null ? '·' : fmt(x)}</div></td>`; }).join('')}
+      ${sett.map((w, i) => { const m = v.sfe.filter(x => settimana(x[0]) === w).pop(); return `<td class="${i === 0 ? 'ora' : ''}"><div class="c ${m ? '' : 'vuota'}" style="${m ? 'background:' + col(m[1]) : ''}" data-sfe="${v.id}" title="${m ? esc(m[0]) : ''}">${m ? fmt(m[1]) : '·'}</div></td>`; }).join('')}
+      <td class="num">${v.vend?.data ? new Date(v.vend.data).toLocaleDateString('it-IT') : '<span class="pill bad">manca</span>'}</td>
+      <td class="num">${ult ? `<span class="pill ${gg != null && gg > 30 ? 'w' : 'ok'}">${new Date(ult).toLocaleDateString('it-IT')}${gg != null ? ' · ' + gg + ' gg prima' : ''}</span>` : '<span class="pill bad">nessuna</span>'}</td>
+      <td><div class="c ${s2.tipo === 'ia' ? 'ia' : s2.tipo === 'man' ? 'man' : ''} ${s2.val == null ? 'vuota' : ''} ${sotto(v) ? 'anom' : ''}" style="${s2.val != null ? 'background:' + col(s2.val) : ''}" data-sfe="${v.id}" title="${esc(sotto(v) ? 'PROPOSTA PIÙ BASSA DELL\'ULTIMA MISURA: ricalcolala · ' : '')}${esc(s2.tipo === 'ia' || s2.tipo === 'man' ? 'corretto: ' + (corr(v.id, 'sfe', 'stagione')?.motivo || '') : 'tocca per correggere')}">${s2.val == null ? '·' : fmt(s2.val)}</div></td></tr>`; };
+  const nSotto = V.filter(sotto).length;
+  return `<div class="spiega"><b>SFE (m² di foglia esposta per vite).</b> Anni prima in corsivo, poi le misure del ${D.anno} per settimana, la data di vendemmia e quanti giorni prima della vendemmia è l'ultima misura. Tocca qualsiasi cella per correggere. Regola della proposta: <b>mai sotto l'ultima misura né sotto l'anno prima</b>; se l'ultima misura è lontana dalla vendemmia si prende il più alto fra ultima misura, anno prima e andamento degli anni prima.${nSotto ? ` <b style="color:var(--bad)">${nSotto} proposte fatte prima di questa regola sono più basse dell'ultima misura</b> (bordo rosso): «Ricalcola le proposte» le rifà; le correzioni a mano non si toccano.` : ''}</div>
+  ${barraComune(`<button class="b p" id="proponiSfe">Proponi dove manca o è vecchia</button>${nSotto ? `<button class="b" id="ricalcolaSfe">Ricalcola le proposte (${V.filter(v => corr(v.id, 'sfe', 'stagione')?.tipo === 'ia').length})</button>` : ''}`)}
+  <div class="wrap"><table class="m ${S.compatta ? 'compatta' : ''}"><thead><tr><th class="v">Vigneto</th>${AP.map(a => `<th class="prima">${a}</th>`).join('')}${sett.map((w, i) => `<th class="wk ${i === 0 ? 'ora' : ''}">${etW(w)}</th>`).join('')}<th>Vendemmia</th><th title="data dell'ultima misura e giorni prima della vendemmia">Ultima misura</th><th title="SFE che entra nell'indice">Entra nell'indice</th></tr></thead><tbody>
+  ${righeVigna(riga, AP.length + sett.length + 4)}
+  </tbody></table></div>${bottoneConferma('sfe', 'Ho controllato la SFE: usala per l\'indice')}`;
+}
+
+function vSfeKg() {
+  const col = scala(tuttiAnni('SFEKg'), true);
+  return `<div class="spiega"><b>SFE per kg d'uva, tutti gli anni.</b> «Nel DB» = prima di tutte le correzioni. «Corretto» = ricalcolato dal vivo con la SFE e la produzione in pianta corrette nelle altre schede: passa sopra il valore per vedere quale correzione l'ha cambiato e di quanto.</div>${barraComune()}
+  <div class="wrap"><table class="m ${S.compatta ? 'compatta' : ''}"><thead><tr><th class="v">Vigneto</th>${ANNI.slice(0, -1).map(a => `<th>${a}</th>`).join('')}<th>${D.anno} nel DB</th><th>${D.anno} corretto</th></tr></thead><tbody>
+  ${righeVisibili().map(v => { const s = sfe2026(v).val; const p = produzione(v).finale; const k = s != null && p ? s / p : null; const db = v.anni['2026']?.SFEKg;
+    return `<tr class="${S.sel.has(v.id) ? 'sel' : ''}">${thVig(v)}${ANNI.slice(0, -1).map(a => { const x = v.anni[a]?.SFEKg; return `<td><div class="c ${x == null ? 'vuota' : ''}" style="${x != null ? 'background:' + col(x) : ''};cursor:default">${x == null ? '·' : fmt(x)}</div></td>`; }).join('')}
+      <td class="num">${fmt(db)}</td><td class="num fin" title="${esc(`SFE ${fmt(v.anni['2026']?.SFE)} → ${fmt(s)}${corr(v.id, 'sfe', 'stagione') ? ' (corretta)' : ''}; produzione ${fmt(v.vend?.kgVite)} → ${fmt(p)} kg/vite${produzione(v).passi.length > 1 ? ' (' + produzione(v).passi.slice(1).join('; ') + ')' : ''}`)}">${k != null ? fmt(k) : '—'}${k != null && db != null && Math.abs(k - db) > 0.05 ? ` <span class="pill w">${k > db ? '+' : ''}${fmt(k - db)}</span>` : ''}</td></tr>`; }).join('')}
+  </tbody></table></div>${bottoneConferma('sfekg', 'Ho controllato SFE/kg')}`;
+}
+
+
+function vMeteo() {
+  const F = D.meteoFasi || []; if (!F.length) return '<div class="spiega">Dati meteo non disponibili.</div>';
+  const fase = F.find(f => f.k === S.fase) || F[0];
+  // per ogni colonna: posizione del valore fra tutte le annate (1 = il più alto) e colore per quintile; «freddo» = valori bassi in blu
+  const col = (ci) => { const vals = fase.anni.map(a => a[ci + 1]).filter(x => x != null).sort((a, b) => a - b); return vals; };
+  const quint = (x, vals) => { if (x == null || !vals.length) return null; const r = vals.filter(v => v < x).length / Math.max(1, vals.length - 1); return r; };
+  const bg = r => r == null ? '' : r >= .9 ? 'var(--c4)' : r >= .75 ? 'color-mix(in srgb, var(--c3) 35%, transparent)' : r <= .1 ? '#8fb8de' : r <= .25 ? 'color-mix(in srgb, #8fb8de 35%, transparent)' : 'transparent';
+  const VALS = fase.colonne.map((_, i) => col(i));
+  const a26 = fase.anni.find(a => a[0] == D.anno); const media = fase.colonne.map((_, i) => { const v = fase.anni.filter(a => a[0] != D.anno).map(a => a[i + 1]).filter(x => x != null); return v.length ? v.reduce((x, y) => x + y, 0) / v.length : null; });
+  const fuori = a26 ? fase.colonne.map((c, i) => { const r = quint(a26[i + 1], VALS[i]); const pos = VALS[i].filter(v => v > a26[i + 1]).length + 1; return r != null && (r >= .9 || r <= .1) ? `<span class="pill ${r >= .9 ? 'bad' : 'ia'}">${esc(c)}: ${fmt(a26[i + 1], 1)} — ${r >= .9 ? pos + '° più alto' : (VALS[i].length - pos + 1) + '° più basso'} su ${VALS[i].length}</span>` : ''; }).filter(Boolean) : [];
+  return `<div class="spiega"><b>Il meteo dell\'azienda per fase, come nel «Commento meteo» di Giovanni:</b> ogni riga è un'annata dal 1984, il ${D.anno} in cima. Colorati solo i valori fuori dal normale: rosso fra il 10% più alto, azzurro fra il 10% più basso (tinta leggera: 25%). Per la vendemmia ci sono due periodi, bianchi e rossi. Fonte: dati meteo dei vigneti di Satta, tabelle di Giovanni.</div>
+  <div class="bar">${F.map(f => `<button class="b ${f.k === fase.k ? 'p' : ''}" data-fase="${f.k}">${esc(f.titolo)}</button>`).join('')}</div>
+  ${(() => { const md = k => { const a = V.map(v => v.fasi?.[k]).filter(Boolean).sort(); return a.length ? [a[0], a[a.length >> 1], a[a.length - 1]] : null; }; const vd = V.map(v => v.vend?.data).filter(Boolean).sort();
+    const f = (x, t) => x ? `<span class="pill ok">${t}: ${new Date(x[1]).toLocaleDateString('it-IT', {day:'numeric', month:'short'})} <span style="font-weight:400">(${new Date(x[0]).toLocaleDateString('it-IT', {day:'numeric', month:'short'})}–${new Date(x[2]).toLocaleDateString('it-IT', {day:'numeric', month:'short'})})</span></span>` : '';
+    return `<div class="bar" style="gap:6px"><b style="font-size:14px">Date ${D.anno} dai rilievi (mediana, primo–ultimo vigneto):</b> ${f(md('germ'), 'germogliamento')} ${f(md('fior'), 'fioritura')} ${f(md('inv'), 'invaiatura')} ${vd.length ? f([vd[0], vd[vd.length >> 1], vd[vd.length - 1]], 'vendemmia') : ''} <span class="sub">Le tabelle per fase sono quelle del Commento meteo di Giovanni: se le date non tornano, dimmelo e le ricalcolo con queste.</span></div>`; })()}
+  ${fuori.length ? `<div class="bar" style="gap:6px"><b style="font-size:14px">${D.anno} fuori dal normale:</b> ${fuori.join(' ')}</div>` : `<div class="bar"><span class="pill ok">${D.anno} nella norma in questa fase</span></div>`}
+  <div class="wrap"><table class="m"><thead><tr><th class="v">Annata</th>${fase.colonne.map(c => `<th style="white-space:normal;min-width:80px">${esc(c)}</th>`).join('')}</tr></thead><tbody>
+  <tr style="font-weight:600"><th class="v">Media ${fase.anni.filter(a => a[0] != D.anno).map(a => a[0]).reduce((m, x) => Math.min(m, +String(x).slice(0, 4)), 9999)}-${D.anno - 1}</th>${media.map(m => `<td class="num">${fmt(m, 1)}</td>`).join('')}</tr>
+  ${[...fase.anni].sort((a, b) => (b[0] == D.anno) - (a[0] == D.anno) || String(b[0]).localeCompare(String(a[0]))).map(a => `<tr class="${a[0] == D.anno ? 'sel' : ''}"><th class="v">${esc(a[0])}${a[0] == D.anno ? ' <span class="pill ok">ora</span>' : ''}</th>${fase.colonne.map((c, i) => { const r = quint(a[i + 1], VALS[i]); return `<td class="num" style="background:${bg(r)};${r != null && (r >= .9 || r <= .1) ? 'color:#1c2620;font-weight:600' : ''}">${a[i + 1] == null ? '—' : fmt(a[i + 1], 1)}</td>`; }).join('')}</tr>`).join('')}
+  </tbody></table></div>`;
+}
+
+function vConferma() {
+  const ordP = { stress: 1, sfe: 2, VIGORIA: 3, MORFOLOGIA: 4 }; const el = Object.values(S.corr).sort((a, b) => (ordP[a.par] || 9) - (ordP[b.par] || 9) || (a.tipo === 'ia') - (b.tipo === 'ia') || String(a.vid).localeCompare(String(b.vid)));
+  const nome = id => V.find(v => v.id == id)?.nome || id;
+  const lab = { stress: 'Stress idrico', sfe: 'SFE', VIGORIA: 'Vigoria', MORFOLOGIA: 'Morfologia' };
+  const righe = Object.values(S.righe).filter(r => r.uvaSana != null || r.pulizia != null || r.macchina || r.kgForzato != null || r.certificato);
+  return `<div class="spiega"><b>Riepilogo di quello che hai cambiato.</b> Tutto resta salvato qui e lo legge anche il boss di Perleuve per portarlo in Mappe (report fine stagione 2.0, pagina di controllo dell'indice). Niente viene scritto nel database 4Grapes. Le celle proposte dal modello sono segnate: nel report compariranno come «ricostruite, da confermare con l'azienda».</div>
+  <div class="griglia">${TABS.slice(1, -2).map(([k, t]) => `<div class="tile"><div class="l">${t}</div><div>${S.conferme[k]?.ok ? '<span class="pill ok">confermato</span>' : '<span class="pill w">da confermare</span>'}</div></div>`).join('')}</div>
+  <h3 style="margin:14px 0 6px">Celle corrette (${el.length})</h3>
+  <div class="wrap" style="max-height:none"><table class="m"><thead><tr><th class="v">Vigneto</th><th>Parametro</th><th>Dove</th><th>Valore</th><th>Tipo</th><th style="text-align:left">Perché</th></tr></thead><tbody>
+  ${el.map(c => `<tr><th class="v">${esc(nome(c.vid))}</th><td class="txt">${esc(lab[c.par] || c.par)}</td><td class="num">${esc(c.par === 'stress' ? 'sett. ' + c.col + ' (' + etW(+c.col) + ')' : c.col)}</td><td class="num">${esc(c.par === 'stress' ? CLASSI[c.valore] : fmt(c.valore))}</td><td>${c.tipo === 'ia' ? '<span class="pill ia">proposta</span>' : '<span class="pill ok">a mano</span>'}</td><td class="cron">${esc(c.motivo || '')}</td></tr>`).join('') || '<tr><td colspan="6" class="txt">Nessuna cella corretta.</td></tr>'}
+  </tbody></table></div>
+  <h3 style="margin:14px 0 6px">Produzione e sanità (${righe.length} vigneti)</h3>
+  <div class="wrap" style="max-height:none"><table class="m"><thead><tr><th class="v">Vigneto</th><th>Uva sana %</th><th>Pulizia %</th><th>A macchina</th><th>Kg/vite in pianta</th><th>Certificato</th></tr></thead><tbody>
+  ${righe.map(r => { const v = V.find(x => x.id == r.vid); return v ? `<tr><th class="v">${esc(v.nome)}</th><td class="num">${r.uvaSana ?? ''}</td><td class="num">${r.pulizia ?? ''}</td><td class="num">${r.macchina ? 'sì, −' + (r.perdita ?? 10) + '%' : 'no'}</td><td class="num">${fmt(produzione(v).finale)}</td><td>${r.certificato ? '<span class="pill ok">sì</span>' : ''}</td></tr>` : ''; }).join('') || '<tr><td colspan="6" class="txt">Nessuna.</td></tr>'}
+  </tbody></table></div>
+  <div class="bar" style="margin-top:12px"><button class="b" id="copia">Copia il riepilogo (testo)</button><span class="sub" id="esito"></span></div>
+  ${(() => { const da = TABS.slice(1, -2).filter(([k]) => !S.conferme[k]?.ok).map(([, t]) => t); const fin = S.conferme.finale;
+    return `<div class="spiega" style="margin-top:14px;max-width:none"><b>Ultimo passo: mettere tutto nel report.</b> ${da.length ? `Da confermare ancora: ${da.join(', ')}.` : 'Tutti i parametri sono confermati.'} ${Object.values(S.corr).some(c => c.tipo === 'ia' && (c.par === 'VIGORIA' || c.par === 'MORFOLOGIA')) ? '<b>Ci sono proposte di vigoria o morfologia non ancora accettate né scartate.</b>' : ''}
+    <div class="bar" style="margin-top:8px"><button class="b p" data-conferma="finale" ${da.length && !fin?.ok ? 'disabled' : ''}>${fin?.ok ? 'Messo nel report ✓ · togli' : 'Conferma tutto e metti nel report'}</button>${fin?.ok ? `<span class="sub">il ${new Date(fin.quando).toLocaleString('it-IT')}: Perleuve prepara il report con questi dati</span>` : ''}</div></div>`; })()}`;
+}
+
+function disegna() {
+  disegnaTabs();
+  const f = { insieme: vInsieme, stress: vStress, sanita: vSanita, produzione: vProduzione, sfe: vSfe, sfekg: vSfeKg, meteo: vMeteo, conferma: vConferma,
+    vigoria: () => matriceAnni('VIGORIA', '<b>Vigoria negli anni</b> (il valore che entra nell\'indice), scala da 1 molto bassa a 10 eccessiva. ● = con il legno di potatura, ○ = solo visiva (nel 2026 il legno non c\'è ancora). Bordo rosso = 2026 anomalo rispetto alla storia del vigneto e agli altri vigneti. «Proponi» mette il valore suggerito nella colonna «proposta»: accetti ✓ o scarti ✕, anche tutte insieme.<div class="leg" style="margin-top:6px">' + [1,2,3,4,5,6,7,8,9,10].map(i => `<span><i style="background:${COLV(i)}"></i>${i}${i === 1 ? ' molto bassa' : i === 10 ? ' eccessiva' : ''}</span>`).join('') + '</div>', COLV, legVig, true),
+    morfologia: () => matriceAnni('MORFOLOGIA', '<b>Morfologia del grappolo negli anni.</b> Scala: ' + Object.entries(D.morfologiaScala || {}).map(([k, v]) => `${k} = ${v}`).join(', ') + '. Se il 2026 manca, «Proponi» suggerisce la mediana degli anni prima dello stesso vigneto.<div class="leg" style="margin-top:6px">' + [6,5,4,3,2,1].map(i => `<span><i style="background:${COLM(i)}"></i>${i} ${D.morfologiaScala?.[i] || ''}</span>`).join('') + '</div>', COLM, legMorf, true) }[S.tab] || vInsieme;
+  const y = window.scrollY; const w = document.querySelector('.wrap'); const sx = w?.scrollLeft, sy = w?.scrollTop;
+  document.getElementById('vista').innerHTML = f();
+  const w2 = document.querySelector('.wrap'); if (w2 && sx != null) { w2.scrollLeft = sx; w2.scrollTop = sy; } window.scrollTo(0, y);
+  document.getElementById('nv').textContent = V.length; document.getElementById('estr').textContent = new Date(D.estratto).toLocaleString('it-IT', {day:'numeric', month:'short', hour:'2-digit', minute:'2-digit'});
+}
+
+/* ---------- interazioni ---------- */
+const pop = document.getElementById('pop');
+function chiudiPop() { pop.hidden = true; }
+function apriPop(el, html) {
+  pop.innerHTML = html; pop.hidden = false; const r = el.getBoundingClientRect();
+  const x = Math.min(window.innerWidth - 296, Math.max(8, r.left)); const y = r.bottom + 6 + 300 > window.innerHeight ? Math.max(8, r.top - 6 - pop.offsetHeight) : r.bottom + 6;
+  pop.style.left = x + 'px'; pop.style.top = y + 'px'; pop.querySelector('textarea,input,button')?.focus();
+}
+document.addEventListener('keydown', e => { if (e.key === 'Escape') chiudiPop(); });
+document.addEventListener('click', async e => {
+  const t = e.target;
+  if (!pop.hidden && !pop.contains(t) && !t.closest('[data-s],[data-par],[data-sfe],[data-kg]')) chiudiPop();
+  const tab = t.closest('[data-tab]'); if (tab) { S.tab = tab.dataset.tab; try { localStorage.setItem('matrici-tab', S.tab); } catch (x) {} chiudiPop(); disegna(); return; }
+  const ac = t.closest('[data-acc]'); if (ac) { const k = kC(+ac.dataset.acc, ac.dataset.accp, String(D.anno)); const p = S.corr[k]; if (p) await salvaCorr(p.vid, p.par, p.col, { valore: p.valore, tipo: 'man', motivo: 'proposta accettata: ' + (p.motivo || '') }); return; }
+  const rf = t.closest('[data-rif]'); if (rf) { await salvaCorr(+rf.dataset.rif, rf.dataset.rifp, String(D.anno), null); return; }
+  const aa = t.closest('[data-accall]'); if (aa) { const ps = Object.values(S.corr).filter(c => c.par === aa.dataset.accall && c.tipo === 'ia'); for (const p of ps) await salvaCorr(p.vid, p.par, p.col, { valore: p.valore, tipo: 'man', motivo: 'proposta accettata: ' + (p.motivo || '') }); toast(`${ps.length} proposte accettate`); return; }
+  const ra = t.closest('[data-rifall]'); if (ra) { const ps = Object.values(S.corr).filter(c => c.par === ra.dataset.rifall && c.tipo === 'ia'); for (const p of ps) await salvaCorr(p.vid, p.par, p.col, null); toast(`${ps.length} proposte scartate`); return; }
+  const ca = t.closest('[data-causa]'); if (ca) { const set = new Set(causeOn()); set.has(ca.dataset.causa) ? set.delete(ca.dataset.causa) : set.add(ca.dataset.causa); S.cause = set; disegna(); return; }
+  if (t.id === 'causeTutte') { S.cause = null; disegna(); return; }
+  if (t.id === 'causeScott') { S.cause = new Set(CAUSE.filter(c => /scott/i.test(c))); disegna(); return; }
+  if (t.id === 'selTuttiV') { righeVisibili().forEach(v => S.sel.add(v.id)); disegna(); return; }
+  if (t.id === 'selNessuno') { S.sel.clear(); disegna(); return; }
+  const fz = t.closest('[data-fase]'); if (fz) { S.fase = fz.dataset.fase; disegna(); return; }
+  const cf = t.closest('[data-conferma]'); if (cf) { const k = cf.dataset.conferma; salvaConferma(k, !S.conferme[k]?.ok); toast(S.conferme[k]?.ok ? 'Confermato' : 'Conferma tolta'); return; }
+  const s = t.closest('[data-s]');
+  if (s) { const v = V.find(x => x.id == s.dataset.s), w = +s.dataset.w; const c = cellaStress(v, w);
+    apriPop(s, `<h4>${esc(v.nome)} · sett. dal ${etW(w)}</h4><div class="info">${c.tipo === 'ril' ? 'Rilevato: ' + CLASSI[c.val] : c.tipo === 'vuota' ? 'Nessun rilievo' : (c.tipo === 'ia' ? 'Proposto: ' : 'Corretto: ') + CLASSI[c.val] + (c.c?.motivo ? ' — ' + esc(c.c.motivo) : '')}</div>
+      <div class="r">${CLASSI.map((n, i) => `<button class="b" data-cl="${i}" style="background:${COL(i)};color:#1c2620">${n}</button>`).join('')}</div>
+      <label class="chk"><input type="checkbox" id="finoVend"> da questa settimana fino alla vendemmia</label>
+      <textarea id="motivo" rows="2" placeholder="Perché (es. conosco il vigneto: a luglio ha sofferto)"></textarea>
+      <div class="r">${c.tipo === 'ia' || c.tipo === 'man' ? '<button class="b" data-cl="x">Togli la correzione</button>' : ''}<button class="b" onclick="chiudiPop()">Annulla</button></div>`);
+    pop.onclick = async ev => { const b = ev.target.closest('[data-cl]'); if (!b) return; const fino = document.getElementById('finoVend').checked; const mot = document.getElementById('motivo').value.trim();
+      const fine = vw(v) || 38; const ws = fino ? SETT.filter(x => x >= w && x <= fine) : [w];
+      for (const x of ws) { if (b.dataset.cl === 'x') await salvaCorr(v.id, 'stress', x, null); else if (cellaStress(v, x).tipo !== 'ril' || x === w) await salvaCorr(v.id, 'stress', x, { valore: +b.dataset.cl, tipo: 'man', motivo: mot || 'corretto dal consulente' }); }
+      chiudiPop(); toast('Salvato'); };
+    return; }
+  const pa = t.closest('[data-par]');
+  if (pa) { const v = V.find(x => x.id == pa.dataset.v), par = pa.dataset.par, a = pa.dataset.a; const c = annoVal(v, par, a);
+    apriPop(pa, `<h4>${esc(v.nome)} · ${par === 'VIGORIA' ? 'vigoria' : 'morfologia'} ${a}</h4><div class="info">Valore: ${c.val == null ? 'nessuno' : fmt(c.val, 1)}${c.tipo !== 'ril' && c.tipo !== 'vuota' ? ' (corretto: ' + esc(corr(v.id, par, a)?.motivo || '') + ')' : ''}</div>
+      <div class="r"><input class="n" id="val" type="number" step="0.5" value="${c.val ?? ''}" aria-label="Nuovo valore"></div>
+      <textarea id="motivo" rows="2" placeholder="Perché"></textarea>
+      <div class="r"><button class="b p" id="ok">Salva</button>${c.tipo === 'ia' || c.tipo === 'man' ? '<button class="b" id="togli">Togli la correzione</button>' : ''}<button class="b" onclick="chiudiPop()">Annulla</button></div>`);
+    pop.onclick = async ev => { if (ev.target.id === 'ok') { const x = parseFloat(document.getElementById('val').value); if (isNaN(x)) return; await salvaCorr(v.id, par, a, { valore: x, tipo: 'man', motivo: document.getElementById('motivo').value.trim() || 'corretto dal consulente' }); chiudiPop(); toast('Salvato'); }
+      if (ev.target.id === 'togli') { await salvaCorr(v.id, par, a, null); chiudiPop(); } };
+    return; }
+  const sf = t.closest('[data-sfe]');
+  if (sf) { const v = V.find(x => x.id == sf.dataset.sfe); const c = sfe2026(v); const p = propostaSfe(v);
+    apriPop(sf, `<h4>${esc(v.nome)} · SFE ${D.anno}</h4><div class="info">Ora: ${c.val == null ? 'nessuna' : fmt(c.val)} m²/vite${p ? `<br>Proposta: <b>${fmt(p.val)}</b> — ${esc(p.motivo)}` : ''}</div>
+      <div class="r"><input class="n" id="val" type="number" step="0.05" value="${c.val ?? ''}" aria-label="SFE"> ${p ? '<button class="b" id="usaP">Usa la proposta</button>' : ''}</div>
+      <textarea id="motivo" rows="2" placeholder="Perché"></textarea>
+      <div class="r"><button class="b p" id="ok">Salva</button>${c.tipo === 'ia' || c.tipo === 'man' ? '<button class="b" id="togli">Togli la correzione</button>' : ''}<button class="b" onclick="chiudiPop()">Annulla</button></div>`);
+    pop.onclick = async ev => { if (ev.target.id === 'usaP') { await salvaCorr(v.id, 'sfe', 'stagione', { valore: p.val, tipo: 'ia', motivo: p.motivo }); chiudiPop(); }
+      if (ev.target.id === 'ok') { const x = parseFloat(document.getElementById('val').value); if (isNaN(x)) return; await salvaCorr(v.id, 'sfe', 'stagione', { valore: x, tipo: 'man', motivo: document.getElementById('motivo').value.trim() || 'corretto dal consulente' }); chiudiPop(); }
+      if (ev.target.id === 'togli') { await salvaCorr(v.id, 'sfe', 'stagione', null); chiudiPop(); } };
+    return; }
+  const kg = t.closest('[data-kg]');
+  if (kg) { const v = V.find(x => x.id == kg.dataset.kg); const r = riga(v.id);
+    apriPop(kg, `<h4>${esc(v.nome)} · kg/vite in pianta</h4><div class="info">Calcolato: ${fmt(produzione({ ...v }).finale)}. Forzalo solo se sai il dato vero.</div>
+      <div class="r"><input class="n" id="val" type="number" step="0.05" value="${r.kgForzato ?? ''}" aria-label="Kg per vite"></div>
+      <div class="r"><button class="b p" id="ok">Forza</button>${r.kgForzato != null ? '<button class="b" id="togli">Torna al calcolo</button>' : ''}<button class="b" onclick="chiudiPop()">Annulla</button></div>`);
+    pop.onclick = async ev => { if (ev.target.id === 'ok') { const x = parseFloat(document.getElementById('val').value); if (isNaN(x)) return; await salvaRiga(v.id, { kgForzato: x }); chiudiPop(); }
+      if (ev.target.id === 'togli') { await salvaRiga(v.id, { kgForzato: null }); chiudiPop(); } };
+    return; }
+  if (t.id === 'completaTutti') { let n = 0; const target = S.sel.size ? V.filter(v => S.sel.has(v.id)) : V;
+    const scritture = [];
+    for (const v of target) { const { prop, mot: motivi } = completaStress(v); for (const [w, cl] of Object.entries(prop)) { const c = cellaStress(v, +w); if (c.tipo === 'vuota' || c.tipo === 'ia') {
+      const mot = `sett. ${etW(+w)}: ${motivi[w] || ''}`;
+      S.corr[kC(v.id, 'stress', w)] = { vid: v.id, par: 'stress', col: String(w), valore: cl, tipo: 'ia', motivo: mot, quando: new Date().toISOString() }; scritture.push(kC(v.id, 'stress', w)); n++; } } }
+    disegna(); toast(`${n} settimane proposte: controllale e correggi dove non torna`);
+    if (S.db) for (const k of scritture) { try { await S.db.doc('correzioni/' + k).set(S.corr[k]); } catch (x) {} }
+    return; }
+  if (t.id === 'togliIA') { const ks = Object.keys(S.corr).filter(k => S.corr[k].par === 'stress' && S.corr[k].tipo === 'ia' && (!S.sel.size || S.sel.has(S.corr[k].vid)));
+    ks.forEach(k => delete S.corr[k]); disegna(); toast(`${ks.length} proposte tolte`); if (S.db) for (const k of ks) { try { await S.db.doc('correzioni/' + k).delete(); } catch (x) {} } return; }
+  if (t.id === 'applicaSel') { if (!S.sel.size) { toast('Spunta prima i vigneti'); return; } const x = +document.getElementById('selTutti').value; for (const id of S.sel) await salvaRiga(id, { pulizia: x }); toast(`Pulizia ${x}% su ${S.sel.size} vigneti`); return; }
+  if (t.id === 'macchinaSel') { if (!S.sel.size) { toast('Spunta prima i vigneti'); return; } for (const id of S.sel) await salvaRiga(id, { macchina: true, perdita: riga(id).perdita ?? 10 }); toast(`A macchina su ${S.sel.size} vigneti`); return; }
+  if (t.id === 'ricalcolaSfe') { let n = 0; for (const v of V) { const c = corr(v.id, 'sfe', 'stagione'); if (c?.tipo === 'ia') { const p = propostaSfe(v); if (p) { await salvaCorr(v.id, 'sfe', 'stagione', { valore: p.val, tipo: 'ia', motivo: p.motivo }); n++; } } } toast(`${n} proposte ricalcolate con la regola nuova`); return; }
+  if (t.id === 'proponiSfe') { let n = 0; for (const v of (S.sel.size ? V.filter(v => S.sel.has(v.id)) : V)) { const ult = v.sfe.length ? v.sfe[v.sfe.length-1][0] : null;
+      const vecchia = !ult || (v.vend?.data && (new Date(v.vend.data) - new Date(ult)) / 864e5 > 30); const c = corr(v.id, 'sfe', 'stagione');
+      if (vecchia && (!c || c.tipo === 'ia')) { const p = propostaSfe(v); if (p) { await salvaCorr(v.id, 'sfe', 'stagione', { valore: p.val, tipo: 'ia', motivo: p.motivo }); n++; } } }
+    toast(`${n} valori di SFE proposti`); return; }
+  if (t.id === 'proponi_VIGORIA') { let n = 0; for (const v of V) { const a = anomaliaVigoria(v); if (a && !corr(v.id, 'VIGORIA', String(D.anno))) { await salvaCorr(v.id, 'VIGORIA', String(D.anno), { valore: a.val, tipo: 'ia', motivo: a.motivo }); n++; } } toast(n ? `${n} vigorie proposte` : 'Nessuna vigoria anomala'); return; }
+  if (t.id === 'proponi_MORFOLOGIA') { let n = 0; for (const v of V) { if (v.anni[String(D.anno)]?.MORFOLOGIA == null && !corr(v.id, 'MORFOLOGIA', String(D.anno))) { const m = median(ANNI.slice(0, -1).map(a => v.anni[a]?.MORFOLOGIA)); if (m != null) { await salvaCorr(v.id, 'MORFOLOGIA', String(D.anno), { valore: m, tipo: 'ia', motivo: 'mediana degli anni prima dello stesso vigneto' }); n++; } } } toast(`${n} morfologie proposte`); return; }
+  if (t.id === 'copia') { const nome = id => V.find(v => v.id == id)?.nome || id;
+    const txt = [D.azienda + ' ' + D.anno + ' - correzioni', ...Object.values(S.corr).map(c => `${nome(c.vid)} | ${c.par} | ${c.col} | ${c.par === 'stress' ? CLASSI[c.valore] : c.valore} | ${c.tipo === 'ia' ? 'proposta' : 'a mano'} | ${c.motivo || ''}`),
+      ...Object.values(S.righe).map(r => `${nome(r.vid)} | produzione | uva sana ${r.uvaSana ?? '-'}% | pulizia ${r.pulizia ?? '-'}% | macchina ${r.macchina ? 'sì ' + (r.perdita ?? 10) + '%' : 'no'} | certificato ${r.certificato ? 'sì' : 'no'}`)].join('\n');
+    try { await navigator.clipboard.writeText(txt); document.getElementById('esito').textContent = 'Copiato.'; } catch (x) { document.getElementById('esito').textContent = 'Copia non riuscita: seleziona il riepilogo a mano.'; } return; }
+});
+document.addEventListener('change', async e => {
+  const t = e.target;
+  if (t.dataset.sel) { const id = +t.dataset.sel; t.checked ? S.sel.add(id) : S.sel.delete(id); disegna(); return; }
+  if (t.id === 'vitigno') { S.vitigno = t.value; disegna(); return; }
+  if (t.id === 'macchinaOn') { S.macchinaOn = t.checked; disegna(); return; }
+  if (t.id === 'soloSel') { S.soloSel = t.checked; disegna(); return; }
+  if (t.id === 'compatta') { S.compatta = t.checked; try { localStorage.setItem('matrici-compatta', S.compatta ? '1' : '0'); } catch (x) {} disegna(); return; }
+  if (t.dataset.selez) { const x = t.value === '' ? null : Math.max(0, Math.min(100, +t.value)); await salvaRiga(+t.dataset.selez, { pulizia: x }); return; }
+  if (t.dataset.uva) { const x = t.value === '' ? null : Math.max(0, Math.min(100, +t.value)); await salvaRiga(+t.dataset.uva, { uvaSana: x }); return; }
+  if (t.dataset.mac) { await salvaRiga(+t.dataset.mac, { macchina: t.checked }); return; }
+  if (t.dataset.perd) { await salvaRiga(+t.dataset.perd, { perdita: +t.value }); return; }
+  if (t.dataset.cert) { await salvaRiga(+t.dataset.cert, { certificato: t.checked }); return; }
+});
+
+disegna();
+/* ---------- collegamento al salvataggio condiviso ---------- */
+(async () => {
+  const st = document.getElementById('stato');
+  const timer = setTimeout(() => { if (!S.db) st.innerHTML = 'Salvataggio condiviso non raggiungibile: le correzioni restano solo su questa pagina.'; }, 10000);
+  let db = null; try { db = await window.claude?.use?.('db'); } catch (e) {}
+  if (!db) { clearTimeout(timer); st.innerHTML = 'Salvataggio condiviso non disponibile (serve essere collegati a claude.ai): le correzioni restano solo su questa pagina.'; return; }
+  S.db = db;
+  const ascolta = (coll, dove) => db.collection(coll).onSnapshot(snap => { clearTimeout(timer); const o = {}; snap.docs.forEach(d => { o[d.id] = { ...d.data() }; }); S[dove] = o; st.innerHTML = '<b>Correzioni salvate</b> e condivise con Perleuve'; disegna(); },
+    err => { clearTimeout(timer); st.textContent = 'Errore nel leggere le correzioni: ' + (err?.message || err?.code || ''); });
+  ascolta('correzioni', 'corr'); ascolta('righe', 'righe'); ascolta('conferme', 'conferme');
+})();
+</script>

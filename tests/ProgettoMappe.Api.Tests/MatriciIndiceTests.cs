@@ -1,0 +1,93 @@
+using System.Text.Json.Nodes;
+using ProgettoMappe.Contracts;
+using ProgettoMappe.Web.IndiceBigot.Matrici;
+using Xunit;
+
+namespace ProgettoMappe.Api.Tests;
+
+/// <summary>Pagina a matrici del controllo dell'indice (task #513): dati, salvataggio nell'archivio e pagina.</summary>
+public class MatriciIndiceTests
+{
+    private static IndiceBigotReportDto Indice() => new(true, new DateTimeOffset(2026, 12, 16, 12, 0, 0, TimeSpan.Zero), 1173, "Azienda <Prova>",
+        [new VignaReportDto(5, "Costa")], [new VitignoReportDto(7, "Merlot")],
+        [new VignetoReportDto(10, "Merlot Botro", 5, 7, 10000, 2001), new VignetoReportDto(11, "Vecchio", 5, 7, 5000, 1990, true, 2025)],
+        [],
+        [
+            new RigaIndiceParametroDto(2025, 10, null, "VIGORIA", null, null, 6, 6, null, 20),
+            new RigaIndiceParametroDto(2026, 10, null, "VIGORIA", null, null, 3, 3, null, 10),
+            new RigaIndiceParametroDto(2026, 10, null, "SFE", null, null, 1.234, 1.2, null, 25.5),
+        ]);
+
+    private static CampoReportFineStagioneDto Campo() => new(new Dictionary<int, double?>(), [], [], [],
+        [new VigoriaDto(10, 2025, 800, null, null, null, 6)],
+        [new VignetoFineStagioneDto(10, "Merlot Botro", "Costa", "Merlot", 2001, 10000, NumeroPianteContate: 4000)],
+        [new ProduzioneDto(10, 2026, false, 2000, null, 4, null)],
+        Rilievi:
+        [
+            new RilievoFineStagioneDto(10, null, new DateTime(2026, 7, 6), 2026, 146, null, null, null, null, null, null, null, null, 2, null, null, null, null, null, null, null),
+            new RilievoFineStagioneDto(10, null, new DateTime(2026, 7, 20), 2026, 12, 2, null, null, 50, 20, null, null, null, null, null, null, null, null, null, null, null),
+        ],
+        Sanita: new SanitaFineStagioneDto([], new Dictionary<int, string> { [12] = "PERONOSPORA - Plasmopara viticola" }, new Dictionary<int, int>(),
+            [new FaseFenologicaDto(10, 2026, 4, 271)]));
+
+    [Fact]
+    public void Dati_NellaFormaDelPrototipo()
+    {
+        var d = DatiMatrici.Crea(Indice(), 2026, Campo(), null, null, null);
+        var vigneti = d["vigneti"]!.AsArray();
+        Assert.Single(vigneti); // l'estirpato nel 2025 resta fuori nel 2026
+        var v = vigneti[0]!;
+        Assert.Equal("Costa", v["vigna"]!.GetValue<string>());
+        Assert.Equal(3, v["anni"]!["2026"]!["VIGORIA"]!.GetValue<double>());
+        Assert.Equal(1.23, v["anni"]!["2026"]!["SFE"]!.GetValue<double>());
+        Assert.Equal(35.5, v["anni"]!["2026"]!["INDICE"]!.GetValue<double>());
+        Assert.True(v["anni"]!["2025"]!["legno"]!.GetValue<bool>());
+        Assert.False(v["anni"]!["2026"]!["legno"]!.GetValue<bool>());
+        Assert.Equal("[[\"2026-07-06\",2]]", v["stress"]!.ToJsonString());
+        Assert.Equal(10, v["cause"]!["2026-07-20"]!["Peronospora"]!.GetValue<double>()); // 50% × 20%
+        Assert.Equal(0.5, v["vend"]!["kgVite"]!.GetValue<double>());
+        Assert.Equal("2026-09-28", v["vend"]!["data"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public void Archivio_AndataERitorno()
+    {
+        var cella = new JsonObject { ["vid"] = 10, ["par"] = "stress", ["col"] = "30", ["valore"] = 3, ["tipo"] = "ia", ["motivo"] = "mediana della vigna", ["quando"] = "x" };
+        var dato = MatriciArchivio.DaDocumento(1173, 2026, MatriciArchivio.Correzioni, "10_stress_30", cella, "m.rossi")!;
+        Assert.Equal("matrice.c.stress.30", dato.Parametro);
+        Assert.Equal(3, dato.Valore);
+        Assert.Equal(ArchivioDati.Ricostruito, dato.Tipo);
+        Assert.Equal("mediana della vigna", dato.Motivo);
+        Assert.Null(ArchivioDati.Controlla(new NuovoDatoArchivioDto(dato.IdEnte, dato.IdVigneto, dato.Anno, dato.Parametro, "", dato.Valore,
+            dato.Testo, dato.Tipo, ArchivioDati.FontePaginaMappe, dato.Motivo), null, null).Errore);
+        var conferma = MatriciArchivio.DaDocumento(1173, 2026, MatriciArchivio.Conferme, "stress", new JsonObject { ["par"] = "stress", ["ok"] = true }, "m.rossi")!;
+        Assert.Equal(0, conferma.IdVigneto);
+        Assert.Equal(1, conferma.Valore);
+        Assert.Null(MatriciArchivio.DaDocumento(1173, 2026, "altro", "x", null, "m.rossi"));
+
+        DatoArchivioDto Salvato(SalvaMatriceDto s) => new(1, s.IdEnte, s.IdVigneto, s.Anno, s.Parametro, "", s.Valore, s.Testo, s.Tipo ?? "",
+            ArchivioDati.FontePaginaMappe, s.Motivo ?? "", "m.rossi", "", "", DateTimeOffset.UtcNow, ArchivioDati.Attivo);
+        var iniziali = MatriciArchivio.Iniziali([Salvato(dato), Salvato(conferma)]);
+        Assert.Equal(3, iniziali[MatriciArchivio.Correzioni]["10_stress_30"]["valore"]!.GetValue<int>());
+        Assert.Equal("mediana della vigna", iniziali[MatriciArchivio.Correzioni]["10_stress_30"]["motivo"]!.GetValue<string>());
+        Assert.True(iniziali[MatriciArchivio.Conferme]["stress"]["ok"]!.GetValue<bool>());
+        // Tolta = senza testo: non torna nella pagina.
+        var tolta = MatriciArchivio.DaDocumento(1173, 2026, MatriciArchivio.Correzioni, "10_stress_30", null, "m.rossi")!;
+        Assert.Empty(MatriciArchivio.Iniziali([Salvato(tolta)])[MatriciArchivio.Correzioni]);
+    }
+
+    [Fact]
+    public void Pagina_ConDatiEAdattatore()
+    {
+        var html = PaginaMatrici.Crea(DatiMatrici.Crea(Indice(), 2026, Campo(), null, null, null),
+            MatriciArchivio.Iniziali([]), "/indice-bigot/matrici/salva?azienda=1173&anno=2026", "/indice-bigot/controllo?azienda=1173");
+        Assert.DoesNotContain("__DATI__", html);
+        Assert.DoesNotContain("__TITOLO__", html);
+        Assert.DoesNotContain("fonts.googleapis", html);
+        Assert.Contains("Azienda &lt;Prova&gt; · controllo dati 2026", html);
+        Assert.Contains("window.claude = { use:", html);
+        Assert.Contains("const ANNI = Array.from", html);
+        Assert.DoesNotContain("'2026'", html[html.IndexOf("const ANNI", StringComparison.Ordinal)..]);
+        Assert.True(html.IndexOf("window.MAPPE_MATRICI", StringComparison.Ordinal) < html.IndexOf("<script id=\"dati\"", StringComparison.Ordinal));
+    }
+}

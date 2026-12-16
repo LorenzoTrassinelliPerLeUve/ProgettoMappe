@@ -68,6 +68,46 @@ public class CorrezioniIndiceController(ArchivioReportistica archivio, Perimetro
         return await archivio.CorrezioniAsync(richiesta.IdEnte, richiesta.Anno, ct);
     }
 
+    /// <summary>Le scelte attive della pagina a matrici (task #513) dell'azienda nell'annata, dall'archivio provvisorio.</summary>
+    [HttpGet("matrici")]
+    public async Task<ActionResult<IReadOnlyList<DatoArchivioDto>>> Matrici(int azienda, int anno, CancellationToken ct)
+    {
+        if (!await InternoAsync(ct))
+            return StatusCode(StatusCodes.Status403Forbidden, SoloInterni);
+        if (!await perimetro.ContieneAsync(azienda, ct))
+            return NotFound();
+        return Ok((await archivio.DatiAsync(azienda, ct))
+            .Where(d => d.Stato == ArchivioDati.Attivo && d.Anno == anno && MatriciIndice.DiMatrice(d.Parametro)).ToList());
+    }
+
+    /// <summary>Una scelta della pagina a matrici nell'archivio provvisorio (fonte «pagina di Mappe»), mai nel 4g.</summary>
+    [HttpPost("matrici")]
+    public async Task<ActionResult<EsitoDatoArchivioDto>> SalvaMatrice(SalvaMatriceDto r, CancellationToken ct)
+    {
+        if (!await InternoAsync(ct))
+            return StatusCode(StatusCodes.Status403Forbidden, SoloInterni);
+        if (string.IsNullOrWhiteSpace(r.Autore))
+            return StatusCode(StatusCodes.Status403Forbidden, "Serve un utente entrato per salvare.");
+        if (!MatriciIndice.DiMatrice(r.Parametro))
+            return BadRequest($"Il parametro deve cominciare con «{MatriciIndice.Prefisso}».");
+        var (dato, errore) = ArchivioDati.Controlla(new NuovoDatoArchivioDto(r.IdEnte, r.IdVigneto, r.Anno, r.Parametro, "", r.Valore,
+            string.IsNullOrWhiteSpace(r.Testo) ? null : r.Testo, r.Tipo, ArchivioDati.FontePaginaMappe, r.Motivo), ArchivioDati.Forzato, null);
+        if (dato is null)
+            return BadRequest(errore);
+        if (!await perimetro.ContieneAsync(r.IdEnte, ct))
+            return NotFound();
+        if (r.IdVigneto > 0)
+        {
+            if (await snapshot.AziendaAsync(r.IdEnte, ct) is not { } dati)
+                return Conflict("I dati dell'indice non sono ancora pronti: riprova fra qualche minuto.");
+            if (dati.Vigneti.All(v => v.Id != r.IdVigneto))
+                return BadRequest("Il vigneto non è di questa azienda.");
+        }
+        var esiti = await archivio.ImportaAsync([(1, dato)], r.Autore.Trim(), "", "matrici-" + Guid.NewGuid().ToString("N")[..12],
+            prova: false, _orologio.GetUtcNow(), ct);
+        return esiti.Single() is { Esito: ArchivioDati.Scartato } scartato ? BadRequest(scartato.Motivo) : Ok(esiti.Single());
+    }
+
     /// <summary>
     /// I valori corretti dell'azienda, tutte le annate, per i report (fine stagione 2.0 usa l'indice corretto): li legge chi vede
     /// l'azienda (lo controlla <c>ControlloAziende</c> sulla rotta), quindi senza motivo né autore, che restano interni.

@@ -62,6 +62,11 @@
                     </select>
                 </label>
             }
+            @if (Azienda is { } idMatrici)
+            {
+                @* Task #513: la vista a matrici per parametro (versione 3 del prototipo di Giovanni), pagina a sé. *@
+                <a class="pulsante pulsante-primario" href="/indice-bigot/matrici?azienda=@idMatrici&anno=@AnnoScelto" target="_blank" rel="noopener">Matrici per parametro</a>
+            }
         </div>
 
         @if (_messaggio is not null && VignetoAperto is null)

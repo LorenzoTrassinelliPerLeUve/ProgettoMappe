@@ -364,6 +364,14 @@ usa l'indice corretto (`VignetiApiClient.GetIndiceBigotCorrettoAsync` → `Contr
 UX rifatta (task #505, `docs/specifiche/controllo-indice/ux/`): passi Controlla → Correggi → Pubblica, riquadri che filtrano (`vedi=`),
 tabella per gravità e avvisi spiegati con «cosa fare» in `Web/IndiceBigot/StatoControllo` (una correzione a mano su un parametro
 dell'avviso lo sistema), dettaglio del vigneto in un pannello laterale (`vigneto=`) con i 9 parametri a schede. Test `StatoControlloTests`.
+**Matrici per parametro** (task #513, pezzo A della proposta in `docs/specifiche/linee-guida-giovanni-2026-12-16/PROPOSTA.md`):
+`/indice-bigot/matrici?azienda=&anno=` (rotte in `Program.cs` del Web, solo interni) = la **versione 3 del prototipo di Giovanni**
+copiata in `Web/IndiceBigot/Matrici/matrici.html` (risorsa; aggiornare = sostituire il file e rifare le poche modifiche scritte in
+cima) con i dati di `DatiMatrici` (snapshot indice + `/campo` + meteo del fine stagione + vendemmie caricate, forma di
+`prototipo-dati-satta.json`) e un adattatore al posto di `window.claude.use('db')` (`PaginaMatrici`). Le scelte vanno
+nell'archivio #511 con parametri `matrice.*` (`MatriciArchivio`, `GET/POST api/indice-bigot/correzioni/matrici`): non sono i nove
+dell'indice, quindi non lo cambiano finché non si fa il passaggio «usa per l'indice». Mancano ancora: sotto-vigneti, tabelle per fase
+del meteo (`meteoFasi` vuoto), irriguo, scottature con data. Test `MatriciIndiceTests`.
 **Vigneti estirpati** (task #509): lo snapshot dell'indice tiene `Vigneto.Estirpo` e l'anno dell'estirpo (`YEAR(DataEstirpo)`, poi
 `AnnoEstirpo`; `VignetoReportDto.Estirpato/AnnoEstirpo`; snapshot di prima senza le colonne = nessuno estirpato). Controllo dell'indice
 e report fine stagione 2.0 li tolgono **dall'anno dell'estirpo in poi** (decisione del proprietario 16/12: gli anni prima restano per

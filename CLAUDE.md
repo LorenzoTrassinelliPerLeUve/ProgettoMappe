@@ -348,6 +348,14 @@ di `ParametroIndice` copiate (`Equazioni`, vigoria 1–10 → 1–7), SFE/produz
 0 differenze su tutto lo snapshot (test `DoppioCalcolo_SuiDatiVeri`). Correzioni a mano nella tabella `correzioni_indice` del SQLite della
 reportistica (mai nel 4g), versionate, valore nella scala della pagina (sanità %, età in classe 1–4), motivo obbligatorio; quelle
 dell'anno prima tornano «da confermare». `CorrezioniIndiceController` (`api/indice-bigot/correzioni`). Test `ControlloIndiceTests`.
+Valore anche come «+20%» sul dato (`ControlloIndice.LeggiValore`, caso Satta: sanità 100 e produzione + quota scartata); SFE o produzione
+corrette → SFE/kg ricalcolata da Mappe (`SfeKgDerivato`, versione 0, non si toglie). Avvisi di qualità in `QualitaIndice` (dal `/campo`
+del fine stagione: vendemmia/BBCH 89, produzione stimata da conta grappoli, stress idrico fermo a giugno). Vendemmie reali caricate in
+Mappe (tabella `vendemmie_caricate`, `api/indice-bigot/vendemmie`, file «Vendemmie da compilare» L–O + ID in P letto da `VendemmieExcel`,
+kg/vite da piante contate o superficie ÷ sesto → correzione della produzione con un clic). Ricostruzioni = **proposte** motivate
+(`RicostruzioneIndice`, soglie da rivedere con Giovanni), confermate diventano correzioni «Ricostruita: …». Il report fine stagione 2.0
+usa l'indice corretto (`VignetiApiClient.GetIndiceBigotCorrettoAsync` → `ControlloIndice.ConCorrezioni`; i valori, senza motivi, da
+`GET api/aziende/{id}/indice-bigot/correzioni`).
 
 **Report analisi del suolo** (task #317, rifà l'app Qlik «ANALISI TERRENI - REPORT - NEW» e l'automazione
 PPT_REPORT_ANALISI_DEL_TERRENO; specifica in `docs/specifiche/report-analisi-suolo/`: `struttura.md`, `regole-dati.md`).

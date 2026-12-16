@@ -126,7 +126,8 @@ public static class ReportFineStagione2
             return null;
         var meteo = await api.GetMeteoReportFineStagioneAsync(azienda, ct);
         var campo = await api.GetCampoReportFineStagioneAsync(azienda, ct);
-        var indice = await api.GetIndiceBigotReportAsync(azienda, ct);
+        // L'indice con le correzioni a mano del consulente (task #501, «Analisi e controllo dell'indice»).
+        var indice = await api.GetIndiceBigotCorrettoAsync(azienda, ct);
         var dati = new DatiFineStagione(scelta.Nome, annata, meteo, campo, indice);
         IEnumerable<int>? scelte = string.IsNullOrWhiteSpace(slide) ? null
             : slide.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)

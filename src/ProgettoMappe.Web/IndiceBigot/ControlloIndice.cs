@@ -150,6 +150,38 @@ public static class ControlloIndice
             .ToList();
     }
 
+    /// <summary>
+    /// L'indice con le correzioni applicate (task #501: il report fine stagione 2.0 usa l'indice corretto). Per ogni parametro corretto
+    /// di un vigneto la riga della vista si sostituisce (o si aggiunge) con il valore corretto e il punteggio dell'equazione, comprese le
+    /// SFE/kg ricalcolate; Min/Max/Avg/Valore = il valore corretto, così le pagine che leggono una colonna o l'altra vedono lo stesso
+    /// numero. Le righe dei sottovigneti non cambiano.
+    /// </summary>
+    public static IndiceBigotReportDto ConCorrezioni(IndiceBigotReportDto indice, IReadOnlyCollection<CorrezioneIndiceDto> correzioni)
+    {
+        var valide = correzioni.Where(c => c.Valore is not null).ToList();
+        if (valide.Count == 0)
+            return indice;
+        var nuove = new Dictionary<(int Anno, int IdVigneto, string Parametro), RigaIndiceParametroDto>();
+        foreach (var anno in valide.Select(c => c.Anno).Distinct())
+        {
+            var vignetiCorretti = valide.Where(c => c.Anno == anno).Select(c => c.IdVigneto).ToHashSet();
+            var righe = indice.Righe.Where(r => r.Anno == anno && vignetiCorretti.Contains(r.IdVigneto)).ToList();
+            foreach (var v in Vigneti(righe, anno, valide, new Dictionary<int, string>()))
+                foreach (var p in v.Parametri.Where(p => p.Correzione is { Valore: not null }))
+                {
+                    var eq = Equazione(p.Parametro.Id)!;
+                    var vista = ValoreVista(p.Parametro.Id, p.Correzione!.Valore!.Value);
+                    nuove[(anno, v.IdVigneto, p.Parametro.Id.ToUpperInvariant())] =
+                        new RigaIndiceParametroDto(anno, v.IdVigneto, null, p.Parametro.Id, vista, vista, vista, vista, eq.Score(vista), eq.Punteggio(vista));
+                }
+        }
+        var righeNuove = indice.Righe
+            .Where(r => r.IdSubVigneto is not null || !nuove.ContainsKey((r.Anno, r.IdVigneto, r.IdParametro.ToUpperInvariant())))
+            .Concat(nuove.Values)
+            .ToList();
+        return indice with { Righe = righeNuove };
+    }
+
     /// <summary>Versione delle correzioni calcolate da Mappe (non scritte da nessuno): non si tolgono, cambiano con quelle da cui vengono.</summary>
     public const int VersioneAutomatica = 0;
 

@@ -68,6 +68,19 @@ public class CorrezioniIndiceController(ArchivioReportistica archivio, Perimetro
         return await archivio.CorrezioniAsync(richiesta.IdEnte, richiesta.Anno, ct);
     }
 
+    /// <summary>
+    /// I valori corretti dell'azienda, tutte le annate, per i report (fine stagione 2.0 usa l'indice corretto): li legge chi vede
+    /// l'azienda (lo controlla <c>ControlloAziende</c> sulla rotta), quindi senza motivo né autore, che restano interni.
+    /// </summary>
+    [HttpGet("/api/aziende/{azienda:int}/indice-bigot/correzioni")]
+    public async Task<ActionResult<IReadOnlyList<CorrezioneIndiceDto>>> ValoriCorretti(int azienda, CancellationToken ct)
+    {
+        if (!await perimetro.ContieneAsync(azienda, ct))
+            return NotFound();
+        var correzioni = await archivio.CorrezioniValideAsync(azienda, ct);
+        return Ok(correzioni.Select(c => c with { Motivo = "", Autore = "" }).ToList());
+    }
+
     /// <summary>Le vendemmie reali caricate in Mappe (punto 3), ultime versioni.</summary>
     [HttpGet("/api/indice-bigot/vendemmie")]
     public async Task<ActionResult<VendemmieCaricateDto>> Vendemmie(int azienda, int anno, CancellationToken ct)

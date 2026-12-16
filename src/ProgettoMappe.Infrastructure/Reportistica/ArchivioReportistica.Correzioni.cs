@@ -36,6 +36,29 @@ public sealed partial class ArchivioReportistica
         return new CorrezioniIndiceDto(idEnte, anno, risultato);
     }
 
+    /// <summary>L'ultima versione di ogni correzione dell'azienda, tutte le annate, solo quelle con un valore (per i report).</summary>
+    public async Task<IReadOnlyList<CorrezioneIndiceDto>> CorrezioniValideAsync(int idEnte, CancellationToken ct)
+    {
+        await using var c = await ApriAsync(sola: true, ct, TabellaCorrezioni);
+        if (c is null)
+            return [];
+        var risultato = new List<CorrezioneIndiceDto>();
+        await using var q = c.CreateCommand();
+        q.CommandText = $"""
+            SELECT {ColonneCorrezione} FROM correzioni_indice o
+            WHERE id_ente = $e
+              AND versione = (SELECT MAX(versione) FROM correzioni_indice u WHERE u.id_ente = o.id_ente AND u.id_vigneto = o.id_vigneto
+                              AND u.anno = o.anno AND u.parametro = o.parametro)
+              AND valore IS NOT NULL
+            ORDER BY anno, id_vigneto, parametro
+            """;
+        q.Parameters.AddWithValue("$e", idEnte);
+        await using var l = await q.ExecuteReaderAsync(ct);
+        while (await l.ReadAsync(ct))
+            risultato.Add(Correzione(l));
+        return risultato;
+    }
+
     /// <summary>Tutte le versioni di una correzione, dalla più recente.</summary>
     public async Task<IReadOnlyList<CorrezioneIndiceDto>> StoricoCorrezioneAsync(int idEnte, int idVigneto, int anno, string parametro, CancellationToken ct)
     {

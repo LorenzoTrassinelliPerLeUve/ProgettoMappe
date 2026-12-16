@@ -283,6 +283,38 @@ public class ControlloIndiceTests(ITestOutputHelper uscita)
     }
 
     [Fact]
+    public void ConCorrezioni_IlReportVedeLIndiceCorretto()
+    {
+        var righe = new List<RigaIndiceParametroDto>
+        {
+            Riga(1, "SFE", 2.4) with { Avg = 2.4 },
+            Riga(1, "PRODUZIONE", 1.5) with { Avg = 1.5 },
+            Riga(1, "SFEKg", 1.6) with { Avg = 1.6 },
+            Riga(1, "AMPELOPATIE", 20) with { Max = 20 },
+            Riga(1, "SFE", 2) with { IdSubVigneto = 9 },
+            Riga(2, "SFE", 2) with { Anno = 2024 },
+        };
+        var indice = new IndiceBigotReportDto(true, DateTimeOffset.UtcNow, 7, "A", [], [], [], [], righe);
+        var adesso = DateTimeOffset.UtcNow;
+
+        var corretto = ControlloIndice.ConCorrezioni(indice,
+        [
+            new(7, 1, 2025, "AMPELOPATIE", 100, "", 1, "", adesso),
+            new(7, 1, 2025, "PRODUZIONE", 1.8, "", 1, "", adesso),
+            new(7, 1, 2025, "BIODIVERSITA", 3, "", 1, "", adesso),
+        ]);
+
+        var dellAnno = corretto.Righe.Where(r => r.Anno == 2025 && r.IdSubVigneto is null).ToList();
+        Assert.Equal(5, dellAnno.Count);
+        Assert.Equal(0, dellAnno.Single(r => r.IdParametro == "AMPELOPATIE").Max);
+        Assert.Equal(2.4 / 1.8, dellAnno.Single(r => r.IdParametro == "SFEKg").Avg!.Value, 3);
+        Assert.Contains(corretto.Righe, r => r.IdSubVigneto == 9);
+        Assert.Contains(corretto.Righe, r => r.Anno == 2024);
+        var finale = ControlloIndice.Vigneti(righe, 2025, [], new Dictionary<int, string>()).Single(v => v.IdVigneto == 1);
+        Assert.True(CalcoloIndiceBigot.Indici(dellAnno).Single().Punteggio > finale.IndiceDb);
+    }
+
+    [Fact]
     public void Vigneti_CorrezioneTolta_ValeIlDatoDelDatabase()
     {
         var righe = new List<RigaIndiceParametroDto> { Riga(1, "SFE", 2.5) };

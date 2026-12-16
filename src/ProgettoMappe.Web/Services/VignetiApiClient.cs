@@ -34,6 +34,21 @@ public class VignetiApiClient
         return await risposta.Content.ReadFromJsonAsync<IndiceBigotReportDto>(ct);
     }
 
+    /// <summary>
+    /// L'indice dell'azienda con le correzioni a mano del consulente applicate (task #501: lo usa il report fine stagione 2.0). Se le
+    /// correzioni non si leggono resta l'indice del database.
+    /// </summary>
+    public async Task<IndiceBigotReportDto?> GetIndiceBigotCorrettoAsync(int aziendaId, CancellationToken ct = default)
+    {
+        if (await GetIndiceBigotReportAsync(aziendaId, ct) is not { } indice)
+            return null;
+        using var risposta = await _http.GetAsync($"api/aziende/{aziendaId}/indice-bigot/correzioni", ct);
+        if (!risposta.IsSuccessStatusCode)
+            return indice;
+        var correzioni = await risposta.Content.ReadFromJsonAsync<List<CorrezioneIndiceDto>>(ct) ?? [];
+        return ProgettoMappe.Web.IndiceBigot.ControlloIndice.ConCorrezioni(indice, correzioni);
+    }
+
     /// <summary>Meteo giornaliero per vigneto del report fine stagione (task #201); null se fuori perimetro.</summary>
     public async Task<MeteoReportFineStagioneDto?> GetMeteoReportFineStagioneAsync(int aziendaId, CancellationToken ct = default)
     {

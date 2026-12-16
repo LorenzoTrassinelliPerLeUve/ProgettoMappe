@@ -157,6 +157,31 @@ public static class ControlloIndice
     /// SFE/kg ricalcolate; Min/Max/Avg/Valore = il valore corretto, così le pagine che leggono una colonna o l'altra vedono lo stesso
     /// numero. Le righe dei sottovigneti non cambiano.
     /// </summary>
+    /// <summary>
+    /// L'indice senza i vigneti estirpati (<c>Vigneto.Estirpo = 1</c>, task #509), come il resto di Mappe: via anagrafica,
+    /// sottovigneti, righe di ogni anno, e vigne e vitigni rimasti senza vigneti. Lo usano il controllo dell'indice e il
+    /// report fine stagione 2.0; il report Indice Bigot no (Qlik carica la tabella Vigneto intera).
+    /// </summary>
+    public static IndiceBigotReportDto SenzaEstirpati(IndiceBigotReportDto indice)
+    {
+        var estirpati = Estirpati(indice);
+        if (estirpati.Count == 0)
+            return indice;
+        var vigneti = indice.Vigneti.Where(v => !estirpati.Contains(v.Id)).ToList();
+        return indice with
+        {
+            Vigne = indice.Vigne.Where(g => vigneti.Any(v => v.IdVigna == g.Id)).ToList(),
+            Vitigni = indice.Vitigni.Where(t => vigneti.Any(v => v.IdVitigno == t.Id)).ToList(),
+            Vigneti = vigneti,
+            Sottovigneti = indice.Sottovigneti.Where(s => !estirpati.Contains(s.IdVigneto)).ToList(),
+            Righe = indice.Righe.Where(r => !estirpati.Contains(r.IdVigneto)).ToList(),
+        };
+    }
+
+    /// <summary>Gli IdVigneto estirpati dell'indice (<see cref="VignetoReportDto.Estirpato"/>).</summary>
+    public static HashSet<int> Estirpati(IndiceBigotReportDto indice) =>
+        indice.Vigneti.Where(v => v.Estirpato).Select(v => v.Id).ToHashSet();
+
     public static IndiceBigotReportDto ConCorrezioni(IndiceBigotReportDto indice, IReadOnlyCollection<CorrezioneIndiceDto> correzioni)
     {
         var valide = correzioni.Where(c => c.Valore is not null).ToList();

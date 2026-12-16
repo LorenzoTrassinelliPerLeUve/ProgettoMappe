@@ -21,8 +21,13 @@ public record VignaReportDto(int Id, string Nome);
 
 public record VitignoReportDto(int Id, string Nome);
 
-/// <summary>Vigneto dell'anagrafica 4Grapes. <see cref="Superficie"/>: <c>Vigneto.Superficie</c> grezza (di solito m²), come in Qlik.</summary>
-public record VignetoReportDto(int Id, string Nome, int? IdVigna, int? IdVitigno, double? Superficie, int? AnnoImpianto);
+/// <summary>
+/// Vigneto dell'anagrafica 4Grapes. <see cref="Superficie"/>: <c>Vigneto.Superficie</c> grezza (di solito m²), come in Qlik.
+/// <see cref="Estirpato"/>: <c>Vigneto.Estirpo = 1</c> (task #509): il report Indice Bigot lo tiene come Qlik, il controllo
+/// dell'indice e il report fine stagione 2.0 lo tolgono (<c>IndiceSenzaEstirpati</c> del Web).
+/// </summary>
+public record VignetoReportDto(int Id, string Nome, int? IdVigna, int? IdVitigno, double? Superficie, int? AnnoImpianto,
+    bool Estirpato = false);
 
 public record SottovignetoReportDto(int Id, string Nome, int IdVigneto);
 

@@ -283,6 +283,48 @@ public class ControlloIndiceTests(ITestOutputHelper uscita)
     }
 
     [Fact]
+    public void SenzaEstirpati_ToglieIlVignetoDaTuttoIlControllo()
+    {
+        // Task #509: «Cabernet Sauvignon Pozzo» di Satta, estirpato, non deve comparire né contare.
+        var righe = new List<RigaIndiceParametroDto>
+        {
+            Riga(1, "SFE", 2.4), Riga(1, "PRODUZIONE", 1.5),
+            Riga(2, "SFE", 2.0), Riga(2, "PRODUZIONE", 1.0), Riga(2, "SFE", 2.0) with { IdSubVigneto = 20 },
+            Riga(2, "SFE", 2.0) with { Anno = 2024 },
+        };
+        var indice = new IndiceBigotReportDto(true, DateTimeOffset.UtcNow, 7, "Satta",
+            [new(10, "Vigna A"), new(11, "Vigna Pozzo")], [new(100, "Sangiovese"), new(101, "Cabernet Sauvignon")],
+            [new(1, "Sangiovese A", 10, 100, 1000, 2000), new(2, "Cabernet Sauvignon Pozzo", 11, 101, 1000, 2000, Estirpato: true)],
+            [new(20, "Sub Pozzo", 2)], righe);
+
+        var senza = ControlloIndice.SenzaEstirpati(indice);
+
+        Assert.Equal([2], ControlloIndice.Estirpati(indice));
+        Assert.Equal([1], senza.Vigneti.Select(v => v.Id));
+        Assert.Equal([10], senza.Vigne.Select(v => v.Id));
+        Assert.Equal([100], senza.Vitigni.Select(v => v.Id));
+        Assert.Empty(senza.Sottovigneti);
+        Assert.All(senza.Righe, r => Assert.Equal(1, r.IdVigneto));
+        var controllo = ControlloIndice.Vigneti(senza.Righe, 2025, [], senza.Vigneti.ToDictionary(v => v.Id, v => v.Nome));
+        Assert.Equal([1], controllo.Select(v => v.IdVigneto));
+        Assert.Equal(1, StatoControllo.Vigneti(controllo, []).Count);
+        Assert.Same(senza, ControlloIndice.SenzaEstirpati(senza)); // niente da togliere: lo stesso indice
+    }
+
+    [Fact]
+    public void SenzaEstirpati_DopoLeCorrezioni_ToglieAncheLeRigheCorrette()
+    {
+        // Il report fine stagione 2.0 applica le correzioni e poi toglie gli estirpati (VignetiApiClient.GetIndiceBigotCorrettoAsync).
+        var indice = new IndiceBigotReportDto(true, DateTimeOffset.UtcNow, 7, "A", [], [],
+            [new(1, "V1", null, null, null, null), new(2, "V2", null, null, null, null, Estirpato: true)], [],
+            [Riga(1, "SFE", 2.4), Riga(2, "SFE", 2.0)]);
+        var corretto = ControlloIndice.ConCorrezioni(indice, [new(7, 2, 2025, "AMPELOPATIE", 100, "", 1, "", DateTimeOffset.UtcNow)]);
+        Assert.Contains(corretto.Righe, r => r.IdVigneto == 2 && r.IdParametro == "AMPELOPATIE");
+
+        Assert.All(ControlloIndice.SenzaEstirpati(corretto).Righe, r => Assert.Equal(1, r.IdVigneto));
+    }
+
+    [Fact]
     public void ConCorrezioni_IlReportVedeLIndiceCorretto()
     {
         var righe = new List<RigaIndiceParametroDto>

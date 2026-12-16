@@ -47,7 +47,7 @@ public class IndiceBigotReportController : ControllerBase
         new(true, dati.Snapshot, aziendaId, dati.Ente?.Nome ?? $"Azienda {aziendaId}",
             dati.Vigne.Select(v => new VignaReportDto(v.Id, v.Nome)).ToList(),
             dati.Vitigni.Select(v => new VitignoReportDto(v.Id, v.Nome)).ToList(),
-            dati.Vigneti.Select(v => new VignetoReportDto(v.Id, v.Nome, v.IdVigna, v.IdVitigno, v.Superficie, v.AnnoImpianto)).ToList(),
+            dati.Vigneti.Select(v => new VignetoReportDto(v.Id, v.Nome, v.IdVigna, v.IdVitigno, v.Superficie, v.AnnoImpianto, v.Estirpato)).ToList(),
             dati.Sottovigneti.Select(s => new SottovignetoReportDto(s.Id, s.Nome, s.IdVigneto)).ToList(),
             dati.Righe.Select(r => new RigaIndiceParametroDto(r.Anno, r.IdVigneto, r.IdSubVigneto, r.IdParametro,
                 r.Min, r.Max, r.Avg, r.Valore, r.Score, r.Punteggio)).ToList());

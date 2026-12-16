@@ -1,3 +1,5 @@
+using Microsoft.Data.Sqlite;
+using ProgettoMappe.Api.Controllers;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using ProgettoMappe.Api.Servizi;
@@ -177,6 +179,43 @@ public class IndiceBigotReportTests
             await snapshot.ScriviAsync(dati with { Righe = dati.Righe.Take(3).ToList() }, letto.AddDays(1), CancellationToken.None);
             Assert.Equal(3, (await snapshot.AziendaAsync(1, CancellationToken.None))!.Righe.Count);
             Assert.Empty((await snapshot.AziendaAsync(2, CancellationToken.None))!.Righe);
+        }
+        finally
+        {
+            cartella.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task Snapshot_TieneIlVignetoEstirpato_AncheNeiFileVecchi()
+    {
+        // Task #509: lo snapshot ricorda Vigneto.Estirpo; un file di prima, senza la colonna, si legge ancora.
+        var cartella = Directory.CreateTempSubdirectory("indice-bigot-");
+        try
+        {
+            var dati = await new InMemoryFonteIndiceBigot().LeggiAsync(CancellationToken.None);
+            var estirpato = dati.Vigneti[0].Id;
+            dati = dati with { Vigneti = dati.Vigneti.Select(v => v.Id == estirpato ? v with { Estirpato = true } : v).ToList() };
+            var percorso = Path.Combine(cartella.FullName, "indice.db");
+            var snapshot = new SnapshotIndiceBigot(Options.Create(new IndiceBigotOptions { Database = percorso }), NullLogger<SnapshotIndiceBigot>.Instance);
+            await snapshot.ScriviAsync(dati, DateTimeOffset.UtcNow, CancellationToken.None);
+
+            var idEnte = dati.Vigne.First(g => g.Id == dati.Vigneti[0].IdVigna).IdEnte;
+            var azienda = (await snapshot.AziendaAsync(idEnte, CancellationToken.None))!;
+            Assert.True(azienda.Vigneti.Single(v => v.Id == estirpato).Estirpato);
+            Assert.Single(azienda.Vigneti, v => v.Estirpato);
+            Assert.True(IndiceBigotReportController.Dto(idEnte, azienda).Vigneti.Single(v => v.Id == estirpato).Estirpato);
+
+            await using (var connessione = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = percorso, Pooling = false }.ToString()))
+            {
+                await connessione.OpenAsync();
+                await using var comando = connessione.CreateCommand();
+                comando.CommandText = "ALTER TABLE vigneto DROP COLUMN estirpato";
+                await comando.ExecuteNonQueryAsync();
+            }
+            var vecchio = (await snapshot.AziendaAsync(idEnte, CancellationToken.None))!;
+            Assert.Equal(azienda.Vigneti.Count, vecchio.Vigneti.Count);
+            Assert.DoesNotContain(vecchio.Vigneti, v => v.Estirpato);
         }
         finally
         {

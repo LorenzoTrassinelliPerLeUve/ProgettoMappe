@@ -34,7 +34,9 @@ public sealed record VignaIndice(int Id, int IdEnte, string Nome);
 
 public sealed record VitignoIndice(int Id, string Nome);
 
-public sealed record VignetoIndice(int Id, string Nome, int? IdVigna, int? IdVitigno, double? Superficie, int? AnnoImpianto);
+/// <summary><see cref="Estirpato"/>: <c>Vigneto.Estirpo = 1</c> (task #509; false negli snapshot di prima, senza la colonna).</summary>
+public sealed record VignetoIndice(int Id, string Nome, int? IdVigna, int? IdVitigno, double? Superficie, int? AnnoImpianto,
+    bool Estirpato = false);
 
 public sealed record SottovignetoIndice(int Id, string Nome, int IdVigneto);
 
@@ -164,7 +166,7 @@ public sealed class SnapshotIndiceBigot
                 CREATE TABLE vigna (id INTEGER PRIMARY KEY, id_ente INTEGER NOT NULL, nome TEXT NOT NULL);
                 CREATE TABLE vitigno (id INTEGER PRIMARY KEY, nome TEXT NOT NULL);
                 CREATE TABLE vigneto (id INTEGER PRIMARY KEY, nome TEXT NOT NULL, id_vigna INTEGER, id_vitigno INTEGER,
-                    superficie REAL, anno_impianto INTEGER);
+                    superficie REAL, anno_impianto INTEGER, estirpato INTEGER NOT NULL DEFAULT 0);
                 CREATE TABLE sottovigneto (id INTEGER PRIMARY KEY, nome TEXT NOT NULL, id_vigneto INTEGER NOT NULL);
                 CREATE TABLE riga (anno INTEGER NOT NULL, id_vigneto INTEGER NOT NULL, id_sottovigneto INTEGER,
                     id_parametro TEXT NOT NULL, min REAL, max REAL, avg REAL, valore REAL, score REAL, punteggio REAL);
@@ -184,7 +186,7 @@ public sealed class SnapshotIndiceBigot
             await InserisciAsync(connessione, "vigna", dati.Vigne, v => [v.Id, v.IdEnte, v.Nome], ct);
             await InserisciAsync(connessione, "vitigno", dati.Vitigni, v => [v.Id, v.Nome], ct);
             await InserisciAsync(connessione, "vigneto", dati.Vigneti,
-                v => [v.Id, v.Nome, v.IdVigna, v.IdVitigno, v.Superficie, v.AnnoImpianto], ct);
+                v => [v.Id, v.Nome, v.IdVigna, v.IdVitigno, v.Superficie, v.AnnoImpianto, v.Estirpato ? 1 : 0], ct);
             await InserisciAsync(connessione, "sottovigneto", dati.Sottovigneti, s => [s.Id, s.Nome, s.IdVigneto], ct);
             await InserisciAsync(connessione, "riga", dati.Righe,
                 r => [r.Anno, r.IdVigneto, r.IdSubVigneto, r.IdParametro, r.Min, r.Max, r.Avg, r.Valore, r.Score, r.Punteggio], ct);
@@ -214,11 +216,16 @@ public sealed class SnapshotIndiceBigot
             r => new EnteIndice(r.GetInt32(0), r.GetString(1)), ct)).FirstOrDefault();
         var vigne = await LeggiAsync(connessione, "SELECT id, id_ente, nome FROM vigna WHERE id_ente = $e ORDER BY nome", idEnte,
             r => new VignaIndice(r.GetInt32(0), r.GetInt32(1), r.GetString(2)), ct);
-        var vigneti = await LeggiAsync(connessione, """
-            SELECT v.id, v.nome, v.id_vigna, v.id_vitigno, v.superficie, v.anno_impianto
+        // Gli snapshot di prima del task #509 (anche quelli esterni) non hanno la colonna: nessuno estirpato.
+        var conEstirpato = (await LeggiAsync(connessione,
+            "SELECT COUNT(*) FROM pragma_table_info('vigneto') WHERE name = 'estirpato'", null,
+            r => r.GetInt32(0), ct))[0] > 0;
+        var vigneti = await LeggiAsync(connessione, $"""
+            SELECT v.id, v.nome, v.id_vigna, v.id_vitigno, v.superficie, v.anno_impianto, {(conEstirpato ? "v.estirpato" : "0")}
             FROM vigneto v JOIN vigna g ON g.id = v.id_vigna WHERE g.id_ente = $e ORDER BY v.nome
             """, idEnte,
-            r => new VignetoIndice(r.GetInt32(0), r.GetString(1), Intero(r, 2), Intero(r, 3), Reale(r, 4), Intero(r, 5)), ct);
+            r => new VignetoIndice(r.GetInt32(0), r.GetString(1), Intero(r, 2), Intero(r, 3), Reale(r, 4), Intero(r, 5),
+                r.GetInt32(6) == 1), ct);
         var vitigni = await LeggiAsync(connessione, """
             SELECT DISTINCT t.id, t.nome FROM vitigno t JOIN vigneto v ON v.id_vitigno = t.id
             JOIN vigna g ON g.id = v.id_vigna WHERE g.id_ente = $e ORDER BY t.nome

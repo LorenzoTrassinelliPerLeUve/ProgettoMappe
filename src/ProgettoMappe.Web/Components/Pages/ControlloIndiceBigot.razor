@@ -238,7 +238,7 @@
                         <button type="button" class="pulsante-link" @onclick="() => _lettura = null">Annulla</button>
                     </div>
                 }
-                @if (_vendemmie?.Vendemmie.Where(x => !x.Vuota).ToList() is { Count: > 0 } caricate)
+                @if (_vendemmie?.Vendemmie.Where(x => !x.Vuota && !_estirpati.Contains(x.IdVigneto)).ToList() is { Count: > 0 } caricate)
                 {
                     <div class="ib-tabella-scorre">
                         <table class="ib-tabella">
@@ -334,6 +334,7 @@
 
     private List<AziendaDto>? _aziende;
     private IndiceBigotReportDto? _report;
+    private HashSet<int> _estirpati = [];
     private CorrezioniIndiceDto? _correzioni;
     private IReadOnlyList<ControlloVigneto>? _controllo;
     private CampoReportFineStagioneDto? _campo;
@@ -691,6 +692,9 @@
         {
             _aziende ??= (await AziendeApiClient.GetAziendeAsync()).OrderBy(a => a.Nome).ToList();
             _report = Azienda is { } id ? await VignetiApiClient.GetIndiceBigotReportAsync(id) : null;
+            // I vigneti estirpati non si controllano (task #509): fuori da tabella, conteggi, avvisi e riquadri.
+            _estirpati = _report is { } letto ? ControlloIndice.Estirpati(letto) : [];
+            _report = _report is { } tutto ? ControlloIndice.SenzaEstirpati(tutto) : null;
             _campo = null;
             if (Azienda is { } az && _report is { Righe.Count: > 0 })
             {
@@ -804,7 +808,8 @@
 
     private void Calcola(IndiceBigotReportDto r)
     {
-        _controllo = ControlloIndice.Vigneti(r.Righe, AnnoScelto, _correzioni?.Correzioni ?? [], r.Vigneti.ToDictionary(v => v.Id, v => v.Nome));
+        var correzioni = (_correzioni?.Correzioni ?? []).Where(c => !_estirpati.Contains(c.IdVigneto)).ToList();
+        _controllo = ControlloIndice.Vigneti(r.Righe, AnnoScelto, correzioni, r.Vigneti.ToDictionary(v => v.Id, v => v.Nome));
         // Una vendemmia caricata con produzione e data toglie gli avvisi di vendemmia e produzione.
         var caricate = (_vendemmie?.Vendemmie ?? []).Where(x => x.ProduzioneKg is > 0 && x.Data is not null).Select(x => x.IdVigneto).ToHashSet();
         _avvisi = _campo is { } campo

@@ -502,6 +502,34 @@ app.MapGet("/report-fine-stagione-2/{azienda:int}/{annata:int}/pdf", async (int 
         return Results.Problem("Non riesco a preparare il file adesso, riprova tra poco.", statusCode: StatusCodes.Status502BadGateway);
     }
 });
+// I dati grezzi dietro una slide del report 2.0 in Excel (richiesta del proprietario, 16/12): solo interni Perleuve.
+app.MapGet("/report-fine-stagione-2/{azienda:int}/{annata:int}/slide/{numero:int}/excel", async (int azienda, int annata, int numero,
+    HttpContext contesto, VignetiApiClient api, AziendeApiClient aziende, ReportisticaApiClient reportistica,
+    ProgettoMappe.Web.Portale.PortaleApiClient portale, IWebHostEnvironment ambiente, ILogger<Program> logger, CancellationToken ct) =>
+{
+    try
+    {
+        var interno = ProgettoMappe.Web.Portale.UtentePortale.IdUtente(contesto.User) is { } idUtente
+            ? (await portale.GetEsperienzaAsync(idUtente, ct)).Dati?.Esperienza == ProgettoMappe.Contracts.TipiEsperienza.Interno
+            : ambiente.IsDevelopment();
+        if (!interno)
+            return Results.StatusCode(StatusCodes.Status403Forbidden);
+        if (annata is < 2000 or > 2100 || numero is < 1 or > 83)
+            return Results.NotFound();
+        if (await ProgettoMappe.Web.ReportFineStagione2.DatiSlide2.CaricaAsync(azienda, annata, numero, api, aziende, reportistica, logger, ct)
+            is not { } slide)
+            return Results.NotFound("Azienda non disponibile.");
+        var nome = (await aziende.GetAziendeAsync(ct)).First(a => a.Id == azienda).Nome;
+        var pulito = string.Concat(nome.Select(ch => Path.GetInvalidFileNameChars().Contains(ch) ? ' ' : ch)).Trim();
+        return Results.File(ProgettoMappe.Web.ReportFineStagione2.DatiSlide2.Excel(slide, nome, annata),
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", $"{pulito} - {annata} - dati della slide {numero}.xlsx");
+    }
+    catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException && !ct.IsCancellationRequested)
+    {
+        logger.LogWarning("Dati della slide {Slide} dell'azienda {AziendaId} non riusciti ({Messaggio})", numero, azienda, ex.Message);
+        return Results.Problem("Non riesco a preparare il file adesso, riprova tra poco.", statusCode: StatusCodes.Status502BadGateway);
+    }
+});
 // La versione pubblicata (tappa B3): la pagina congelata al momento della pubblicazione (dati, slide, foto e correzioni), l'ultima in
 // vista o quella chiesta con versione=N; il suo PDF con …/pubblicato/pdf. Per il cliente in consulenza è l'unica.
 app.MapGet("/report-fine-stagione-2/{azienda:int}/{annata:int}/pubblicato/{pagina}", async (int azienda, int annata, string pagina, int? versione,

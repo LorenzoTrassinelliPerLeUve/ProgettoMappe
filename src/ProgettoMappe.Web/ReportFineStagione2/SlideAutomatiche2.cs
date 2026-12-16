@@ -259,8 +259,18 @@ public static partial class SlideAutomatiche2
                 punti = c.Tutte.Select(a => new { nome = a.Anno.ToString(CultureInfo.InvariantCulture), x = R(a.Pioggia), y = R(a.TMedia, 2), r = a.Giorni30 }).ToArray(),
             },
         };
+        // Come nel modello: grafico su 2,3 parti e testo di fianco. A tutta larghezza il disegno (largo 1000, alto 540, scalato sulla
+        // larghezza) diventa più alto della slide e l'asse in basso finisce sulla fonte (PDF di Mirafiore 2026, 16/12).
+        var a = c.Corrente;
+        double M(Func<AnnataClima, double> f) => c.Precedenti.Average(f);
         var corpo = "  <div class=\"sezione\">Osservare · il clima</div>\n" + $"  <h1>Il {c.Annata} a confronto con le annate {c.Serie}</h1>\n" +
-            "  <div class=\"corpo\" style=\"margin-top:10px\">\n    <div class=\"grafico\" style=\"flex:1\"><h3>Pioggia e temperatura media " + c.PeriodoTesto + "; la grandezza del punto: giornate con massima di almeno 30 °C</h3><div class=\"g\" data-grafico=\"bolleAnnate\"></div></div>\n  </div>";
+            "  <div class=\"corpo\" style=\"gap:36px;margin-top:18px\">\n" +
+            "    <div class=\"grafico\" style=\"flex:2.3\"><div class=\"g\" data-grafico=\"bolleAnnate\"></div></div>\n" +
+            "    <div style=\"flex:1;align-self:center;display:flex;flex-direction:column;gap:20px\">\n" +
+            $"      <p>Il {c.Annata}: temperatura media di <b>{N(a.TMedia, 1)}&nbsp;°C</b> contro {N(M(x => x.TMedia), 1)} e <b>{N(a.Giorni30)} giorni</b> con massima di almeno 30&nbsp;°C contro {N(M(x => x.Giorni30))}.</p>\n" +
+            $"      <p>Pioggia {c.PeriodoTesto}: <b>{N(a.Pioggia)} mm</b> contro {N(M(x => x.Pioggia))}.</p>\n" +
+            $"      <p class=\"minore\">Ogni bolla è un'annata. Dimensione della bolla: giorni con massima di almeno 30&nbsp;°C. Linee tratteggiate: medie {c.Serie}.</p>\n" +
+            "    </div>\n  </div>";
         return new(11, Sezione(11, "slide", corpo, c.Fonte,
             "Ogni punto è un'annata: a destra le più piovose, in alto le più calde, più grande se ha avuto più giornate sopra 30 °C. Le linee tratteggiate sono le medie delle annate precedenti. Le etichette che si sovrappongono si spostano con DATI.bolleAnnate.posizioni."),
             dati, c.Fonte);

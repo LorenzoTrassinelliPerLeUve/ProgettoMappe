@@ -1,0 +1,147 @@
+@page "/report-fine-stagione-2/slide"
+@using System.Globalization
+@using System.Security.Claims
+@using Microsoft.Extensions.Logging
+@using ProgettoMappe.Contracts
+@using ProgettoMappe.Web.Portale
+@using ProgettoMappe.Web.ReportFineStagione2
+@inject AziendeApiClient AziendeApiClient
+@inject VignetiApiClient VignetiApiClient
+@inject ReportisticaApiClient Reportistica
+@inject PortaleApiClient PortaleApi
+@inject IConfiguration Configurazione
+@inject IWebHostEnvironment Ambiente
+@inject ILogger<ReportFineStagione2Slide> Logger
+
+<PageTitle>Slide @N del report fine stagione 2.0</PageTitle>
+
+@* Richiesta del proprietario (16/12): dalla pagina Prepara una slide si apre qui, con l'anteprima com'è nel report e sotto tutti i
+   dati grezzi che ci stanno dietro (DatiSlide2), scaricabili in Excel. Solo interni Perleuve (anche la rotta dell'Excel). *@
+<div class="pagina-report">
+    @if (!_pronto)
+    {
+        <p class="nota" role="status">Carico…</p>
+    }
+    else if (!_interno)
+    {
+        <p class="avviso" role="alert">Questa pagina è riservata a Perleuve.</p>
+    }
+    else if (_errore is not null)
+    {
+        <p class="avviso" role="alert">@_errore</p>
+    }
+    else if (_slide is { } s && Azienda is { } az)
+    {
+        <p><a href="@($"/report-fine-stagione-2/prepara?azienda={az}&annata={AnnataScelta}")">← Torna a Prepara</a></p>
+        <h1>Slide @s.Numero: @s.Titolo</h1>
+        <p class="nota">@_nomeAzienda · annata @AnnataScelta</p>
+        <p>@s.Stato</p>
+        <div class="filtri-report">
+            <a class="pulsante" href="@($"/report-fine-stagione-2/{az}/{AnnataScelta}/slide/{s.Numero}/excel")">Scarica i dati in Excel</a>
+            <a class="pulsante secondario" href="@Anteprima(az, s.Numero)" target="_blank">Apri la slide a tutto schermo</a>
+        </div>
+
+        <section class="riquadro-report">
+            <h2>Anteprima, com'è nel report</h2>
+            <iframe src="@Anteprima(az, s.Numero)" title="Anteprima della slide @s.Numero" loading="lazy"
+                    style="width:100%;aspect-ratio:16/9;border:1px solid #ddd;border-radius:8px;background:#fff"></iframe>
+        </section>
+
+        @if (s.Tabelle.Count == 0)
+        {
+            <section class="riquadro-report"><p class="nota">Nessun dato di Mappe dietro questa slide: il contenuto è del kit o del consulente.</p></section>
+        }
+        @foreach (var tabella in s.Tabelle)
+        {
+            <section class="riquadro-report">
+                <h2>@tabella.Titolo</h2>
+                <p class="nota">Fonte: @tabella.Fonte · @tabella.Righe.Count.ToString("N0", CultureInfo.GetCultureInfo("it-IT")) righe@(tabella.Righe.Count > Mostrate ? $" (qui le prime {Mostrate}, tutte nell'Excel)" : "")</p>
+                <div style="overflow-x:auto">
+                    <table class="tabella-report">
+                        <thead><tr>@foreach (var c in tabella.Colonne) { <th>@c</th> }</tr></thead>
+                        <tbody>
+                            @foreach (var riga in tabella.Righe.Take(Mostrate))
+                            {
+                                <tr>@foreach (var v in riga) { <td>@v</td> }</tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        }
+    }
+</div>
+
+@code {
+    [SupplyParameterFromQuery(Name = "azienda")] public int? Azienda { get; set; }
+    [SupplyParameterFromQuery(Name = "annata")] public int? Annata { get; set; }
+    [SupplyParameterFromQuery(Name = "n")] public int? N { get; set; }
+    [CascadingParameter] private Task<AuthenticationState>? StatoAccesso { get; set; }
+
+    /// <summary>Righe di ogni tabella mostrate nella pagina (tutte nell'Excel).</summary>
+    private const int Mostrate = 100;
+
+    private bool _pronto;
+    private bool _interno;
+    private string? _errore;
+    private string? _nomeAzienda;
+    private DatiDietroSlide? _slide;
+    private (int?, int, int?)? _caricati;
+
+    private static int AnnoCorrente => DateTime.Today.Year;
+    private int AnnataScelta => Annata is { } a && a <= AnnoCorrente && a >= 2000 ? a : AnnoCorrente;
+
+    private string Anteprima(int azienda, int numero) =>
+        $"/report-fine-stagione-2/{azienda}/{AnnataScelta}/{Uri.EscapeDataString(ReportFineStagione2.NomePagina(AnnataScelta))}?slide={numero}";
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (StatoAccesso is not null && (await StatoAccesso).User is { Identity.IsAuthenticated: true } utente
+            && UtentePortale.IdUtente(utente) is { } id)
+        {
+            try
+            {
+                _interno = (await PortaleApi.GetEsperienzaAsync(id)).Dati?.Esperienza == TipiEsperienza.Interno;
+            }
+            catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+            {
+                Logger.LogWarning("Dati della slide: esperienza dell'utente {Utente} non letta ({Messaggio})", id, ex.Message);
+            }
+        }
+        // Solo in Development (prove senza login), come le altre pagine riservate.
+        else if (Ambiente.IsDevelopment() && Configurazione["Reportistica:AutoreDiProva"] is { Length: > 0 })
+        {
+            _interno = true;
+        }
+        _pronto = true;
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (!_pronto || !_interno || _caricati == (Azienda, AnnataScelta, N))
+            return;
+        _caricati = (Azienda, AnnataScelta, N);
+        _errore = null;
+        _slide = null;
+        if (Azienda is not { } az || N is not (>= 1 and <= 83) || CatalogoSlide2.Voci.All(v => v.Numero != N))
+        {
+            _errore = "Slide non trovata: aprila dalla pagina Prepara.";
+            return;
+        }
+        try
+        {
+            _slide = await DatiSlideAsync(az, AnnataScelta, N.Value);
+            _nomeAzienda = (await AziendeApiClient.GetAziendeAsync()).FirstOrDefault(a => a.Id == az)?.Nome;
+            if (_slide is null)
+                _errore = "Azienda non disponibile.";
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            Logger.LogWarning("Dati della slide {Slide} dell'azienda {Azienda} non letti ({Messaggio})", N, az, ex.Message);
+            _errore = "I dati dell'azienda non sono disponibili ora. Riprova fra poco.";
+        }
+    }
+
+    private async Task<DatiDietroSlide?> DatiSlideAsync(int azienda, int annata, int numero) =>
+        await DatiSlide2.CaricaAsync(azienda, annata, numero, VignetiApiClient, AziendeApiClient, Reportistica, Logger, CancellationToken.None);
+}

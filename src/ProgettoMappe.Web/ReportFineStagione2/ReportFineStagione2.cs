@@ -122,27 +122,40 @@ public static class ReportFineStagione2
         ProgettoMappe.Web.Services.VignetiApiClient api, ProgettoMappe.Web.Services.AziendeApiClient aziende,
         ProgettoMappe.Web.Services.ReportisticaApiClient reportistica, ILogger logger, CancellationToken ct)
     {
+        if (await CaricaAsync(azienda, annata, api, aziende, reportistica, logger, ct) is not { } c)
+            return null;
+        IEnumerable<int>? scelte = string.IsNullOrWhiteSpace(slide) ? null
+            : slide.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Select(s => int.TryParse(s, out var n) ? n : 0).Where(n => n is >= 1 and <= 83).ToList();
+        var adesso = DateTimeOffset.UtcNow;
+        var html = Crea(c.Dati, scelte, "", adesso, null, c.Impostazioni, c.Censimenti, c.Difesa);
+        // Le foto del consulente (tappa B2) al loro posto, dentro la pagina; i tasti per cambiarle solo per chi può salvare.
+        html = FotoReport2.Applica(html, await FotoReport2.LeggiAsync(reportistica, azienda, annata, ct));
+        var correzioni = await CorrezioniTesti.LeggiAsync(reportistica, azienda, annata, ct) ?? new Dictionary<string, string>();
+        html = CorrezioniTesti.Inserisci(html, CorrezioniTesti.Script(salva ? $"/report-fine-stagione-2/{azienda}/{annata}/correzioni" : null, correzioni)
+            + (salva ? FotoReport2.Script($"/report-fine-stagione-2/{azienda}/{annata}/foto") : ""));
+        return (html, NomeFile(c.Dati.Azienda, annata, adesso));
+    }
+
+    /// <summary>Tutto quello che il report legge dall'Api per un'azienda e un'annata.</summary>
+    public sealed record DatiCaricati(DatiFineStagione Dati, ImpostazioniReport2 Impostazioni, IReadOnlyList<CensimentoEsca>? Censimenti,
+        DifesaReportFineStagioneDto? Difesa);
+
+    /// <summary>I dati del report (stessi per la pagina, il PDF e la scheda «dati dietro la slide»); null se l'azienda non c'è.</summary>
+    public static async Task<DatiCaricati?> CaricaAsync(int azienda, int annata, ProgettoMappe.Web.Services.VignetiApiClient api,
+        ProgettoMappe.Web.Services.AziendeApiClient aziende, ProgettoMappe.Web.Services.ReportisticaApiClient reportistica, ILogger logger,
+        CancellationToken ct)
+    {
         if ((await aziende.GetAziendeAsync(ct)).FirstOrDefault(a => a.Id == azienda) is not { } scelta)
             return null;
         var meteo = await api.GetMeteoReportFineStagioneAsync(azienda, ct);
         var campo = await api.GetCampoReportFineStagioneAsync(azienda, ct);
         // L'indice con le correzioni a mano del consulente (task #501, «Analisi e controllo dell'indice»).
         var indice = await api.GetIndiceBigotCorrettoAsync(azienda, ct);
-        var dati = new DatiFineStagione(scelta.Nome, annata, meteo, campo, indice);
-        IEnumerable<int>? scelte = string.IsNullOrWhiteSpace(slide) ? null
-            : slide.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-                .Select(s => int.TryParse(s, out var n) ? n : 0).Where(n => n is >= 1 and <= 83).ToList();
-        var adesso = DateTimeOffset.UtcNow;
         var impostazioni = await ImpostazioniAsync(reportistica, azienda, annata, logger, ct);
         var censimenti = await CensimentiEsca.LeggiAsync(api, azienda, annata, ct);
         var difesa = await api.GetDifesaReportFineStagioneAsync(azienda, ct);
-        var html = Crea(dati, scelte, "", adesso, null, impostazioni, censimenti, difesa);
-        // Le foto del consulente (tappa B2) al loro posto, dentro la pagina; i tasti per cambiarle solo per chi può salvare.
-        html = FotoReport2.Applica(html, await FotoReport2.LeggiAsync(reportistica, azienda, annata, ct));
-        var correzioni = await CorrezioniTesti.LeggiAsync(reportistica, azienda, annata, ct) ?? new Dictionary<string, string>();
-        html = CorrezioniTesti.Inserisci(html, CorrezioniTesti.Script(salva ? $"/report-fine-stagione-2/{azienda}/{annata}/correzioni" : null, correzioni)
-            + (salva ? FotoReport2.Script($"/report-fine-stagione-2/{azienda}/{annata}/foto") : ""));
-        return (html, NomeFile(scelta.Nome, annata, adesso));
+        return new DatiCaricati(new DatiFineStagione(scelta.Nome, annata, meteo, campo, indice), impostazioni, censimenti, difesa);
     }
 
     /// <summary>

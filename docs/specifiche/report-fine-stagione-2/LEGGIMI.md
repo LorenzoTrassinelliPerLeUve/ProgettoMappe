@@ -60,6 +60,16 @@ skill report-fine-stagione, versione 03/12/2026). Richiesta e tappe: `~/progetti
   è nostra, e senza i namespace utente (contenitori, AppArmor di Ubuntu) Chrome non parte. Nel recinto Chromium non si può lanciare:
   la prova vera è in anteprima. Rilascio di infrastruttura (immagine più grande), solo con il ✅.
 
+## Dati dietro la slide (richiesta del proprietario, 16/12)
+- In Prepara il titolo di ogni slide apre `/report-fine-stagione-2/slide?azienda=&annata=&n=` (**solo interni Perleuve**): anteprima
+  della slide com'è nel report (il report con `slide=N` in una cornice), cosa c'è (automatica con o senza dati, testo fisso, del
+  consulente ancora d'esempio o corretta, foto messe) e sotto **tutte le righe di dati** che Mappe legge per quella slide, come
+  arrivano dall'Api, con il nome del vigneto e del tipo di rilievo accanto agli Id (`DatiSlide2`: per il clima anche annate, mesi e
+  giorni calcolati). Nella pagina le prime 100 righe per tabella; tutte in Excel da `/report-fine-stagione-2/{azienda}/{annata}/slide/{n}/excel`
+  (un foglio per tabella con la fonte in cima, numeri come numeri). Test `DatiDietroLaSlide_*`.
+- Slide 11 (bolle): grafico su due terzi con il testo di fianco, come il modello; a tutta larghezza l'asse finiva sulla fonte
+  (PDF di produzione, Mirafiore 2026, 16/12).
+
 ## Indirizzi (Web)
 - `/report-fine-stagione-2/report?azienda=ID&annata=AAAA` rimanda a `/report-fine-stagione-2/ID/AAAA/Report fine stagione AAAA.html`,
   il report vero; `&slide=1,5,8,10` sceglie le slide; `&scarica=true` scarica il file «AAAAMMGG - Azienda - Report fine stagione

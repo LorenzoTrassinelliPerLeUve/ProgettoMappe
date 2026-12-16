@@ -143,6 +143,8 @@
         <section class="riquadro-report">
             <h2>Le slide del @AnnataScelta</h2>
             <label class="casella"><input type="checkbox" @bind="_perTutteLeAnnate" /> Le scelte valgono per tutte le annate dell'azienda</label>
+            <p class="nota">Tocca il titolo di una slide per vederla com'è nel report e, sotto, tutti i dati che ci stanno dietro (anche in Excel).
+                Solo per Perleuve.</p>
             <table class="tabella-report">
                 <thead><tr><th>N</th><th>Slide</th><th>B/O</th><th>Dati</th><th>Nel report</th><th></th></tr></thead>
                 <tbody>
@@ -152,7 +154,8 @@
                         var scelta = imp.Slide.TryGetValue(v.Numero, out var s) ? (bool?)s : null;
                         <tr class="@(dentro ? "" : "spenta")">
                             <td>@v.Numero</td>
-                            <td>@v.Titolo</td>
+                            <td><a href="@($"/report-fine-stagione-2/slide?azienda={Azienda}&annata={AnnataScelta}&n={v.Numero}")" target="_blank"
+                                   title="Anteprima della slide e dati che ci stanno dietro">@v.Titolo</a></td>
                             <td>@(v.Base ? "B" : "O")</td>
                             <td>@Fonte(v)</td>
                             <td>@(dentro ? "sì" : "no")@(scelta is null ? " (proposta)" : "")</td>

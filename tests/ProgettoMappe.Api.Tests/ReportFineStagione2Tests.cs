@@ -94,8 +94,9 @@ public class ReportFineStagione2Tests
         {
             var registro = new RegistroPdf();
             var convertitore = new ProgettoMappe.Web.Report.ConvertitorePdf("", cartella, TimeSpan.FromSeconds(40), registro, chromium: comando);
-            var slide = new[] { 1, 5, 8, 81 };
-            var html = ReportFineStagione2.Crea(new DatiFineStagione("Prova", 2026, null, null, null), slide, "", Adesso, null);
+            // Con il meteo d'esempio anche le slide del clima (la 11 a bolle aveva l'asse sulla fonte, 16/12).
+            var slide = new[] { 1, 5, 8, 9, 10, 11, 12, 81 };
+            var html = ReportFineStagione2.Crea(new DatiFineStagione("Prova", 2026, Meteo(2010, 2026), null, null), slide, "", Adesso, null);
             html = CorrezioniTesti.Inserisci(html, CorrezioniTesti.Script(null, new Dictionary<string, string>()));
 
             var pdf = await convertitore.DaHtmlAsync(new ProgettoMappe.Web.Report.PaginaHtml(html, ModelloKit.FileAccanto()));
@@ -656,6 +657,46 @@ public class ReportFineStagione2Tests
     [Fact]
     public void NomeFile_RegolaPerleuve() =>
         Assert.Equal("20261203 - Cantina Prova - Report fine stagione 2026.html", ReportFineStagione2.NomeFile("Cantina/Prova", 2026, Adesso));
+
+    [Fact]
+    public void DatiDietroLaSlide_TabelleStatoEExcel()
+    {
+        var caricati = new ReportFineStagione2.DatiCaricati(new DatiFineStagione("Prova", 2026, Meteo(2010, 2026), Campo(), null),
+            ImpostazioniReport2.Predefinite, null, Difesa());
+        var conDati = ReportFineStagione2.Automatiche(caricati.Dati, caricati.Impostazioni, null, caricati.Difesa).Keys.ToHashSet();
+        var nessuna = new Dictionary<string, string>();
+
+        // Clima: annate e giorni calcolati, poi il meteo grezzo per vigneto con il nome del vigneto accanto all'Id.
+        var clima = DatiSlide2.Di(11, caricati, conDati, nessuna, []);
+        Assert.StartsWith("Automatica: Mappe la riempie", clima.Stato);
+        var grezzo = Assert.Single(clima.Tabelle, t => t.Titolo.StartsWith("Meteo giornaliero", StringComparison.Ordinal));
+        Assert.Equal(["IdVigneto", "Vigneto", "Data", "Previsione", "Precipitazione", "TemperaturaMin", "TemperaturaMed", "TemperaturaMax"], grezzo.Colonne);
+        Assert.Equal(["1", "Vigneto 1", "01/03/2010", "no", "1", "21", "25", "36"], grezzo.Righe[0]);
+        Assert.Contains(clima.Tabelle, t => t.Titolo.StartsWith("Annate calcolate", StringComparison.Ordinal) && t.Righe.Count == 17);
+
+        // Rilievi del 2026: solo l'annata, con il nome del vigneto.
+        var rilievi = DatiSlide2.Di(8, caricati, conDati, nessuna, []);
+        Assert.Equal(3, Assert.Single(rilievi.Tabelle, t => t.Titolo.Contains("in dettaglio", StringComparison.Ordinal)).Righe.Count);
+
+        // Slide del consulente: niente dati di Mappe, ancora l'esempio; con una correzione salvata lo dice.
+        var consulente = DatiSlide2.Di(77, caricati, conDati, nessuna, []);
+        Assert.Empty(consulente.Tabelle);
+        Assert.Contains("ancora il testo d'esempio", consulente.Stato);
+        Assert.Contains("con le sue correzioni", DatiSlide2.Di(77, caricati, conDati, new Dictionary<string, string> { ["77"] = "{}" }, []).Stato);
+
+        // Excel: un foglio di presentazione e uno per tabella, i numeri come numeri.
+        using var libro = new ClosedXML.Excel.XLWorkbook(new MemoryStream(DatiSlide2.Excel(clima, "Prova", 2026)));
+        Assert.Equal(clima.Tabelle.Count + 1, libro.Worksheets.Count);
+        var foglio = libro.Worksheets.First(f => f.Cell(1, 1).GetString().StartsWith("Meteo giornaliero", StringComparison.Ordinal));
+        Assert.Equal(21d, foglio.Cell(5, 6).GetDouble());
+        Assert.Equal("01/03/2010", foglio.Cell(5, 3).GetString());
+    }
+
+    [Theory]
+    [InlineData(2.5, "2,5")]
+    [InlineData(true, "sì")]
+    [InlineData(null, "")]
+    public void DatiDietroLaSlide_TestoAllItaliana(object? valore, string atteso) => Assert.Equal(atteso, DatiSlide2.Testo(valore));
 
     private static MeteoReportFineStagioneDto Meteo(int da, int a)
     {

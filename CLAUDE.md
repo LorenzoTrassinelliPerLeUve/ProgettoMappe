@@ -252,7 +252,8 @@ di Chrome for Testing a versione fissa perché su Ubuntu `chromium` è uno snap;
 consulente (B2, `FotoReport2`): tasti nel modo E, tabella `foto` della reportistica (`PUT …/foto`, tipo dai primi byte), messe nella
 pagina come `data:` al posto «{slide}.{i}» / «{slide}.sfondo». Pubblicazione (B3): la pagina congelata (`ReportFineStagione2.PaginaAsync`)
 è il contenuto della pubblicazione `rfs2`, senza PowerPoint (`ReportisticaController.SoloPagina`), servita a `…/pubblicato/{pagina}`
-e `…/pubblicato/pdf`; chi è in consulenza vede solo quella.
+e `…/pubblicato/pdf`; chi è in consulenza vede solo quella. Dati dietro la slide (16/12, solo interni): in Prepara il titolo apre
+`/report-fine-stagione-2/slide?azienda=&annata=&n=` (anteprima + righe grezze per slide da `DatiSlide2`, Excel `…/slide/{n}/excel`).
 Test `ReportFineStagione2Tests`; prova contro i report di Marco in `prova-esempi.md` (i report d'esempio sono dati dei clienti:
 **mai** copiarli nel repo; `ReportFineStagione2EsempiTests` li legge dove sono, con `MAPPE_RFS_SNAPSHOT`).
 

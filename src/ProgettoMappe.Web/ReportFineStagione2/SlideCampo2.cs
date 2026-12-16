@@ -56,35 +56,58 @@ public static partial class SlideAutomatiche2
             dati, fonte);
     }
 
-    /// <summary>Slide 23: % di vigneti a vigoria bassa o molto bassa per anno. Null con meno di due anni.</summary>
+    /// <summary>I colori delle 8 classi di vigoria della mappa di Mappe (<c>Tematismi:Vigoria</c> del Web), dalla più bassa.</summary>
+    private static readonly string[] ColoriVigoria = ["#b35806", "#e08214", "#fdb863", "#fee0b6", "#d8daeb", "#b2abd2", "#8073ac", "#542788"];
+
+    /// <summary>
+    /// Slide 23: per ogni anno una colonna impilata con la quota di vigneti in ognuna delle 8 classi di vigoria (task #513: prima
+    /// mostrava solo la quota di bassa e molto bassa, Giovanni la vuole per classi e anni). Null con meno di due anni.
+    /// </summary>
     public static SlidePronta? VigoriaAnni(CampoReportFineStagioneDto? campo, int annata)
     {
         if (campo is null)
             return null;
         var perAnno = CalcoloVigoriaReport.PerVignetoEAnno(campo.Vigoria).Where(p => p.Key.Anno <= annata)
             .GroupBy(p => p.Key.Anno).OrderBy(g => g.Key)
-            .Select(g => (Anno: g.Key, Vigneti: g.Count(), Bassi: g.Count(p => CalcoloVigoriaReport.Classe(p.Value) is { } c && Bassa.Contains(c))))
-            .ToList();
+            .Select(g =>
+            {
+                var classi = g.Select(p => CalcoloVigoriaReport.Classe(p.Value)).OfType<string>().ToList();
+                return (Anno: g.Key, Vigneti: classi.Count, Conteggi: ClassiVigoria.Select(c => classi.Count(x => x == c.Chiave)).ToArray());
+            })
+            .Where(p => p.Vigneti > 0).ToList();
         if (perAnno.Count < 2 || perAnno[^1].Anno != annata)
             return null;
         var dati = new Dictionary<string, object>
         {
-            ["vigoriaBassaAnni"] = new
+            ["vigoriaClassiAnni"] = new
             {
-                tipo = "barre", unita = "Vigneti (%)", w = 820, h = 380, suffisso = "%", decimali = 0, larghezzaBarra = 60,
-                categorie = perAnno.Select(p => Anno(p.Anno)).ToArray(),
-                serie = new[] { new { nome = "Vigneti a vigoria bassa", valori = perAnno.Select(p => R(100.0 * p.Bassi / p.Vigneti, 1)).ToArray() } },
-                sottoCategorie = perAnno.Select(p => $"{p.Vigneti} vigneti").ToArray(),
-                evidenzia = Anno(annata),
+                tipo = "barreImpilate", unita = "Vigneti (%)", w = 1300, h = 560, suffisso = "%", decimali = 0, max = 100, passo = 25,
+                larghezzaBarra = 70,
+                categorie = perAnno.Select(p => $"{Anno(p.Anno)}|{p.Vigneti} vign.").ToArray(),
+                componenti = ClassiVigoria.Select((c, i) => new { nome = c.Nome, colore = ColoriVigoria[i] }).ToArray(),
+                valori = perAnno.Select(p => Percentuali(p.Conteggi)).ToArray(),
             },
         };
         var corpo = "  <div class=\"sezione\">Osservare · la vigoria</div>\n" + $"  <h1>Vigoria dal {perAnno[0].Anno} al {annata}</h1>\n" +
             "  <div class=\"corpo\" style=\"gap:40px;margin-top:16px\">\n" +
-            "    <div class=\"grafico\" style=\"flex:1\"><h3>Vigneti a vigoria bassa o molto bassa, % dei vigneti valutati</h3><div class=\"g\" data-grafico=\"vigoriaBassaAnni\"></div></div>\n  </div>";
-        var fonte = $"{FonteVigoria}, {perAnno[0].Anno}-{annata}. Elaborazione Perleuve con Mappe";
+            "    <div class=\"grafico\" style=\"flex:1\"><h3>Vigneti per classe di vigoria, % dei vigneti valutati ogni anno</h3><div class=\"g\" data-grafico=\"vigoriaClassiAnni\"></div></div>\n  </div>";
+        var fonte = $"{FonteVigoria}, {perAnno[0].Anno}-{annata}; classi del report di fine stagione. Elaborazione Perleuve con Mappe";
         return new(23, Sezione(23, "slide", corpo, fonte,
-            "La quota di vigneti deboli anno per anno. Sotto ogni anno il numero di vigneti valutati: se cambia molto, gli anni non sono del tutto confrontabili. Il consulente lega l'andamento alle scelte di concimazione e gestione del suolo."),
+            "Ogni colonna è un anno: le fasce sono le classi di vigoria, dal basso (molto bassa) all'alto (eccessiva), in % dei vigneti valutati quell'anno. Sotto ogni anno il numero di vigneti valutati: se cambia molto, gli anni non sono del tutto confrontabili. Il consulente lega l'andamento alle scelte di concimazione e gestione del suolo."),
             dati, fonte);
+    }
+
+    /// <summary>Percentuali intere che sommano a 100 (resti più grandi), così la colonna impilata non dice 99% o 101%.</summary>
+    public static int[] Percentuali(int[] conteggi)
+    {
+        var totale = conteggi.Sum();
+        if (totale == 0)
+            return new int[conteggi.Length];
+        var esatte = conteggi.Select(c => 100.0 * c / totale).ToArray();
+        var intere = esatte.Select(e => (int)Math.Floor(e)).ToArray();
+        foreach (var i in Enumerable.Range(0, esatte.Length).OrderByDescending(i => esatte[i] - intere[i]).Take(100 - intere.Sum()))
+            intere[i]++;
+        return intere;
     }
 
     /// <summary>

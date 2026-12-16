@@ -192,6 +192,20 @@ public class ReportFineStagione2Tests
     }
 
     [Fact]
+    public void Clima_Slide12AlMassimo15AnnateEMedieChiare()
+    {
+        // Task #513: con lo storico lungo gli anni dell'asse erano illeggibili; le etichette dicono di quali temperature è la media.
+        var clima = SlideAutomatiche2.LeggiClima(Meteo(2000, 2026), 2026)!;
+        var s12 = SlideAutomatiche2.GradiGiorno(clima);
+        var gradi = Json(s12.Dati["gradiGiorno"]);
+        Assert.Contains("\"categorie\":[\"2012\",", gradi);
+        Assert.Contains("media delle annate 2000-2025", gradi);
+        Assert.Contains("Media delle temperature massime giornaliere", s12.Html);
+        Assert.Contains("Media delle T medie giornaliere", Json(SlideAutomatiche2.AnnateABolle(clima).Dati["bolleAnnate"]));
+        Assert.Contains("media delle temperature massime di agosto", SlideAutomatiche2.AnnataInNumeri(clima).Html);
+    }
+
+    [Fact]
     public void Clima_AnnataIncompletaFuoriDaiConfronti()
     {
         var meteo = Meteo(2018, 2026);
@@ -409,7 +423,11 @@ public class ReportFineStagione2Tests
         Assert.Contains("vigneti a vigoria bassa o molto bassa", vigoria.Html);
         // 2,0 = molto bassa (≥ 1, < 2,3), 5,0 = media (≥ 4,9): classi di Qlik.
         Assert.Contains("\"valori\":[1,0,0,1,0,0,0,0]", Json(vigoria.Dati["vigoriaClassi"]));
-        Assert.Contains("\"valori\":[0,50]", Json(SlideAutomatiche2.VigoriaAnni(campo, 2026)!.Dati["vigoriaBassaAnni"]));
+        // Slide 23 (task #513): colonna impilata per classi e anni, in % dei vigneti valutati quell'anno.
+        var anni = Json(SlideAutomatiche2.VigoriaAnni(campo, 2026)!.Dati["vigoriaClassiAnni"]);
+        Assert.Contains("\"tipo\":\"barreImpilate\"", anni);
+        Assert.Contains("\"valori\":[[0,0,0,100,0,0,0,0],[50,0,0,50,0,0,0,0]]", anni);
+        Assert.Equal([34, 33, 33], SlideAutomatiche2.Percentuali([1, 1, 1]));
         var sfe = SlideAutomatiche2.EquilibrioSfe(campo, 2026)!;
         Assert.Contains("<div class=\"n\">1</div><div class=\"l\">vigneti con troppa uva", sfe.Html);
         var idrico = Json(SlideAutomatiche2.StatoIdrico(campo, 2026)!.Dati["statoIdricoVigneti"]);

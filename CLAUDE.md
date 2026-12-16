@@ -254,6 +254,10 @@ pagina come `data:` al posto «{slide}.{i}» / «{slide}.sfondo». Pubblicazione
 è il contenuto della pubblicazione `rfs2`, senza PowerPoint (`ReportisticaController.SoloPagina`), servita a `…/pubblicato/{pagina}`
 e `…/pubblicato/pdf`; chi è in consulenza vede solo quella. Dati dietro la slide (16/12, solo interni): in Prepara il titolo apre
 `/report-fine-stagione-2/slide?azienda=&annata=&n=` (anteprima + righe grezze per slide da `DatiSlide2`, Excel `…/slide/{n}/excel`).
+Correzioni di Giovanni (task #513, proposta del resto in `docs/specifiche/linee-guida-giovanni-2026-12-16/PROPOSTA.md`): slide 23 =
+colonne impilate per classi di vigoria e anni (colori di `Tematismi:Vigoria`), etichette delle medie esplicite («media delle temperature
+medie/massime»), gradi giorno della 12 sulle ultime `MassimoAnnateColonne` (15) annate, `AdattaTesti` (script in più: corpo che non ci sta
+rimpicciolito fino al 70%). Bozza statica con dati inventati in `wwwroot/bozze/linee-guida-giovanni/`.
 Test `ReportFineStagione2Tests`; prova contro i report di Marco in `prova-esempi.md` (i report d'esempio sono dati dei clienti:
 **mai** copiarli nel repo; `ReportFineStagione2EsempiTests` li legge dove sono, con `MAPPE_RFS_SNAPSHOT`).
 

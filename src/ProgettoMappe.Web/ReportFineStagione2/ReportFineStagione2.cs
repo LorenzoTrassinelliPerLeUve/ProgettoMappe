@@ -133,7 +133,7 @@ public static class ReportFineStagione2
         html = FotoReport2.Applica(html, await FotoReport2.LeggiAsync(reportistica, azienda, annata, ct));
         var correzioni = await CorrezioniTesti.LeggiAsync(reportistica, azienda, annata, ct) ?? new Dictionary<string, string>();
         html = CorrezioniTesti.Inserisci(html, CorrezioniTesti.Script(salva ? $"/report-fine-stagione-2/{azienda}/{annata}/correzioni" : null, correzioni)
-            + (salva ? FotoReport2.Script($"/report-fine-stagione-2/{azienda}/{annata}/foto") : ""));
+            + (salva ? FotoReport2.Script($"/report-fine-stagione-2/{azienda}/{annata}/foto") : "") + AdattaTesti.Script);
         return (html, NomeFile(c.Dati.Azienda, annata, adesso));
     }
 

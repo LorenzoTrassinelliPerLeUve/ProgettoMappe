@@ -225,17 +225,17 @@ public static partial class SlideAutomatiche2
         var agosti = c.Precedenti.Select(x => x.TMaxAgosto).OfType<double>().ToList();
         var kpi = new List<string>
         {
-            Kpi(N(a.GradiGiorno), "", "gradi giorno (base 10&nbsp;°C)", $"media {N(M(x => x.GradiGiorno))}" + Posizione(c.Tutte, x => x.GradiGiorno, a, "il più alto", "il più basso")),
+            Kpi(N(a.GradiGiorno), "", "gradi giorno (base 10&nbsp;°C, sulle temperature medie giornaliere)", $"media {N(M(x => x.GradiGiorno))}" + Posizione(c.Tutte, x => x.GradiGiorno, a, "il più alto", "il più basso")),
             Kpi(N(a.Giorni35LugAgo), "", "giornate con massima di almeno 35&nbsp;°C in luglio e agosto", $"media {N(M(x => x.Giorni35LugAgo))}" + Posizione(c.Tutte, x => x.Giorni35LugAgo, a, "il valore più alto", "il valore più basso")),
             Kpi(N(a.Notti20LugAgo), "", "notti con minima di almeno 20&nbsp;°C in luglio e agosto", $"media {N(M(x => x.Notti20LugAgo))}" + Posizione(c.Tutte, x => x.Notti20LugAgo, a, "il valore più alto", "il valore più basso")),
             a.TMaxAgosto is { } ago
-                ? Kpi(N(ago, 1), "°C", "massima media di agosto", agosti.Count > 0 ? $"media {N(agosti.Average(), 1)}&nbsp;°C" : "")
-                : Kpi("n.d.", "", "massima media di agosto", "agosto senza dati"),
+                ? Kpi(N(ago, 1), "°C", "media delle temperature massime di agosto", agosti.Count > 0 ? $"media {N(agosti.Average(), 1)}&nbsp;°C" : "")
+                : Kpi("n.d.", "", "media delle temperature massime di agosto", "agosto senza dati"),
             Kpi(N(a.Pioggia), "mm", $"di pioggia {c.PeriodoTesto}", $"media {N(M(x => x.Pioggia))} mm" + Posizione(c.Tutte, x => x.Pioggia, a, "la più alta", "la più bassa")),
             Kpi(N(a.PioggiaLugAgo), "mm", "di pioggia in luglio e agosto", $"media {N(M(x => x.PioggiaLugAgo))} mm"),
         };
         var corpo = "  <div class=\"sezione\">Osservare · il clima</div>\n" + $"  <h1>L'annata {c.Annata} in numeri</h1>\n" +
-            $"  <p class=\"sotto\">{(c.NomeStazione is { Length: > 0 } st ? $"Stazione {H(st)}" : "Meteo dei vigneti dell'azienda")}, {c.PeriodoTesto}: il {c.Annata} contro la media {c.Serie}.</p>\n" +
+            $"  <p class=\"sotto\">{(c.NomeStazione is { Length: > 0 } st ? $"Stazione {H(st)}" : "Meteo dei vigneti dell'azienda")}, {c.PeriodoTesto}: il {c.Annata} contro la media delle annate {c.Serie}.</p>\n" +
             "  <div class=\"corpo\" style=\"margin-top:24px\">\n    <div class=\"kpi-griglia\" style=\"grid-template-columns:repeat(3,1fr)\">\n" +
             string.Join("\n", kpi) + "\n    </div>\n  </div>";
         return new(10, Sezione(10, "slide", corpo, c.Fonte,
@@ -255,7 +255,7 @@ public static partial class SlideAutomatiche2
             {
                 tipo = "bolle", w = 1000, h = 540, evidenzia = c.Annata.ToString(CultureInfo.InvariantCulture), medie = true,
                 x = new { unita = $"Pioggia {c.PeriodoTesto} (mm)", min = 0, max = Math.Ceiling(maxX / 50) * 50 + 50, passo = 50 },
-                y = new { unita = "Temperatura media (°C)", min = Math.Floor(minY * 2) / 2 - 0.5, max = Math.Ceiling(maxY * 2) / 2 + 0.5, passo = 1 },
+                y = new { unita = "Media delle T medie giornaliere (°C)", min = Math.Floor(minY * 2) / 2 - 0.5, max = Math.Ceiling(maxY * 2) / 2 + 0.5, passo = 1 },
                 punti = c.Tutte.Select(a => new { nome = a.Anno.ToString(CultureInfo.InvariantCulture), x = R(a.Pioggia), y = R(a.TMedia, 2), r = a.Giorni30 }).ToArray(),
             },
         };
@@ -267,9 +267,9 @@ public static partial class SlideAutomatiche2
             "  <div class=\"corpo\" style=\"gap:36px;margin-top:18px\">\n" +
             "    <div class=\"grafico\" style=\"flex:2.3\"><div class=\"g\" data-grafico=\"bolleAnnate\"></div></div>\n" +
             "    <div style=\"flex:1;align-self:center;display:flex;flex-direction:column;gap:20px\">\n" +
-            $"      <p>Il {c.Annata}: temperatura media di <b>{N(a.TMedia, 1)}&nbsp;°C</b> contro {N(M(x => x.TMedia), 1)} e <b>{N(a.Giorni30)} giorni</b> con massima di almeno 30&nbsp;°C contro {N(M(x => x.Giorni30))}.</p>\n" +
+            $"      <p>Il {c.Annata}: media delle temperature medie giornaliere di <b>{N(a.TMedia, 1)}&nbsp;°C</b> contro {N(M(x => x.TMedia), 1)} e <b>{N(a.Giorni30)} giorni</b> con massima di almeno 30&nbsp;°C contro {N(M(x => x.Giorni30))}.</p>\n" +
             $"      <p>Pioggia {c.PeriodoTesto}: <b>{N(a.Pioggia)} mm</b> contro {N(M(x => x.Pioggia))}.</p>\n" +
-            $"      <p class=\"minore\">Ogni bolla è un'annata. Dimensione della bolla: giorni con massima di almeno 30&nbsp;°C. Linee tratteggiate: medie {c.Serie}.</p>\n" +
+            $"      <p class=\"minore\">Ogni bolla è un'annata. In verticale la media delle temperature medie giornaliere del periodo (non delle massime). Dimensione della bolla: giorni con massima di almeno 30&nbsp;°C. Linee tratteggiate: medie delle annate {c.Serie}.</p>\n" +
             "    </div>\n  </div>";
         return new(11, Sezione(11, "slide", corpo, c.Fonte,
             "Ogni punto è un'annata: a destra le più piovose, in alto le più calde, più grande se ha avuto più giornate sopra 30 °C. Le linee tratteggiate sono le medie delle annate precedenti. Le etichette che si sovrappongono si spostano con DATI.bolleAnnate.posizioni."),
@@ -289,39 +289,46 @@ public static partial class SlideAutomatiche2
     private static object?[] MesiAnnata(Clima c, IEnumerable<int> mesi, Func<MeseClima, double?> f, int decimali) =>
         mesi.Select(m => c.Mesi.FirstOrDefault(x => x.Anno == c.Annata && x.Mese == m) is { } x && f(x) is { } v ? (object)R(v, decimali) : null).ToArray();
 
-    /// <summary>Slide 12: gradi giorno per annata (media tratteggiata) e massima media mensile contro la media.</summary>
+    /// <summary>
+    /// Quante annate al massimo nelle colonne dei gradi giorno: con di più (storico dal 1984) colonne, valori e anni dell'asse
+    /// diventano illeggibili (Giovanni, 16/12). La media tratteggiata resta su tutte le annate precedenti.
+    /// </summary>
+    public const int MassimoAnnateColonne = 15;
+
+    /// <summary>Slide 12: gradi giorno per annata (media tratteggiata) e media delle massime mese per mese contro la media.</summary>
     public static SlidePronta GradiGiorno(Clima c)
     {
         int[] mesi = [3, 4, 5, 6, 7, 8];
         var media = R(c.Precedenti.Average(a => a.GradiGiorno));
+        var colonne = c.Tutte.TakeLast(MassimoAnnateColonne).ToList();
         var dati = new Dictionary<string, object>
         {
             ["gradiGiorno"] = new
             {
-                tipo = "barre", unita = "Gradi giorno (°C giorno)", w = 860, h = 480,
-                categorie = c.Tutte.Select(a => a.Anno.ToString(CultureInfo.InvariantCulture)).ToArray(),
-                serie = new[] { new { nome = "Gradi giorno", valori = c.Tutte.Select(a => R(a.GradiGiorno)).ToArray() } },
+                tipo = "barre", unita = "Gradi giorno (°C giorno)", w = 1000, h = 520,
+                categorie = colonne.Select(a => a.Anno.ToString(CultureInfo.InvariantCulture)).ToArray(),
+                serie = new[] { new { nome = "Gradi giorno", valori = colonne.Select(a => R(a.GradiGiorno)).ToArray() } },
                 evidenzia = c.Annata.ToString(CultureInfo.InvariantCulture), media,
-                legenda = new[] { new[] { c.Annata.ToString(CultureInfo.InvariantCulture), V }, new[] { c.Serie, G } },
-                notaLegenda = $"tratteggio: media {c.Serie}, {N(media)}",
+                legenda = new[] { new[] { c.Annata.ToString(CultureInfo.InvariantCulture), V }, new[] { "annate precedenti", G } },
+                notaLegenda = $"tratteggio: media delle annate {c.Serie}, {N(media)}",
             },
             ["tmaxMese"] = new
             {
-                tipo = "linee", unita = "Temperatura massima media (°C)", w = 640, h = 480,
+                tipo = "linee", unita = "Media delle T massime (°C)", w = 640, h = 480,
                 categorie = mesi.Select(m => Mesi[m - 1]).ToArray(),
                 serie = new object[]
                 {
-                    new { nome = $"media {c.Serie}", valori = MediaMesi(c, mesi, m => m.TMax, 1), colore = G, etichette = true, sotto = true },
+                    new { nome = $"media annate {c.Serie}", valori = MediaMesi(c, mesi, m => m.TMax, 1), colore = G, etichette = true, sotto = true },
                     new { nome = c.Annata.ToString(CultureInfo.InvariantCulture), valori = MesiAnnata(c, mesi, m => m.TMax, 1), colore = V, etichette = true },
                 },
             },
         };
         var corpo = "  <div class=\"sezione\">Osservare · il clima</div>\n  <h1>Gradi giorno e temperature massime</h1>\n" +
             "  <div class=\"corpo\" style=\"gap:44px;margin-top:22px\">\n" +
-            $"    <div class=\"grafico\" style=\"flex:1.35\"><h3>Gradi giorno {c.PeriodoTesto}, {c.Tutte[0].Anno}-{c.Annata}</h3><div class=\"g\" data-grafico=\"gradiGiorno\"></div></div>\n" +
-            "    <div class=\"grafico\" style=\"flex:1\"><h3>Massima media mensile</h3><div class=\"g\" data-grafico=\"tmaxMese\"></div></div>\n  </div>";
+            $"    <div class=\"grafico\" style=\"flex:1.35\"><h3>Gradi giorno {c.PeriodoTesto}, {colonne[0].Anno}-{c.Annata} (sulle temperature medie giornaliere)</h3><div class=\"g\" data-grafico=\"gradiGiorno\"></div></div>\n" +
+            "    <div class=\"grafico\" style=\"flex:1\"><h3>Media delle temperature massime giornaliere, mese per mese</h3><div class=\"g\" data-grafico=\"tmaxMese\"></div></div>\n  </div>";
         return new(12, Sezione(12, "slide", corpo, c.Fonte,
-            "Somma termica di ogni annata con la media tratteggiata (gradi giorno base 10 °C, stesso periodo per tutte le annate) e massime mese per mese contro la media delle annate precedenti complete."),
+            $"Somma termica di ogni annata con la media tratteggiata (gradi giorno base 10 °C sulle temperature medie giornaliere, stesso periodo per tutte le annate; colonne delle ultime {MassimoAnnateColonne} annate al massimo, media su tutte le annate precedenti complete) e, mese per mese, la media delle temperature massime giornaliere contro la media delle annate precedenti complete."),
             dati, c.Fonte);
     }
 
@@ -334,11 +341,11 @@ public static partial class SlideAutomatiche2
         {
             ["tmedMese"] = new
             {
-                tipo = "linee", unita = "Temperatura media (°C)", w = 700, h = 470,
+                tipo = "linee", unita = "Media delle T medie (°C)", w = 700, h = 470,
                 categorie = mesi.Select(m => Mesi[m - 1]).ToArray(),
                 serie = new object[]
                 {
-                    new { nome = $"media {c.Serie}", valori = MediaMesi(c, mesi, m => m.TMed, 1), colore = G, etichette = true, sotto = true },
+                    new { nome = $"media annate {c.Serie}", valori = MediaMesi(c, mesi, m => m.TMed, 1), colore = G, etichette = true, sotto = true },
                     new { nome = anno, valori = MesiAnnata(c, mesi, m => m.TMed, 1), colore = V, etichette = true },
                 },
             },
@@ -349,13 +356,13 @@ public static partial class SlideAutomatiche2
                 serie = new object[]
                 {
                     new { nome = anno, valori = MesiAnnata(c, mesi, m => m.Pioggia, 0), colore = V },
-                    new { nome = $"media {c.Serie}", valori = MediaMesi(c, mesi, m => m.Pioggia, 0), colore = G },
+                    new { nome = $"media annate {c.Serie}", valori = MediaMesi(c, mesi, m => m.Pioggia, 0), colore = G },
                 },
             },
         };
         var corpo = "  <div class=\"sezione\">Osservare · il clima</div>\n  <h1>Temperature e piogge mese per mese</h1>\n" +
             "  <div class=\"corpo\" style=\"gap:44px;margin-top:22px\">\n" +
-            "    <div class=\"grafico\" style=\"flex:1\"><h3>Temperatura media mensile</h3><div class=\"g\" data-grafico=\"tmedMese\"></div></div>\n" +
+            "    <div class=\"grafico\" style=\"flex:1\"><h3>Media delle temperature medie giornaliere, mese per mese</h3><div class=\"g\" data-grafico=\"tmedMese\"></div></div>\n" +
             "    <div class=\"grafico\" style=\"flex:1\"><h3>Pioggia mensile</h3><div class=\"g\" data-grafico=\"pioggiaMese\"></div></div>\n  </div>";
         return new(13, Sezione(13, "slide", corpo, c.Fonte,
             "La stagione mese per mese contro la media delle annate precedenti complete. È opzionale: si tiene se non ripete la slide 12."),

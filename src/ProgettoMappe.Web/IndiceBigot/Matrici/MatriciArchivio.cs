@@ -18,25 +18,29 @@ public static class MatriciArchivio
 
     /// <summary>Il dato da salvare per un documento della pagina (null = tolto); null se il documento non è valido.</summary>
     /// <remarks>
-    /// I sotto-vigneti hanno nella pagina id = −IdSubVigneto: nell'archivio il dato va sul vigneto (<paramref name="padreDi"/>) con
-    /// il parametro <c>matrice.s{IdSubVigneto}.…</c>.
+    /// I sotto-vigneti hanno nella pagina (versione 9 del prototipo) id = «IdVigneto-IdSubVigneto»: nell'archivio il dato va sul
+    /// vigneto, se il sotto-vigneto è suo (<paramref name="padreDi"/>), con il parametro <c>matrice.s{IdSubVigneto}.…</c>.
     /// </remarks>
     public static SalvaMatriceDto? DaDocumento(int azienda, int anno, string? raccolta, string? id, JsonObject? doc, string autore,
         Func<int, int?>? padreDi = null)
     {
         if (string.IsNullOrWhiteSpace(id))
             return null;
-        // Vigneto dell'archivio e prefisso del parametro per un id della pagina (negativo = sotto-vigneto).
-        (int Vigneto, string Prefisso)? Dove(int idPagina) =>
-            idPagina > 0 ? (idPagina, MatriciIndice.Prefisso)
-            : idPagina < 0 && padreDi?.Invoke(-idPagina) is { } padre ? (padre, $"{MatriciIndice.Prefisso}s{-idPagina}.")
-            : null;
+        // Vigneto dell'archivio e prefisso del parametro per un id della pagina («vigneto» o «vigneto-sottovigneto»).
+        (int Vigneto, string Prefisso)? Dove(string idPagina)
+        {
+            var p = idPagina.Split('-');
+            if (p.Length == 1)
+                return int.TryParse(p[0], out var v) && v > 0 ? (v, MatriciIndice.Prefisso) : null;
+            return p.Length == 2 && int.TryParse(p[0], out var vg) && int.TryParse(p[1], out var sv) && sv > 0 && padreDi?.Invoke(sv) == vg
+                ? (vg, $"{MatriciIndice.Prefisso}s{sv}.") : null;
+        }
         switch (raccolta)
         {
             case Correzioni:
             {
                 var parti = id.Split('_', 3);
-                if (parti.Length != 3 || !int.TryParse(parti[0], out var idPagina) || Dove(idPagina) is not var (vigneto, prefisso))
+                if (parti.Length != 3 || Dove(parti[0]) is not var (vigneto, prefisso))
                     return null;
                 var parametro = $"{prefisso}c.{parti[1]}.{parti[2]}";
                 if (doc is null)
@@ -44,20 +48,18 @@ public static class MatriciArchivio
                 var motivo = Taglia(Testo(doc["motivo"]), ArchivioDati.TestoMassimo);
                 var tipo = Testo(doc["tipo"]) == "ia" ? ArchivioDati.Ricostruito : ArchivioDati.Forzato;
                 var copia = Pulito(doc, "motivo", "quando");
-                copia["vid"] = idPagina;
                 copia["par"] = parti[1];
                 copia["col"] = parti[2];
                 return new(azienda, anno, vigneto, parametro, Numero(doc["valore"]), Testo(copia), tipo, motivo, autore);
             }
             case Righe:
             {
-                if (!int.TryParse(id, out var idPagina) || Dove(idPagina) is not var (vigneto, prefisso))
+                if (Dove(id) is not var (vigneto, prefisso))
                     return null;
                 var parametro = prefisso + "riga";
                 if (doc is null)
                     return new(azienda, anno, vigneto, parametro, null, null, ArchivioDati.Forzato, "", autore);
                 var copia = Pulito(doc, "quando");
-                copia["vid"] = idPagina;
                 return new(azienda, anno, vigneto, parametro, null, Testo(copia), ArchivioDati.Forzato, "", autore);
             }
             case Conferme:
@@ -91,7 +93,7 @@ public static class MatriciArchivio
             var idPagina = d.IdVigneto.ToString(System.Globalization.CultureInfo.InvariantCulture);
             if (resto.Length > 2 && resto[0] == 's' && resto.IndexOf('.') is var punto and > 1 && int.TryParse(resto[1..punto], out var idSub))
             {
-                idPagina = (-idSub).ToString(System.Globalization.CultureInfo.InvariantCulture);
+                idPagina = $"{d.IdVigneto}-{idSub}";
                 resto = resto[(punto + 1)..];
             }
             if (resto.StartsWith("c.", StringComparison.Ordinal))

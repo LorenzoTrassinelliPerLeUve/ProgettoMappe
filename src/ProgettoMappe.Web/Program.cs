@@ -425,7 +425,16 @@ app.MapGet("/indice-bigot/matrici", async (int azienda, int? anno, HttpContext c
         var meteo = await api.GetMeteoReportFineStagioneAsync(azienda, ct);
         var vendemmie = (await reportistica.GetVendemmieCaricateAsync(azienda, annata, ct))?.Vendemmie;
         var impostazioni = await ProgettoMappe.Web.ReportFineStagione2.ReportFineStagione2.ImpostazioniAsync(reportistica, azienda, annata, logger, ct);
-        var dati = ProgettoMappe.Web.IndiceBigot.Matrici.DatiMatrici.Crea(indice, annata, campo, meteo, vendemmie, indice.Snapshot, impostazioni);
+        IReadOnlyList<ProgettoMappe.Contracts.SottovignetoDto>? sottovigneti = null;
+        try
+        {
+            sottovigneti = (await api.GetSottovignetiAsync(azienda, ct)).Sottovigneti;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException && !ct.IsCancellationRequested)
+        {
+            logger.LogWarning("Matrici: superfici dei sotto-vigneti dell'azienda {AziendaId} non lette ({Messaggio})", azienda, ex.Message);
+        }
+        var dati = ProgettoMappe.Web.IndiceBigot.Matrici.DatiMatrici.Crea(indice, annata, campo, meteo, vendemmie, indice.Snapshot, impostazioni, sottovigneti);
         var html = ProgettoMappe.Web.IndiceBigot.Matrici.PaginaMatrici.Crea(dati, ProgettoMappe.Web.IndiceBigot.Matrici.MatriciArchivio.Iniziali(scelte),
             $"/indice-bigot/matrici/salva?azienda={azienda}&anno={annata}", $"/indice-bigot/controllo?azienda={azienda}&anno={annata}");
         return Results.Content(html, "text/html; charset=utf-8");
@@ -445,8 +454,8 @@ app.MapPost("/indice-bigot/matrici/salva", async (int azienda, int anno, System.
     try
     {
         var id = corpo["id"]?.ToString();
-        // Sotto-vigneto (id negativo nella pagina): il dato va sul vigneto a cui appartiene.
-        var sottovigneti = id is { Length: > 0 } && id[0] == '-' ? (await api.GetIndiceBigotReportAsync(azienda, ct))?.Sottovigneti : null;
+        // Sotto-vigneto («vigneto-sottovigneto» nella pagina): il dato va sul vigneto, se il sotto-vigneto è suo.
+        var sottovigneti = id is { Length: > 0 } && id.Split('_')[0].Contains('-') ? (await api.GetIndiceBigotReportAsync(azienda, ct))?.Sottovigneti : null;
         if (ProgettoMappe.Web.IndiceBigot.Matrici.MatriciArchivio.DaDocumento(azienda, anno, corpo["coll"]?.GetValue<string>(), id,
                 corpo["doc"] as System.Text.Json.Nodes.JsonObject, autore, sub => sottovigneti?.FirstOrDefault(s => s.Id == sub)?.IdVigneto) is not { } dato)
             return Results.BadRequest("Scelta non valida.");

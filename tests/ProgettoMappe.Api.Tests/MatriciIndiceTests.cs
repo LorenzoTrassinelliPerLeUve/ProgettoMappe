@@ -35,7 +35,7 @@ public class MatriciIndiceTests
     [Fact]
     public void Dati_NellaFormaDelPrototipo()
     {
-        var d = DatiMatrici.Crea(Indice(), 2026, Campo(), null, null, null);
+        var d = DatiMatrici.Crea(Indice(), 2026, Campo(), null, null, null, null, [new SottovignetoDto(77, 10, "Botro alta vigoria", 0.25m, true)]);
         var vigneti = d["vigneti"]!.AsArray();
         Assert.Single(vigneti); // l'estirpato nel 2025 resta fuori nel 2026
         var v = vigneti[0]!;
@@ -46,15 +46,21 @@ public class MatriciIndiceTests
         Assert.True(v["anni"]!["2025"]!["legno"]!.GetValue<bool>());
         Assert.False(v["anni"]!["2026"]!["legno"]!.GetValue<bool>());
         Assert.Equal("[[\"2026-07-06\",2]]", v["stress"]!.ToJsonString());
-        Assert.Equal(10, v["cause"]!["2026-07-20"]!["Peronospora"]!.GetValue<double>()); // 50% × 20%
+        // Sanità come il 4g: [intensità, diffusione] per causa sul grappolo; la peronospora non entra nel danno dell'indice.
+        Assert.Equal("[20,50]", v["cause"]!["2026-07-20"]!["Peronospora"]!.ToJsonString());
+        Assert.Equal("[[\"2026-07-20\",0]]", v["danno"]!.ToJsonString());
+        Assert.Contains("Muffa grigia o botrite", d["causeIndice"]!.ToJsonString());
         Assert.Equal(0.5, v["vend"]!["kgVite"]!.GetValue<double>());
         Assert.Equal("2026-09-28", v["vend"]!["data"]!.GetValue<string>());
-        // Sotto-vigneti: solo quelli con rilievi o indice, id negativo, indice e rilievi propri, vendemmia del vigneto.
-        var sub = Assert.Single(v["sub"]!.AsArray())!;
-        Assert.Equal(-77, sub["id"]!.GetValue<int>());
-        Assert.Equal(10, sub["padre"]!.GetValue<int>());
+        // Sotto-vigneti (v9): tutti, anche senza rilievi; superficie in m²; produzione del vigneto segnata «vigneto».
+        var subs = v["sub"]!.AsArray();
+        Assert.Equal(2, subs.Count);
+        var sub = subs.First(s => s!["id"]!.GetValue<int>() == 77)!;
+        Assert.Equal(10, sub["vid"]!.GetValue<int>());
+        Assert.Equal(2500, sub["sup"]!.GetValue<double>());
         Assert.Equal(30, sub["anni"]!["2026"]!["INDICE"]!.GetValue<double>());
         Assert.Equal("[[\"2026-07-08\",3]]", sub["stress"]!.ToJsonString());
+        Assert.Equal("vigneto", sub["vend"]!["fonte"]!.GetValue<string>());
         Assert.Equal("2026-09-28", sub["vend"]!["data"]!.GetValue<string>());
         Assert.Equal("[[\"2026-07-06\",2]]", v["stress"]!.ToJsonString()); // il rilievo del sotto-vigneto non va sul vigneto
     }
@@ -82,14 +88,22 @@ public class MatriciIndiceTests
     [Fact]
     public void Archivio_SottoVignetoSulVigneto()
     {
-        var cella = new JsonObject { ["vid"] = -77, ["par"] = "sfe", ["col"] = "stagione", ["valore"] = 2.4, ["tipo"] = "man" };
-        Assert.Null(MatriciArchivio.DaDocumento(1173, 2026, MatriciArchivio.Correzioni, "-77_sfe_stagione", cella, "m.rossi")); // senza il padre
-        var dato = MatriciArchivio.DaDocumento(1173, 2026, MatriciArchivio.Correzioni, "-77_sfe_stagione", cella, "m.rossi", s => s == 77 ? 10 : null)!;
+        // Versione 9: il sotto-vigneto è «vigneto-sottovigneto»; vale solo se il sotto-vigneto è davvero di quel vigneto.
+        var cella = new JsonObject { ["vid"] = 10, ["sub"] = 77, ["key"] = "10-77", ["par"] = "sfe", ["col"] = "stagione", ["valore"] = 2.4, ["tipo"] = "man" };
+        Assert.Null(MatriciArchivio.DaDocumento(1173, 2026, MatriciArchivio.Correzioni, "10-77_sfe_stagione", cella, "m.rossi")); // senza il padre
+        Assert.Null(MatriciArchivio.DaDocumento(1173, 2026, MatriciArchivio.Correzioni, "11-77_sfe_stagione", cella, "m.rossi", s => s == 77 ? 10 : null));
+        var dato = MatriciArchivio.DaDocumento(1173, 2026, MatriciArchivio.Correzioni, "10-77_sfe_stagione", cella, "m.rossi", s => s == 77 ? 10 : null)!;
         Assert.Equal(10, dato.IdVigneto);
         Assert.Equal("matrice.s77.c.sfe.stagione", dato.Parametro);
         var salvato = new DatoArchivioDto(1, 1173, 10, 2026, dato.Parametro, "", dato.Valore, dato.Testo, dato.Tipo!, ArchivioDati.FontePaginaMappe,
             "", "m.rossi", "", "", DateTimeOffset.UtcNow, ArchivioDati.Attivo);
-        Assert.Equal(2.4, MatriciArchivio.Iniziali([salvato])[MatriciArchivio.Correzioni]["-77_sfe_stagione"]["valore"]!.GetValue<double>());
+        Assert.Equal(2.4, MatriciArchivio.Iniziali([salvato])[MatriciArchivio.Correzioni]["10-77_sfe_stagione"]["valore"]!.GetValue<double>());
+        // «Nascondi» un sotto-vigneto = riga con nascosto, sullo stesso vigneto.
+        var nascondi = MatriciArchivio.DaDocumento(1173, 2026, MatriciArchivio.Righe, "10-77", new JsonObject { ["nascosto"] = true }, "m.rossi", s => s == 77 ? 10 : null)!;
+        Assert.Equal("matrice.s77.riga", nascondi.Parametro);
+        var riga = new DatoArchivioDto(2, 1173, 10, 2026, nascondi.Parametro, "", null, nascondi.Testo, nascondi.Tipo!, ArchivioDati.FontePaginaMappe,
+            "", "m.rossi", "", "", DateTimeOffset.UtcNow, ArchivioDati.Attivo);
+        Assert.True(MatriciArchivio.Iniziali([riga])[MatriciArchivio.Righe]["10-77"]["nascosto"]!.GetValue<bool>());
     }
 
     [Fact]

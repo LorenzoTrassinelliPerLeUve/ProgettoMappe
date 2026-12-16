@@ -367,7 +367,9 @@ UX rifatta (task #505, `docs/specifiche/controllo-indice/ux/`): passi Controlla 
 tabella per gravità e avvisi spiegati con «cosa fare» in `Web/IndiceBigot/StatoControllo` (una correzione a mano su un parametro
 dell'avviso lo sistema), dettaglio del vigneto in un pannello laterale (`vigneto=`) con i 9 parametri a schede. Test `StatoControlloTests`.
 **Matrici per parametro** (task #513, pezzo A della proposta in `docs/specifiche/linee-guida-giovanni-2026-12-16/PROPOSTA.md`):
-`/indice-bigot/matrici?azienda=&anno=` (rotte in `Program.cs` del Web, solo interni) = la **versione 3 del prototipo di Giovanni**
+`/indice-bigot/matrici?azienda=&anno=` (rotte in `Program.cs` del Web, solo interni) = la **versione 9 del prototipo di Giovanni**
+(allineamento in `ALLINEAMENTO-V9.md`: sanità = max `PercIntensita` per causa sul grappolo, organo 2, tipi 11/30/32/73/86 di
+`DatiMatrici.CauseIndice`; sotto-vigneti con id «vigneto-sottovigneto», tutti, superficie da `GetSottovignetiAsync`)
 copiata in `Web/IndiceBigot/Matrici/matrici.html` (risorsa; aggiornare = sostituire il file e rifare le poche modifiche scritte in
 cima) con i dati di `DatiMatrici` (snapshot indice + `/campo` + meteo del fine stagione + vendemmie caricate, forma di
 `prototipo-dati-satta.json`) e un adattatore al posto di `window.claude.use('db')` (`PaginaMatrici`). Le scelte vanno

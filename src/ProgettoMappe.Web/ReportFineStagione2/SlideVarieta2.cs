@@ -161,15 +161,26 @@ public static partial class SlideAutomatiche2
                 : "media dei vigneti";
             return Kpi(data.TrimStart('0').Replace("/0", "/", StringComparison.Ordinal), "", $"{nome}, media dei vigneti", confronto);
         }
+        var analisi = (campo.Rilievi ?? []).Where(r => r.Anno == annata && r.TipoRilievo == 110 && (r.AciditaTotale is > 0 || r.Ph is > 0)).ToList();
+        DateTime? ultimoPrelievo = analisi.Count > 0 ? analisi.Max(r => r.Data.Date) : null;
+        string Analisi(Func<RilievoFineStagioneDto, double?> valore, int decimali, string unita, string nome)
+        {
+            var giorno = analisi.Where(r => r.Data.Date == ultimoPrelievo && valore(r) is > 0).GroupBy(r => r.IdVigneto)
+                .Select(g => g.Average(r => valore(r)!.Value)).ToList();
+            return giorno.Count == 0
+                ? Kpi("n.d.", "", nome, ultimoPrelievo is null ? "analisi delle uve non ancora nei dati di Mappe" : "non misurato all'ultimo prelievo")
+                : Kpi(N(giorno.Average(), decimali), unita, nome, $"{ultimoPrelievo:dd/MM}, media di {N(giorno.Count)} vigneti");
+        }
         var corpo = "  <div class=\"sezione\">Osservare · l'uva</div>\n  <h1>La maturazione in numeri</h1>\n" +
             "  <div class=\"corpo\" style=\"margin-top:34px;flex:none\">\n    <div class=\"kpi-griglia\" style=\"grid-template-columns:repeat(4,1fr)\">\n" +
             Riquadro(invaiatura, "piena invaiatura") + "\n" + Riquadro(vendemmia, "vendemmia") + "\n" +
-            // Mai segnaposto fra quadre in una slide automatica (vanno al cliente così): le analisi delle uve (rilievi tipo 110) non sono
-            // ancora nello snapshot di Mappe, quindi «n.d.» finché non arrivano (task #513).
-            Kpi("n.d.", "", "acidità totale all'ultimo prelievo", "analisi delle uve non ancora nei dati di Mappe") + "\n" +
-            Kpi("n.d.", "", "pH all'ultimo prelievo", "analisi delle uve non ancora nei dati di Mappe") +
+            // Mai segnaposto fra quadre in una slide automatica (vanno al cliente così): acidità e pH dall'ultimo giorno di analisi delle
+            // uve (rilievi tipo 110, dba #513), «n.d.» finché lo snapshot non ha le colonne o l'annata non ha analisi.
+            Analisi(a => a.AciditaTotale, 1, "g/l", "acidità totale all'ultimo prelievo") + "\n" +
+            Analisi(a => a.Ph, 2, "", "pH all'ultimo prelievo") +
             "\n    </div>\n  </div>";
-        var fonte = $"Invaiatura e vendemmia: rilievi BBCH 4Grapes {annata}, media dei vigneti (giorno medio della fase).";
+        var fonte = $"Invaiatura e vendemmia: rilievi BBCH 4Grapes {annata}, media dei vigneti (giorno medio della fase)." +
+            (ultimoPrelievo is { } up ? $" Acidità e pH: analisi delle uve 4Grapes del {up:dd/MM/yyyy}, media dei vigneti analizzati quel giorno." : "");
         return new(33, Sezione(33, "slide", corpo, fonte,
             "Quattro numeri per inquadrare la maturazione. Invaiatura e vendemmia vengono dai rilievi; acidità e pH non sono in 4Grapes per Mappe: il consulente li scrive dalle analisi delle uve (tasto E)."),
             new Dictionary<string, object>(), fonte);

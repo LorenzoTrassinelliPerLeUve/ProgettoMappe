@@ -281,6 +281,9 @@ public sealed class SnapshotReportFineStagione
     /// I tipi di rilievo dei fogli (esca 9, sanità, tignole, chioma 117, stato idrico 146, potenziale pre-alba 165 del
     /// report inglese, acinellatura 168).
     /// </summary>
+    /// <summary>Analisi delle uve in maturazione (zuccheri, acidità totale, pH), slide 33 del report 2.0.</summary>
+    public const int TipoAnalisiUve = 110;
+
     public static readonly IReadOnlyList<int> TipiRilievo = [9, 11, 12, 13, 29, 30, 32, 73, 84, 86, 117, 146, 148, 149, 153, 155, 165, 168];
 
     /// <summary>I rilievi dei tipi dei fogli, più quelli con un BBCH o una generazione delle tignole (fenologia, nidi).</summary>
@@ -288,15 +291,17 @@ public sealed class SnapshotReportFineStagione
     {
         var lista = new List<RilievoReport>();
         // La pesata di vendemmia (tipo 119, BBCH 89; anche dei sotto-vigneti, task #513): snapshot di prima senza la colonna = niente.
-        var colonnaProduzione = await ColonnaAsync(connessione, "Rilievo", "ProduzioneTotaleDelVigneto", ct) ? ", r.ProduzioneTotaleDelVigneto" : "";
+        var colonnaProduzione = await ColonnaAsync(connessione, "Rilievo", "ProduzioneTotaleDelVigneto", ct) ? ", r.ProduzioneTotaleDelVigneto" : ", NULL";
+        // Analisi delle uve (tipo 110: Zuccheri °Brix, AciditaTotale g/L, PH; dba #513): ci sono solo quando snapshot-rfs.py le copia.
+        var colonneUve = await ColonnaAsync(connessione, "Rilievo", "AciditaTotale", ct) ? ", r.Zuccheri, r.AciditaTotale, r.PH" : ", NULL, NULL, NULL";
         await using var comando = Comando(connessione, $"""
             SELECT r.IdVigneto, r.IdSubVigneto, r.InizioRilievo, r.Anno, r.IdTipoRilievo, r.IdOrgano, r.IdEtaEpocaGenerazione,
                    r.NrOrganiControllati, r.PercDiffusione, r.PercIntensita, r.NrFormeMobiliNidi, r.CatturePerTrappola, r.SFEPerVite,
                    r.IdValutazioneStatoIdrico, r.BBCH, r.AltezzaChioma, r.LarghezzaChioma, r.DistanzaPianteSullaFila, r.SpaziVuoti,
-                   r.FormaAllevamento, r.IdGestioneChioma, r.IdUtente, r.NoteRilievo, r.PotenzialeIdricoPerVite{colonnaProduzione}
+                   r.FormaAllevamento, r.IdGestioneChioma, r.IdUtente, r.NoteRilievo, r.PotenzialeIdricoPerVite{colonnaProduzione}{colonneUve}
             FROM Rilievo r JOIN Vigneto v ON v.IdVigneto = r.IdVigneto
             WHERE v.IdEnte = $azienda AND r.Anno IS NOT NULL AND r.InizioRilievo IS NOT NULL AND r.IdTipoRilievo IS NOT NULL
-              AND (r.IdTipoRilievo IN ({string.Join(", ", TipiRilievo)}) OR r.BBCH IS NOT NULL OR r.IdEtaEpocaGenerazione IS NOT NULL)
+              AND (r.IdTipoRilievo IN ({string.Join(", ", TipiRilievo)}, {TipoAnalisiUve}) OR r.BBCH IS NOT NULL OR r.IdEtaEpocaGenerazione IS NOT NULL)
             """, aziendaId);
         await using var r = await comando.ExecuteReaderAsync(ct);
         while (await r.ReadAsync(ct))
@@ -309,7 +314,7 @@ public sealed class SnapshotReportFineStagione
                 Reale(r, 7), Reale(r, 8), Reale(r, 9), Reale(r, 10), Reale(r, 11), Reale(r, 12), Intero(r, 13), Intero(r, 14),
                 Reale(r, 15), Reale(r, 16), Reale(r, 17), Reale(r, 18), Reale(r, 19), Intero(r, 20), Intero(r, 21),
                 r.IsDBNull(22) ? null : Convert.ToString(r.GetValue(22), CultureInfo.InvariantCulture), Reale(r, 23),
-                r.FieldCount > 24 ? Reale(r, 24) : null));
+                Reale(r, 24), Reale(r, 25), Reale(r, 26), Reale(r, 27)));
         }
         return lista;
     }

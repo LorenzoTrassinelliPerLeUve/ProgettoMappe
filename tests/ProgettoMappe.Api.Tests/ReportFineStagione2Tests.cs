@@ -574,6 +574,20 @@ public class ReportFineStagione2Tests
         // Task #513: mai segnaposto fra quadre in una slide automatica (vanno al cliente così).
         Assert.Contains("analisi delle uve non ancora nei dati di Mappe", maturazione.Html);
         Assert.DoesNotContain("[", maturazione.Html);
+
+        // Con le analisi delle uve (tipo 110, colonne copiate dallo snapshot): l'ultimo giorno, media per vigneto.
+        RilievoFineStagioneDto Uva(int vigneto, DateTime data, double acidita, double? ph) =>
+            Rilievo(vigneto, data, 110) with { AciditaTotale = acidita, Ph = ph };
+        var conAnalisi = campo with
+        {
+            Rilievi = [.. campo.Rilievi, Uva(1, new DateTime(2026, 9, 3), 9, 3.1), Uva(1, new DateTime(2026, 9, 17), 6, 3.4),
+                Uva(2, new DateTime(2026, 9, 17), 7, 3.6), Uva(2, new DateTime(2026, 9, 17), 8, null)],
+        };
+        var conUve = SlideAutomatiche2.MaturazioneNumeri(conAnalisi, 2026)!;
+        Assert.Contains("6,8<small>g/l</small>", conUve.Html); // vigneto 1: 6; vigneto 2: (7 + 8) / 2 = 7,5; media 6,75
+        Assert.Contains("3,50", conUve.Html); // pH: 3,4 e 3,6 (il rilievo senza pH non conta)
+        Assert.Contains("17/09, media di 2 vigneti", conUve.Html);
+        Assert.Contains("analisi delle uve 4Grapes del 17/09/2026", conUve.Fonte);
     }
 
     [Fact]

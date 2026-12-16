@@ -86,6 +86,26 @@ public class MatriciIndiceTests
     }
 
     [Fact]
+    public void SottoVigneti_PesataPropriaERestoDelVigneto()
+    {
+        // Vigneto 10.000 m², 4.000 kg a 1 kg/vite (4.000 viti produttive); sotto-vigneto di 2.500 m² con pesata propria di 1.500 kg.
+        JsonArray Sub() => [new JsonObject { ["id"] = 77, ["sup"] = 2500.0, ["vend"] = new JsonObject() }, new JsonObject { ["id"] = 78, ["sup"] = 2500.0, ["vend"] = new JsonObject() }];
+        var sub = Sub();
+        var (resto, avviso) = DatiMatrici.Resto(10000, 4000, 1.0, sub, new Dictionary<int, double> { [77] = 1500 })!.Value;
+        Assert.Null(avviso);
+        Assert.Equal(1.5, sub[0]!["vend"]!["kgVite"]!.GetValue<double>());   // 1.500 kg / (25% di 4.000 viti)
+        Assert.Equal("propria", sub[0]!["vend"]!["fonte"]!.GetValue<string>());
+        Assert.Equal(5000, resto!["sup"]!.GetValue<double>());                // 10.000 − 5.000 m²
+        Assert.Equal(2500, resto["vend"]!["kg"]!.GetValue<double>());
+        Assert.Equal(1.25, resto["vend"]!["kgVite"]!.GetValue<double>());     // 2.500 kg / 2.000 viti
+        // Pesata che non torna (sotto-vigneto più grande del vigneto): niente resto, avviso.
+        var (nessuno, nonTorna) = DatiMatrici.Resto(10000, 4000, 1.0, Sub(), new Dictionary<int, double> { [77] = 4500 })!.Value;
+        Assert.Null(nessuno);
+        Assert.Contains("non torna", nonTorna);
+        Assert.Null(DatiMatrici.Resto(10000, 4000, 1.0, Sub(), new Dictionary<int, double>()));
+    }
+
+    [Fact]
     public void Archivio_SottoVignetoSulVigneto()
     {
         // Versione 9: il sotto-vigneto è «vigneto-sottovigneto»; vale solo se il sotto-vigneto è davvero di quel vigneto.

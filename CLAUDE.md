@@ -369,7 +369,10 @@ dell'avviso lo sistema), dettaglio del vigneto in un pannello laterale (`vigneto
 **Matrici per parametro** (task #513, pezzo A della proposta in `docs/specifiche/linee-guida-giovanni-2026-12-16/PROPOSTA.md`):
 `/indice-bigot/matrici?azienda=&anno=` (rotte in `Program.cs` del Web, solo interni) = la **versione 9 del prototipo di Giovanni**
 (allineamento in `ALLINEAMENTO-V9.md`: sanità = max `PercIntensita` per causa sul grappolo, organo 2, tipi 11/30/32/73/86 di
-`DatiMatrici.CauseIndice`; sotto-vigneti con id «vigneto-sottovigneto», tutti, superficie da `GetSottovignetiAsync`)
+`DatiMatrici.CauseIndice`; sotto-vigneti con id «vigneto-sottovigneto», tutti, superficie da `GetSottovignetiAsync`; pesata propria =
+rilievi BBCH 89 con IdSubVigneto e `ProduzioneTotaleDelVigneto` (colonna letta dallo snapshot se c'è), viti = quota di superficie, «resto
+del vigneto» o avviso «pesata non torna» in `DatiMatrici.Resto`; produzione stimata, morfologia e rilievi visivi della vigoria mancano
+nello snapshot: query proposte dal dba in `~/progetti/dba/uscite/mappe-513/risposta-dba.md`, da aggiungere a `snapshot-rfs.py`)
 copiata in `Web/IndiceBigot/Matrici/matrici.html` (risorsa; aggiornare = sostituire il file e rifare le poche modifiche scritte in
 cima) con i dati di `DatiMatrici` (snapshot indice + `/campo` + meteo del fine stagione + vendemmie caricate, forma di
 `prototipo-dati-satta.json`) e un adattatore al posto di `window.claude.use('db')` (`PaginaMatrici`). Le scelte vanno

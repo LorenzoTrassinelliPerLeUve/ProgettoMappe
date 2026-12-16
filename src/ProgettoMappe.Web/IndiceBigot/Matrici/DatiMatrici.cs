@@ -115,7 +115,26 @@ public static class DatiMatrici
                 });
             }
             if (sub.Count > 0)
+            {
+                // Pesate proprie dei sotto-vigneti (rilievi con BBCH 89 e IdSubVigneto, ProduzioneTotaleDelVigneto) e resto del vigneto.
+                var pesate = tuttiRilievi.Where(r => r.IdVigneto == v.Id && r.IdSubVigneto is not null && r.Bbch == 89 && r.ProduzioneTotale is > 0)
+                    .GroupBy(r => r.IdSubVigneto!.Value).ToDictionary(g => g.Key, g => g.Sum(r => r.ProduzioneTotale!.Value));
+                if (Resto(v.Superficie, kg, vend["kgVite"]?.GetValue<double>(), sub, pesate) is { } esito)
+                {
+                    if (esito.Resto is { } resto)
+                    {
+                        resto["vid"] = v.Id;
+                        resto["vend"]!["fallanze"] = vend["fallanze"]?.DeepClone();
+                        resto["vend"]!["data"] = dataVendemmia;
+                        resto["fasi"] = riga["fasi"]!.DeepClone();
+                        sub.Add(resto);
+                    }
+                    if (esito.Avviso is { } avviso)
+                        riga["avvisoPesata"] = avviso;
+                }
                 riga["sub"] = sub;
+            }
+            riga["vigDett"] = VigDett(campo, v.Id, anno);
             elenco.Add(riga);
         }
 
@@ -207,6 +226,74 @@ public static class DatiMatrici
     [
         (1.0, "molto bassa"), (2.3, "bassa"), (3.6, "medio-bassa"), (4.9, "media"), (6.2, "medio-alta"), (7.5, "alta"), (8.8, "molto alta"), (10.0, "eccessiva"),
     ];
+
+    /// <summary>
+    /// Sotto-vigneti con la pesata propria (regola di Giovanni, prototipo v7–v9): viti produttive = quota di superficie × viti produttive
+    /// del vigneto (kg / kg per vite), mai le piante dell'anagrafica; il «resto del vigneto» (pesata del vigneto − somma dei sotto-vigneti,
+    /// superficie = max(vigneto, Σ sub) − Σ sub) è un sotto-vigneto in più, non nascondibile, così la media pesata torna al vigneto. Se il
+    /// resto non torna (kg ≤ 0, superficie ≤ 0 o kg/vite oltre 3 volte quello del vigneto) nessun resto e un avviso «pesata non torna».
+    /// Null se nessun sotto-vigneto ha la pesata o il vigneto non ha la sua.
+    /// </summary>
+    public static (JsonObject? Resto, string? Avviso)? Resto(double? superficieVigneto, double? kgVigneto, double? kgViteVigneto, JsonArray sub,
+        IReadOnlyDictionary<int, double> pesate)
+    {
+        if (pesate.Count == 0 || kgVigneto is not > 0 || kgViteVigneto is not > 0)
+            return null;
+        var vitiVigneto = kgVigneto.Value / kgViteVigneto.Value;
+        var sommaSup = sub.Sum(s => s?["sup"]?.GetValue<double>() ?? 0);
+        var supTotale = Math.Max(superficieVigneto ?? 0, sommaSup);
+        if (supTotale <= 0)
+            return null;
+        double sommaKg = 0;
+        foreach (var s in sub.OfType<JsonObject>())
+        {
+            if (!pesate.TryGetValue(s["id"]!.GetValue<int>(), out var kgSub))
+                continue;
+            sommaKg += kgSub;
+            var viti = (s["sup"]?.GetValue<double>() ?? 0) / supTotale * vitiVigneto;
+            s["vend"]!["kg"] = Math.Round(kgSub, 1);
+            s["vend"]!["kgVite"] = viti > 0 ? Math.Round(kgSub / viti, 2) : null;
+            s["vend"]!["fonte"] = "propria";
+            s["vitiDa"] = "quota di superficie del vigneto";
+        }
+        var kgResto = kgVigneto.Value - sommaKg;
+        var supResto = supTotale - sommaSup;
+        var vitiResto = supResto / supTotale * vitiVigneto;
+        var kgViteResto = vitiResto > 0 ? kgResto / vitiResto : double.PositiveInfinity;
+        if (kgResto <= 0 || supResto <= 0 || kgViteResto > 3 * kgViteVigneto.Value)
+            return (null, $"la pesata del vigneto ({kgVigneto.Value:0} kg) non torna con la somma dei sotto-vigneti ({sommaKg:0} kg): restano " +
+                $"{kgResto:0} kg su {supResto:0.0} m². Possibile rilievo doppio (stessa pesata registrata sul vigneto e sul sotto-vigneto).");
+        return (new JsonObject
+        {
+            ["id"] = 0, ["nome"] = "Resto del vigneto", ["resto"] = true, ["sup"] = Math.Round(supResto), ["piante"] = null, ["note"] = null,
+            ["anni"] = new JsonObject(), ["stress"] = new JsonArray(), ["sfe"] = new JsonArray(), ["danno"] = new JsonArray(), ["cause"] = new JsonObject(),
+            ["vend"] = new JsonObject { ["kg"] = Math.Round(kgResto, 1), ["kgVite"] = Math.Round(kgViteResto, 2), ["fonte"] = "resto" },
+            ["vitiDa"] = "quota di superficie del vigneto",
+            ["morf"] = new JsonArray(), ["grappoli"] = new JsonArray(), ["vigDett"] = VigDettVuoto(),
+        }, null);
+    }
+
+    /// <summary>
+    /// I dati della vigoria per il popup: componenti della <c>VistaVigoria</c> dello snapshot (legno, SFE per metro, stato vegetativo,
+    /// gestione della chioma, punteggio) e le gestioni della chioma con la data (rilievi tipo 117). Le visite visive con la data e il peso
+    /// del legno non sono ancora nello snapshot (dba #518).
+    /// </summary>
+    private static JsonObject VigDett(CampoReportFineStagioneDto? campo, int vigneto, int anno)
+    {
+        var d = VigDettVuoto();
+        if (campo is null)
+            return d;
+        var nomi = campo.GestioniChioma ?? new Dictionary<int, string>();
+        d["chioma"] = new JsonArray((campo.Rilievi ?? []).Where(r => r.IdVigneto == vigneto && r.Anno == anno && r.IdSubVigneto is null && r.GestioneChioma is { } g && nomi.ContainsKey(g))
+            .OrderBy(r => r.Data).Select(r => (JsonNode)new JsonArray(Giorno(r.Data), nomi[r.GestioneChioma!.Value])).ToArray());
+        if (campo.Vigoria.FirstOrDefault(x => x.IdVigneto == vigneto && x.Anno == anno) is { } v)
+            d["comp"] = new JsonObject
+            {
+                ["legno"] = new JsonArray(v.LegnoPotatura, null), ["sfeM"] = new JsonArray(v.SfePerMetro, null),
+                ["visiva"] = v.StatoVegetativo, ["chioma"] = v.GestioneChioma, ["punteggio"] = v.Punteggio,
+            };
+        return d;
+    }
 
     private static JsonObject VigDettVuoto() => new()
     {

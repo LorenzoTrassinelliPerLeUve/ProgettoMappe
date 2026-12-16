@@ -287,11 +287,13 @@ public sealed class SnapshotReportFineStagione
     private static async Task<IReadOnlyList<RilievoReport>> RilieviAsync(SqliteConnection connessione, int aziendaId, CancellationToken ct)
     {
         var lista = new List<RilievoReport>();
+        // La pesata di vendemmia (tipo 119, BBCH 89; anche dei sotto-vigneti, task #513): snapshot di prima senza la colonna = niente.
+        var colonnaProduzione = await ColonnaAsync(connessione, "Rilievo", "ProduzioneTotaleDelVigneto", ct) ? ", r.ProduzioneTotaleDelVigneto" : "";
         await using var comando = Comando(connessione, $"""
             SELECT r.IdVigneto, r.IdSubVigneto, r.InizioRilievo, r.Anno, r.IdTipoRilievo, r.IdOrgano, r.IdEtaEpocaGenerazione,
                    r.NrOrganiControllati, r.PercDiffusione, r.PercIntensita, r.NrFormeMobiliNidi, r.CatturePerTrappola, r.SFEPerVite,
                    r.IdValutazioneStatoIdrico, r.BBCH, r.AltezzaChioma, r.LarghezzaChioma, r.DistanzaPianteSullaFila, r.SpaziVuoti,
-                   r.FormaAllevamento, r.IdGestioneChioma, r.IdUtente, r.NoteRilievo, r.PotenzialeIdricoPerVite
+                   r.FormaAllevamento, r.IdGestioneChioma, r.IdUtente, r.NoteRilievo, r.PotenzialeIdricoPerVite{colonnaProduzione}
             FROM Rilievo r JOIN Vigneto v ON v.IdVigneto = r.IdVigneto
             WHERE v.IdEnte = $azienda AND r.Anno IS NOT NULL AND r.InizioRilievo IS NOT NULL AND r.IdTipoRilievo IS NOT NULL
               AND (r.IdTipoRilievo IN ({string.Join(", ", TipiRilievo)}) OR r.BBCH IS NOT NULL OR r.IdEtaEpocaGenerazione IS NOT NULL)
@@ -306,7 +308,8 @@ public sealed class SnapshotReportFineStagione
             lista.Add(new RilievoReport(r.GetInt32(0), Intero(r, 1), data, r.GetInt32(3), r.GetInt32(4), Intero(r, 5), Intero(r, 6),
                 Reale(r, 7), Reale(r, 8), Reale(r, 9), Reale(r, 10), Reale(r, 11), Reale(r, 12), Intero(r, 13), Intero(r, 14),
                 Reale(r, 15), Reale(r, 16), Reale(r, 17), Reale(r, 18), Reale(r, 19), Intero(r, 20), Intero(r, 21),
-                r.IsDBNull(22) ? null : Convert.ToString(r.GetValue(22), CultureInfo.InvariantCulture), Reale(r, 23)));
+                r.IsDBNull(22) ? null : Convert.ToString(r.GetValue(22), CultureInfo.InvariantCulture), Reale(r, 23),
+                r.FieldCount > 24 ? Reale(r, 24) : null));
         }
         return lista;
     }

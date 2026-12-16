@@ -23,7 +23,8 @@ public static class DatiMatrici
         var vitigni = indice.Vitigni.ToDictionary(v => v.Id, v => v.Nome);
         var campoVigneti = (campo?.Vigneti ?? []).ToDictionary(v => v.IdVigneto);
         var legno = (campo?.Vigoria ?? []).Where(v => v.LegnoPotatura is not null).Select(v => (v.IdVigneto, v.Anno)).ToHashSet();
-        var rilievi = (campo?.Rilievi ?? []).Where(r => r.Anno == anno && r.IdSubVigneto is null).ToList();
+        var tuttiRilievi = (campo?.Rilievi ?? []).Where(r => r.Anno == anno).ToList();
+        var rilievi = tuttiRilievi.Where(r => r.IdSubVigneto is null).ToList();
         var nomiTipi = campo?.Sanita?.NomiTipi ?? new Dictionary<int, string>();
         var fasi = campo?.Sanita?.Fasi ?? [];
         var vendemmieCaricate = (vendemmie ?? []).Where(v => v.Anno == anno && !v.Vuota).ToDictionary(v => v.IdVigneto);
@@ -32,35 +33,8 @@ public static class DatiMatrici
         foreach (var v in ControlloIndice.SenzaEstirpati(indice, anno).Vigneti.OrderBy(v => v.Nome, StringComparer.CurrentCulture))
         {
             campoVigneti.TryGetValue(v.Id, out var cv);
-            var anni = new JsonObject();
-            foreach (var g in indice.Righe.Where(r => r.IdVigneto == v.Id && r.IdSubVigneto is null && r.Anno <= anno).GroupBy(r => r.Anno).OrderBy(g => g.Key))
-            {
-                var a = new JsonObject();
-                foreach (var r in g)
-                    if ((r.Avg ?? r.Valore) is { } x)
-                        a[r.IdParametro] = Math.Round(x, 2);
-                if (g.Any(r => r.Punteggio is not null))
-                    a["INDICE"] = Math.Round(g.Sum(r => r.Punteggio ?? 0), 1);
-                if (g.Any(r => string.Equals(r.IdParametro, "VIGORIA", StringComparison.OrdinalIgnoreCase)))
-                    a["legno"] = legno.Contains((v.Id, g.Key));
-                anni[g.Key.ToString(It)] = a;
-            }
-
-            var mie = rilievi.Where(r => r.IdVigneto == v.Id).OrderBy(r => r.Data).ToList();
-            var stress = new JsonArray(mie.Where(r => r.StatoIdrico is not null).Select(r => (JsonNode)new JsonArray(Giorno(r.Data), r.StatoIdrico)).ToArray());
-            var sfe = new JsonArray(mie.Where(r => r.SfePerVite is > 0).Select(r => (JsonNode)new JsonArray(Giorno(r.Data), Math.Round(r.SfePerVite!.Value, 2))).ToArray());
-            // Danno sul grappolo = diffusione × intensità, per causa (tipo di rilievo) e giorno; più rilievi della stessa causa = il massimo.
-            var cause = new JsonObject();
-            var danno = new JsonArray();
-            foreach (var giorno in mie.Where(r => r.Organo is { } o && CalcoloSanitaReport.OrganiGrappolo.Contains(o)
-                         && CalcoloSanitaReport.TipiGrappolo.Contains(r.TipoRilievo) && r.PercDiffusione is not null && r.PercIntensita is not null)
-                     .GroupBy(r => Giorno(r.Data)))
-            {
-                var perCausa = giorno.GroupBy(r => NomeCausa(r.TipoRilievo, nomiTipi))
-                    .ToDictionary(c => c.Key, c => c.Max(r => r.PercDiffusione!.Value * r.PercIntensita!.Value / 100));
-                cause[giorno.Key] = new JsonObject(perCausa.Select(c => KeyValuePair.Create(c.Key, (JsonNode?)Math.Round(c.Value, 2))));
-                danno.Add(new JsonArray(giorno.Key, Math.Round(Math.Min(100, perCausa.Values.Sum()), 2)));
-            }
+            var anni = Anni(indice, v.Id, null, anno, legno);
+            var (stress, sfe, danno, cause) = DaRilievi(rilievi.Where(r => r.IdVigneto == v.Id), nomiTipi);
 
             var viti = VendemmieExcel.Viti(cv);
             var prod = (campo?.Produzione ?? []).Where(p => p.IdVigneto == v.Id).ToList();
@@ -79,7 +53,7 @@ public static class DatiMatrici
             };
             var fallanzeAnno = prod.Where(p => p.PercFallanze is not null && p.Anno <= anno).Select(p => (int?)p.Anno).Max();
 
-            elenco.Add(new JsonObject
+            var riga = new JsonObject
             {
                 ["id"] = v.Id,
                 ["nome"] = v.Nome,
@@ -102,7 +76,32 @@ public static class DatiMatrici
                 ["fallanzeAnno"] = fallanzeAnno,
                 ["bbch89"] = DataFase(fasi, v.Id, anno, 4),
                 ["fasi"] = new JsonObject { ["germ"] = DataFase(fasi, v.Id, anno, 1), ["fior"] = DataFase(fasi, v.Id, anno, 2), ["inv"] = DataFase(fasi, v.Id, anno, 3) },
-            });
+            };
+
+            // Sotto-vigneti (feedback di Giovanni sulla v2): solo quelli con rilievi nell'annata o con l'indice; stessi dati del
+            // vigneto (vendemmia, fasi, produzione) tranne indice per sotto-vigneto e rilievi propri. Nella pagina id = −IdSubVigneto.
+            var sub = new JsonArray();
+            foreach (var s in indice.Sottovigneti.Where(s => s.IdVigneto == v.Id).OrderBy(s => s.Nome, StringComparer.CurrentCulture))
+            {
+                var suoi = tuttiRilievi.Where(r => r.IdVigneto == v.Id && r.IdSubVigneto == s.Id).ToList();
+                var anniSub = Anni(indice, v.Id, s.Id, anno, legno);
+                if (suoi.Count == 0 && anniSub.Count == 0)
+                    continue;
+                var (st, sf, dn, ca) = DaRilievi(suoi, nomiTipi);
+                var rs = (JsonObject)riga.DeepClone();
+                rs["id"] = -s.Id;
+                rs["nome"] = s.Nome;
+                rs["padre"] = v.Id;
+                rs["anni"] = anniSub;
+                rs["stress"] = st;
+                rs["sfe"] = sf;
+                rs["danno"] = dn;
+                rs["cause"] = ca;
+                sub.Add(rs);
+            }
+            if (sub.Count > 0)
+                riga["sub"] = sub;
+            elenco.Add(riga);
         }
 
         return new JsonObject
@@ -151,6 +150,46 @@ public static class DatiMatrici
             };
         }
         return r;
+    }
+
+    /// <summary>I parametri dell'indice per anno del vigneto (o del sotto-vigneto), con l'indice e se c'era il legno di potatura.</summary>
+    private static JsonObject Anni(IndiceBigotReportDto indice, int vigneto, int? sub, int anno, HashSet<(int, int)> legno)
+    {
+        var anni = new JsonObject();
+        foreach (var g in indice.Righe.Where(r => r.IdVigneto == vigneto && r.IdSubVigneto == sub && r.Anno <= anno).GroupBy(r => r.Anno).OrderBy(g => g.Key))
+        {
+            var a = new JsonObject();
+            foreach (var r in g)
+                if ((r.Avg ?? r.Valore) is { } x)
+                    a[r.IdParametro] = Math.Round(x, 2);
+            if (g.Any(r => r.Punteggio is not null))
+                a["INDICE"] = Math.Round(g.Sum(r => r.Punteggio ?? 0), 1);
+            if (g.Any(r => string.Equals(r.IdParametro, "VIGORIA", StringComparison.OrdinalIgnoreCase)))
+                a["legno"] = legno.Contains((vigneto, g.Key));
+            anni[g.Key.ToString(It)] = a;
+        }
+        return anni;
+    }
+
+    /// <summary>Stato idrico, SFE e danno sul grappolo per causa e giorno (diffusione × intensità; stessa causa nel giorno = il massimo).</summary>
+    private static (JsonArray Stress, JsonArray Sfe, JsonArray Danno, JsonObject Cause) DaRilievi(IEnumerable<RilievoFineStagioneDto> rilievi,
+        IReadOnlyDictionary<int, string> nomiTipi)
+    {
+        var mie = rilievi.OrderBy(r => r.Data).ToList();
+        var stress = new JsonArray(mie.Where(r => r.StatoIdrico is not null).Select(r => (JsonNode)new JsonArray(Giorno(r.Data), r.StatoIdrico)).ToArray());
+        var sfe = new JsonArray(mie.Where(r => r.SfePerVite is > 0).Select(r => (JsonNode)new JsonArray(Giorno(r.Data), Math.Round(r.SfePerVite!.Value, 2))).ToArray());
+        var cause = new JsonObject();
+        var danno = new JsonArray();
+        foreach (var giorno in mie.Where(r => r.Organo is { } o && CalcoloSanitaReport.OrganiGrappolo.Contains(o)
+                     && CalcoloSanitaReport.TipiGrappolo.Contains(r.TipoRilievo) && r.PercDiffusione is not null && r.PercIntensita is not null)
+                 .GroupBy(r => Giorno(r.Data)))
+        {
+            var perCausa = giorno.GroupBy(r => NomeCausa(r.TipoRilievo, nomiTipi))
+                .ToDictionary(c => c.Key, c => c.Max(r => r.PercDiffusione!.Value * r.PercIntensita!.Value / 100));
+            cause[giorno.Key] = new JsonObject(perCausa.Select(c => KeyValuePair.Create(c.Key, (JsonNode?)Math.Round(c.Value, 2))));
+            danno.Add(new JsonArray(giorno.Key, Math.Round(Math.Min(100, perCausa.Values.Sum()), 2)));
+        }
+        return (stress, sfe, danno, cause);
     }
 
     private static double? Media(IEnumerable<decimal?> valori)

@@ -11,8 +11,9 @@ public class MatriciIndiceTests
     private static IndiceBigotReportDto Indice() => new(true, new DateTimeOffset(2026, 12, 16, 12, 0, 0, TimeSpan.Zero), 1173, "Azienda <Prova>",
         [new VignaReportDto(5, "Costa")], [new VitignoReportDto(7, "Merlot")],
         [new VignetoReportDto(10, "Merlot Botro", 5, 7, 10000, 2001), new VignetoReportDto(11, "Vecchio", 5, 7, 5000, 1990, true, 2025)],
-        [],
+        [new SottovignetoReportDto(77, "Botro alta vigoria", 10), new SottovignetoReportDto(78, "Botro senza rilievi", 10)],
         [
+            new RigaIndiceParametroDto(2026, 10, 77, "SFE", null, null, 2.1, 2.1, null, 30),
             new RigaIndiceParametroDto(2025, 10, null, "VIGORIA", null, null, 6, 6, null, 20),
             new RigaIndiceParametroDto(2026, 10, null, "VIGORIA", null, null, 3, 3, null, 10),
             new RigaIndiceParametroDto(2026, 10, null, "SFE", null, null, 1.234, 1.2, null, 25.5),
@@ -25,6 +26,7 @@ public class MatriciIndiceTests
         Rilievi:
         [
             new RilievoFineStagioneDto(10, null, new DateTime(2026, 7, 6), 2026, 146, null, null, null, null, null, null, null, null, 2, null, null, null, null, null, null, null),
+            new RilievoFineStagioneDto(10, 77, new DateTime(2026, 7, 8), 2026, 146, null, null, null, null, null, null, null, null, 3, null, null, null, null, null, null, null),
             new RilievoFineStagioneDto(10, null, new DateTime(2026, 7, 20), 2026, 12, 2, null, null, 50, 20, null, null, null, null, null, null, null, null, null, null, null),
         ],
         Sanita: new SanitaFineStagioneDto([], new Dictionary<int, string> { [12] = "PERONOSPORA - Plasmopara viticola" }, new Dictionary<int, int>(),
@@ -47,6 +49,27 @@ public class MatriciIndiceTests
         Assert.Equal(10, v["cause"]!["2026-07-20"]!["Peronospora"]!.GetValue<double>()); // 50% × 20%
         Assert.Equal(0.5, v["vend"]!["kgVite"]!.GetValue<double>());
         Assert.Equal("2026-09-28", v["vend"]!["data"]!.GetValue<string>());
+        // Sotto-vigneti: solo quelli con rilievi o indice, id negativo, indice e rilievi propri, vendemmia del vigneto.
+        var sub = Assert.Single(v["sub"]!.AsArray())!;
+        Assert.Equal(-77, sub["id"]!.GetValue<int>());
+        Assert.Equal(10, sub["padre"]!.GetValue<int>());
+        Assert.Equal(30, sub["anni"]!["2026"]!["INDICE"]!.GetValue<double>());
+        Assert.Equal("[[\"2026-07-08\",3]]", sub["stress"]!.ToJsonString());
+        Assert.Equal("2026-09-28", sub["vend"]!["data"]!.GetValue<string>());
+        Assert.Equal("[[\"2026-07-06\",2]]", v["stress"]!.ToJsonString()); // il rilievo del sotto-vigneto non va sul vigneto
+    }
+
+    [Fact]
+    public void Archivio_SottoVignetoSulVigneto()
+    {
+        var cella = new JsonObject { ["vid"] = -77, ["par"] = "sfe", ["col"] = "stagione", ["valore"] = 2.4, ["tipo"] = "man" };
+        Assert.Null(MatriciArchivio.DaDocumento(1173, 2026, MatriciArchivio.Correzioni, "-77_sfe_stagione", cella, "m.rossi")); // senza il padre
+        var dato = MatriciArchivio.DaDocumento(1173, 2026, MatriciArchivio.Correzioni, "-77_sfe_stagione", cella, "m.rossi", s => s == 77 ? 10 : null)!;
+        Assert.Equal(10, dato.IdVigneto);
+        Assert.Equal("matrice.s77.c.sfe.stagione", dato.Parametro);
+        var salvato = new DatoArchivioDto(1, 1173, 10, 2026, dato.Parametro, "", dato.Valore, dato.Testo, dato.Tipo!, ArchivioDati.FontePaginaMappe,
+            "", "m.rossi", "", "", DateTimeOffset.UtcNow, ArchivioDati.Attivo);
+        Assert.Equal(2.4, MatriciArchivio.Iniziali([salvato])[MatriciArchivio.Correzioni]["-77_sfe_stagione"]["valore"]!.GetValue<double>());
     }
 
     [Fact]

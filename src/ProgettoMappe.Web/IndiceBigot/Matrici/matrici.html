@@ -118,6 +118,7 @@ th[title]{cursor:help;text-decoration:underline dotted color-mix(in srgb,var(--m
 <script>
 const D = JSON.parse(document.getElementById('dati').textContent);
 const V = D.vigneti;
+const TUTTI = V.concat(V.flatMap(v => v.sub || [])); // Mappe (#513): vigneti e sotto-vigneti (id negativo, «padre» = il vigneto)
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt = (x, d=2) => x == null || isNaN(x) ? '' : Number(x).toLocaleString('it-IT', {minimumFractionDigits:d, maximumFractionDigits:d});
 const settimana = iso => { const d = new Date(iso + 'T12:00:00'); const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())); const g = t.getUTCDay() || 7; t.setUTCDate(t.getUTCDate() + 4 - g); const y0 = new Date(Date.UTC(t.getUTCFullYear(),0,1)); return Math.ceil(((t - y0) / 864e5 + 1) / 7); };
@@ -132,7 +133,7 @@ const vw = v => v.vend && v.vend.data ? settimana(v.vend.data) : null;
 const median = a => { const b = a.filter(x => x != null).sort((x,y) => x-y); if (!b.length) return null; const m = b.length >> 1; return b.length % 2 ? b[m] : (b[m-1]+b[m])/2; };
 
 /* ---------- stato condiviso: correzioni (db) ---------- */
-const S = { corr: {}, righe: {}, conferme: {}, sel: new Set(), soloSel: false, compatta: false, tab: 'insieme', db: null, scrive: true, vitigno: '', cause: null, macchinaOn: null };
+const S = { aperti: new Set(), corr: {}, righe: {}, conferme: {}, sel: new Set(), soloSel: false, compatta: false, tab: 'insieme', db: null, scrive: true, vitigno: '', cause: null, macchinaOn: null };
 const VITIGNI = [...new Set(V.map(v => v.vitigno).filter(Boolean))].sort();
 const CAUSE = [...new Set(V.flatMap(v => Object.values(v.cause || {}).flatMap(o => Object.keys(o))))].sort();
 V.sort((a, b) => (a.vigna || '').localeCompare(b.vigna || '') || a.nome.localeCompare(b.nome));
@@ -286,16 +287,21 @@ function disegnaTabs() {
   document.getElementById('tabs').innerHTML = TABS.map(([k, t]) =>
     `<button role="tab" aria-selected="${S.tab === k}" data-tab="${k}">${t}${n[k] ? `<span class="n w">${n[k]}</span>` : ''}${S.conferme[k]?.ok ? ' <span class="pill ok">✓</span>' : ''}</button>`).join('');
 }
-function righeVisibili() { let r = S.soloSel && S.sel.size ? V.filter(v => S.sel.has(v.id)) : V; if (S.vitigno) r = r.filter(v => v.vitigno === S.vitigno); return r; }
+function righeVisibili() { let r = S.soloSel && S.sel.size ? V.filter(v => S.sel.has(v.id)) : V; if (S.vitigno) r = r.filter(v => v.vitigno === S.vitigno);
+  // Mappe (#513): i sotto-vigneti aperti con «sub» vengono subito sotto il loro vigneto.
+  return r.flatMap(v => S.aperti.has(v.id) ? [v, ...(v.sub || [])] : [v]); }
 // righe raggruppate per vigna: intestazione, vigneti, riga di media (se mediaFn)
 function righeVigna(rigaFn, nCol, mediaFn) {
   const out = []; let cur = null, gruppo = [];
   const chiudi = () => { if (cur != null && mediaFn && gruppo.length > 1) out.push(mediaFn(gruppo, cur)); };
-  for (const v of righeVisibili()) { if (v.vigna !== cur) { chiudi(); cur = v.vigna; gruppo = []; out.push(`<tr class="gruppo"><th colspan="${nCol}">Vigna ${esc(cur)}</th></tr>`); } gruppo.push(v); out.push(rigaFn(v)); }
+  for (const v of righeVisibili()) { if (v.vigna !== cur) { chiudi(); cur = v.vigna; gruppo = []; out.push(`<tr class="gruppo"><th colspan="${nCol}">Vigna ${esc(cur)}</th></tr>`); } if (!v.padre) gruppo.push(v); out.push(rigaFn(v)); }
   chiudi(); return out.join('');
 }
 function thVig(v) { const f = v.vend?.data ? new Date(v.vend.data).toLocaleDateString('it-IT', {day:'numeric', month:'short'}) : '—';
-  return `<th class="v" scope="row"><label style="display:flex;gap:6px;align-items:flex-start;cursor:pointer"><input type="checkbox" data-sel="${v.id}" ${S.sel.has(v.id) ? 'checked' : ''} aria-label="Seleziona ${esc(v.nome)}"><span>${esc(v.nome)}<small>${esc(v.vitigno || '')}${v.impianto ? ' · impianto ' + v.impianto : ''} · vend. ${f}${v.irriguo && v.irriguo !== 9 ? ' · irriguo' : ''}</small></span></label></th>`; }
+  // Mappe (#513): sotto-vigneto rientrato, «sub N» sul vigneto che ne ha (clic = apri/chiudi).
+  if (v.padre) return `<th class="v sotto" scope="row" style="padding-left:28px"><span>↳ ${esc(v.nome)}<small>sotto-vigneto${v.anni[String(D.anno)]?.INDICE != null ? ' · indice ' + fmt(v.anni[String(D.anno)].INDICE, 1) : ''}</small></span></th>`;
+  const sub = v.sub?.length ? ` <button type="button" class="chip-sub" data-sub="${v.id}" aria-expanded="${S.aperti.has(v.id)}" title="Sotto-vigneti con rilievi: clic per ${S.aperti.has(v.id) ? 'chiuderli' : 'aprirli'}" style="font:600 11px var(--mono);border:1px solid var(--line);border-radius:8px;background:${S.aperti.has(v.id) ? 'var(--accent);color:var(--accent-ink)' : 'var(--soft)'};padding:0 5px;cursor:pointer">sub ${v.sub.length}</button>` : '';
+  return `<th class="v" scope="row"><label style="display:flex;gap:6px;align-items:flex-start;cursor:pointer"><input type="checkbox" data-sel="${v.id}" ${S.sel.has(v.id) ? 'checked' : ''} aria-label="Seleziona ${esc(v.nome)}"><span>${esc(v.nome)}<small>${esc(v.vitigno || '')}${v.impianto ? ' · impianto ' + v.impianto : ''} · vend. ${f}${v.irriguo && v.irriguo !== 9 ? ' · irriguo' : ''}</small></span></label>${sub}</th>`; }
 function barraComune(extra = '') {
   return `<div class="bar">${extra}<span class="spazio"></span>
   <select class="s" id="vitigno" aria-label="Filtra per vitigno"><option value="">Tutti i vitigni</option>${VITIGNI.map(x => `<option ${S.vitigno === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>
@@ -488,7 +494,7 @@ function vMeteo() {
 
 function vConferma() {
   const ordP = { stress: 1, sfe: 2, VIGORIA: 3, MORFOLOGIA: 4 }; const el = Object.values(S.corr).sort((a, b) => (ordP[a.par] || 9) - (ordP[b.par] || 9) || (a.tipo === 'ia') - (b.tipo === 'ia') || String(a.vid).localeCompare(String(b.vid)));
-  const nome = id => V.find(v => v.id == id)?.nome || id;
+  const nome = id => TUTTI.find(v => v.id == id)?.nome || id;
   const lab = { stress: 'Stress idrico', sfe: 'SFE', VIGORIA: 'Vigoria', MORFOLOGIA: 'Morfologia' };
   const righe = Object.values(S.righe).filter(r => r.uvaSana != null || r.pulizia != null || r.macchina || r.kgForzato != null || r.certificato);
   return `<div class="spiega"><b>Riepilogo di quello che hai cambiato.</b> Tutto resta salvato qui e lo legge anche il boss di Perleuve per portarlo in Mappe (report fine stagione 2.0, pagina di controllo dell'indice). Niente viene scritto nel database 4Grapes. Le celle proposte dal modello sono segnate: nel report compariranno come «ricostruite, da confermare con l'azienda».</div>
@@ -499,7 +505,7 @@ function vConferma() {
   </tbody></table></div>
   <h3 style="margin:14px 0 6px">Produzione e sanità (${righe.length} vigneti)</h3>
   <div class="wrap" style="max-height:none"><table class="m"><thead><tr><th class="v">Vigneto</th><th>Uva sana %</th><th>Pulizia %</th><th>A macchina</th><th>Kg/vite in pianta</th><th>Certificato</th></tr></thead><tbody>
-  ${righe.map(r => { const v = V.find(x => x.id == r.vid); return v ? `<tr><th class="v">${esc(v.nome)}</th><td class="num">${r.uvaSana ?? ''}</td><td class="num">${r.pulizia ?? ''}</td><td class="num">${r.macchina ? 'sì, −' + (r.perdita ?? 10) + '%' : 'no'}</td><td class="num">${fmt(produzione(v).finale)}</td><td>${r.certificato ? '<span class="pill ok">sì</span>' : ''}</td></tr>` : ''; }).join('') || '<tr><td colspan="6" class="txt">Nessuna.</td></tr>'}
+  ${righe.map(r => { const v = TUTTI.find(x => x.id == r.vid); return v ? `<tr><th class="v">${esc(v.nome)}</th><td class="num">${r.uvaSana ?? ''}</td><td class="num">${r.pulizia ?? ''}</td><td class="num">${r.macchina ? 'sì, −' + (r.perdita ?? 10) + '%' : 'no'}</td><td class="num">${fmt(produzione(v).finale)}</td><td>${r.certificato ? '<span class="pill ok">sì</span>' : ''}</td></tr>` : ''; }).join('') || '<tr><td colspan="6" class="txt">Nessuna.</td></tr>'}
   </tbody></table></div>
   <div class="bar" style="margin-top:12px"><button class="b" id="copia">Copia il riepilogo (testo)</button><span class="sub" id="esito"></span></div>
   ${(() => { const da = TABS.slice(1, -2).filter(([k]) => !S.conferme[k]?.ok).map(([, t]) => t); const fin = S.conferme.finale;
@@ -531,6 +537,7 @@ document.addEventListener('click', async e => {
   const t = e.target;
   if (!pop.hidden && !pop.contains(t) && !t.closest('[data-s],[data-par],[data-sfe],[data-kg]')) chiudiPop();
   const tab = t.closest('[data-tab]'); if (tab) { S.tab = tab.dataset.tab; try { localStorage.setItem('matrici-tab', S.tab); } catch (x) {} chiudiPop(); disegna(); return; }
+  const sb = t.closest('[data-sub]'); if (sb) { const id = +sb.dataset.sub; S.aperti.has(id) ? S.aperti.delete(id) : S.aperti.add(id); disegna(); return; } // Mappe (#513)
   const ac = t.closest('[data-acc]'); if (ac) { const k = kC(+ac.dataset.acc, ac.dataset.accp, String(D.anno)); const p = S.corr[k]; if (p) await salvaCorr(p.vid, p.par, p.col, { valore: p.valore, tipo: 'man', motivo: 'proposta accettata: ' + (p.motivo || '') }); return; }
   const rf = t.closest('[data-rif]'); if (rf) { await salvaCorr(+rf.dataset.rif, rf.dataset.rifp, String(D.anno), null); return; }
   const aa = t.closest('[data-accall]'); if (aa) { const ps = Object.values(S.corr).filter(c => c.par === aa.dataset.accall && c.tipo === 'ia'); for (const p of ps) await salvaCorr(p.vid, p.par, p.col, { valore: p.valore, tipo: 'man', motivo: 'proposta accettata: ' + (p.motivo || '') }); toast(`${ps.length} proposte accettate`); return; }
@@ -543,7 +550,7 @@ document.addEventListener('click', async e => {
   const fz = t.closest('[data-fase]'); if (fz) { S.fase = fz.dataset.fase; disegna(); return; }
   const cf = t.closest('[data-conferma]'); if (cf) { const k = cf.dataset.conferma; salvaConferma(k, !S.conferme[k]?.ok); toast(S.conferme[k]?.ok ? 'Confermato' : 'Conferma tolta'); return; }
   const s = t.closest('[data-s]');
-  if (s) { const v = V.find(x => x.id == s.dataset.s), w = +s.dataset.w; const c = cellaStress(v, w);
+  if (s) { const v = TUTTI.find(x => x.id == s.dataset.s), w = +s.dataset.w; const c = cellaStress(v, w);
     apriPop(s, `<h4>${esc(v.nome)} · sett. dal ${etW(w)}</h4><div class="info">${c.tipo === 'ril' ? 'Rilevato: ' + CLASSI[c.val] : c.tipo === 'vuota' ? 'Nessun rilievo' : (c.tipo === 'ia' ? 'Proposto: ' : 'Corretto: ') + CLASSI[c.val] + (c.c?.motivo ? ' — ' + esc(c.c.motivo) : '')}</div>
       <div class="r">${CLASSI.map((n, i) => `<button class="b" data-cl="${i}" style="background:${COL(i)};color:#1c2620">${n}</button>`).join('')}</div>
       <label class="chk"><input type="checkbox" id="finoVend"> da questa settimana fino alla vendemmia</label>
@@ -555,7 +562,7 @@ document.addEventListener('click', async e => {
       chiudiPop(); toast('Salvato'); };
     return; }
   const pa = t.closest('[data-par]');
-  if (pa) { const v = V.find(x => x.id == pa.dataset.v), par = pa.dataset.par, a = pa.dataset.a; const c = annoVal(v, par, a);
+  if (pa) { const v = TUTTI.find(x => x.id == pa.dataset.v), par = pa.dataset.par, a = pa.dataset.a; const c = annoVal(v, par, a);
     apriPop(pa, `<h4>${esc(v.nome)} · ${par === 'VIGORIA' ? 'vigoria' : 'morfologia'} ${a}</h4><div class="info">Valore: ${c.val == null ? 'nessuno' : fmt(c.val, 1)}${c.tipo !== 'ril' && c.tipo !== 'vuota' ? ' (corretto: ' + esc(corr(v.id, par, a)?.motivo || '') + ')' : ''}</div>
       <div class="r"><input class="n" id="val" type="number" step="0.5" value="${c.val ?? ''}" aria-label="Nuovo valore"></div>
       <textarea id="motivo" rows="2" placeholder="Perché"></textarea>
@@ -564,7 +571,7 @@ document.addEventListener('click', async e => {
       if (ev.target.id === 'togli') { await salvaCorr(v.id, par, a, null); chiudiPop(); } };
     return; }
   const sf = t.closest('[data-sfe]');
-  if (sf) { const v = V.find(x => x.id == sf.dataset.sfe); const c = sfe2026(v); const p = propostaSfe(v);
+  if (sf) { const v = TUTTI.find(x => x.id == sf.dataset.sfe); const c = sfe2026(v); const p = propostaSfe(v);
     apriPop(sf, `<h4>${esc(v.nome)} · SFE ${D.anno}</h4><div class="info">Ora: ${c.val == null ? 'nessuna' : fmt(c.val)} m²/vite${p ? `<br>Proposta: <b>${fmt(p.val)}</b> — ${esc(p.motivo)}` : ''}</div>
       <div class="r"><input class="n" id="val" type="number" step="0.05" value="${c.val ?? ''}" aria-label="SFE"> ${p ? '<button class="b" id="usaP">Usa la proposta</button>' : ''}</div>
       <textarea id="motivo" rows="2" placeholder="Perché"></textarea>
@@ -574,7 +581,7 @@ document.addEventListener('click', async e => {
       if (ev.target.id === 'togli') { await salvaCorr(v.id, 'sfe', 'stagione', null); chiudiPop(); } };
     return; }
   const kg = t.closest('[data-kg]');
-  if (kg) { const v = V.find(x => x.id == kg.dataset.kg); const r = riga(v.id);
+  if (kg) { const v = TUTTI.find(x => x.id == kg.dataset.kg); const r = riga(v.id);
     apriPop(kg, `<h4>${esc(v.nome)} · kg/vite in pianta</h4><div class="info">Calcolato: ${fmt(produzione({ ...v }).finale)}. Forzalo solo se sai il dato vero.</div>
       <div class="r"><input class="n" id="val" type="number" step="0.05" value="${r.kgForzato ?? ''}" aria-label="Kg per vite"></div>
       <div class="r"><button class="b p" id="ok">Forza</button>${r.kgForzato != null ? '<button class="b" id="togli">Torna al calcolo</button>' : ''}<button class="b" onclick="chiudiPop()">Annulla</button></div>`);
@@ -600,7 +607,7 @@ document.addEventListener('click', async e => {
     toast(`${n} valori di SFE proposti`); return; }
   if (t.id === 'proponi_VIGORIA') { let n = 0; for (const v of V) { const a = anomaliaVigoria(v); if (a && !corr(v.id, 'VIGORIA', String(D.anno))) { await salvaCorr(v.id, 'VIGORIA', String(D.anno), { valore: a.val, tipo: 'ia', motivo: a.motivo }); n++; } } toast(n ? `${n} vigorie proposte` : 'Nessuna vigoria anomala'); return; }
   if (t.id === 'proponi_MORFOLOGIA') { let n = 0; for (const v of V) { if (v.anni[String(D.anno)]?.MORFOLOGIA == null && !corr(v.id, 'MORFOLOGIA', String(D.anno))) { const m = median(ANNI.slice(0, -1).map(a => v.anni[a]?.MORFOLOGIA)); if (m != null) { await salvaCorr(v.id, 'MORFOLOGIA', String(D.anno), { valore: m, tipo: 'ia', motivo: 'mediana degli anni prima dello stesso vigneto' }); n++; } } } toast(`${n} morfologie proposte`); return; }
-  if (t.id === 'copia') { const nome = id => V.find(v => v.id == id)?.nome || id;
+  if (t.id === 'copia') { const nome = id => TUTTI.find(v => v.id == id)?.nome || id;
     const txt = [D.azienda + ' ' + D.anno + ' - correzioni', ...Object.values(S.corr).map(c => `${nome(c.vid)} | ${c.par} | ${c.col} | ${c.par === 'stress' ? CLASSI[c.valore] : c.valore} | ${c.tipo === 'ia' ? 'proposta' : 'a mano'} | ${c.motivo || ''}`),
       ...Object.values(S.righe).map(r => `${nome(r.vid)} | produzione | uva sana ${r.uvaSana ?? '-'}% | pulizia ${r.pulizia ?? '-'}% | macchina ${r.macchina ? 'sì ' + (r.perdita ?? 10) + '%' : 'no'} | certificato ${r.certificato ? 'sì' : 'no'}`)].join('\n');
     try { await navigator.clipboard.writeText(txt); document.getElementById('esito').textContent = 'Copiato.'; } catch (x) { document.getElementById('esito').textContent = 'Copia non riuscita: seleziona il riepilogo a mano.'; } return; }

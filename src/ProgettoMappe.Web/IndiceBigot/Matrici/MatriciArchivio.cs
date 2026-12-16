@@ -17,37 +17,47 @@ public static class MatriciArchivio
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
     /// <summary>Il dato da salvare per un documento della pagina (null = tolto); null se il documento non è valido.</summary>
-    public static SalvaMatriceDto? DaDocumento(int azienda, int anno, string? raccolta, string? id, JsonObject? doc, string autore)
+    /// <remarks>
+    /// I sotto-vigneti hanno nella pagina id = −IdSubVigneto: nell'archivio il dato va sul vigneto (<paramref name="padreDi"/>) con
+    /// il parametro <c>matrice.s{IdSubVigneto}.…</c>.
+    /// </remarks>
+    public static SalvaMatriceDto? DaDocumento(int azienda, int anno, string? raccolta, string? id, JsonObject? doc, string autore,
+        Func<int, int?>? padreDi = null)
     {
         if (string.IsNullOrWhiteSpace(id))
             return null;
+        // Vigneto dell'archivio e prefisso del parametro per un id della pagina (negativo = sotto-vigneto).
+        (int Vigneto, string Prefisso)? Dove(int idPagina) =>
+            idPagina > 0 ? (idPagina, MatriciIndice.Prefisso)
+            : idPagina < 0 && padreDi?.Invoke(-idPagina) is { } padre ? (padre, $"{MatriciIndice.Prefisso}s{-idPagina}.")
+            : null;
         switch (raccolta)
         {
             case Correzioni:
             {
                 var parti = id.Split('_', 3);
-                if (parti.Length != 3 || !int.TryParse(parti[0], out var vigneto) || vigneto <= 0)
+                if (parti.Length != 3 || !int.TryParse(parti[0], out var idPagina) || Dove(idPagina) is not var (vigneto, prefisso))
                     return null;
-                var parametro = $"{MatriciIndice.Prefisso}c.{parti[1]}.{parti[2]}";
+                var parametro = $"{prefisso}c.{parti[1]}.{parti[2]}";
                 if (doc is null)
                     return new(azienda, anno, vigneto, parametro, null, null, ArchivioDati.Forzato, "tolta dalla pagina a matrici", autore);
                 var motivo = Taglia(Testo(doc["motivo"]), ArchivioDati.TestoMassimo);
                 var tipo = Testo(doc["tipo"]) == "ia" ? ArchivioDati.Ricostruito : ArchivioDati.Forzato;
                 var copia = Pulito(doc, "motivo", "quando");
-                copia["vid"] = vigneto;
+                copia["vid"] = idPagina;
                 copia["par"] = parti[1];
                 copia["col"] = parti[2];
                 return new(azienda, anno, vigneto, parametro, Numero(doc["valore"]), Testo(copia), tipo, motivo, autore);
             }
             case Righe:
             {
-                if (!int.TryParse(id, out var vigneto) || vigneto <= 0)
+                if (!int.TryParse(id, out var idPagina) || Dove(idPagina) is not var (vigneto, prefisso))
                     return null;
-                var parametro = MatriciIndice.Prefisso + "riga";
+                var parametro = prefisso + "riga";
                 if (doc is null)
                     return new(azienda, anno, vigneto, parametro, null, null, ArchivioDati.Forzato, "", autore);
                 var copia = Pulito(doc, "quando");
-                copia["vid"] = vigneto;
+                copia["vid"] = idPagina;
                 return new(azienda, anno, vigneto, parametro, null, Testo(copia), ArchivioDati.Forzato, "", autore);
             }
             case Conferme:
@@ -78,14 +88,20 @@ public static class MatriciArchivio
                 continue;
             doc["quando"] = d.CreatoIl.ToString("O");
             var resto = d.Parametro[MatriciIndice.Prefisso.Length..];
+            var idPagina = d.IdVigneto.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            if (resto.Length > 2 && resto[0] == 's' && resto.IndexOf('.') is var punto and > 1 && int.TryParse(resto[1..punto], out var idSub))
+            {
+                idPagina = (-idSub).ToString(System.Globalization.CultureInfo.InvariantCulture);
+                resto = resto[(punto + 1)..];
+            }
             if (resto.StartsWith("c.", StringComparison.Ordinal))
             {
                 if (!string.IsNullOrEmpty(d.Motivo))
                     doc["motivo"] = d.Motivo;
-                r[Correzioni][$"{Testo(doc["vid"])}_{Testo(doc["par"])}_{Testo(doc["col"])}"] = doc;
+                r[Correzioni][$"{idPagina}_{Testo(doc["par"])}_{Testo(doc["col"])}"] = doc;
             }
             else if (resto == "riga")
-                r[Righe][d.IdVigneto.ToString(System.Globalization.CultureInfo.InvariantCulture)] = doc;
+                r[Righe][idPagina] = doc;
             else if (resto.StartsWith("conferma.", StringComparison.Ordinal))
                 r[Conferme][resto["conferma.".Length..]] = doc;
         }

@@ -370,8 +370,10 @@ copiata in `Web/IndiceBigot/Matrici/matrici.html` (risorsa; aggiornare = sostitu
 cima) con i dati di `DatiMatrici` (snapshot indice + `/campo` + meteo del fine stagione + vendemmie caricate, forma di
 `prototipo-dati-satta.json`) e un adattatore al posto di `window.claude.use('db')` (`PaginaMatrici`). Le scelte vanno
 nell'archivio #511 con parametri `matrice.*` (`MatriciArchivio`, `GET/POST api/indice-bigot/correzioni/matrici`): non sono i nove
-dell'indice, quindi non lo cambiano finché non si fa il passaggio «usa per l'indice». Mancano ancora: sotto-vigneti, tabelle per fase
-del meteo (`meteoFasi` vuoto), irriguo, scottature con data. Test `MatriciIndiceTests`.
+dell'indice, quindi non lo cambiano finché non si fa il passaggio «usa per l'indice». Sotto-vigneti (con rilievi o indice) nella
+pagina con id = −IdSubVigneto, «sub N» sul vigneto (unica aggiunta di Mappe alla v3, `TUTTI`/`S.aperti`); nell'archivio sul vigneto
+con parametro `matrice.s{IdSubVigneto}.…`. Mancano ancora: tabelle per fase del meteo (`meteoFasi` vuoto), irriguo, scottature con
+data, colonna AWC. Test `MatriciIndiceTests`.
 **Vigneti estirpati** (task #509): lo snapshot dell'indice tiene `Vigneto.Estirpo` e l'anno dell'estirpo (`YEAR(DataEstirpo)`, poi
 `AnnoEstirpo`; `VignetoReportDto.Estirpato/AnnoEstirpo`; snapshot di prima senza le colonne = nessuno estirpato). Controllo dell'indice
 e report fine stagione 2.0 li tolgono **dall'anno dell'estirpo in poi** (decisione del proprietario 16/12: gli anni prima restano per

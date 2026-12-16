@@ -434,16 +434,19 @@ app.MapGet("/indice-bigot/matrici", async (int azienda, int? anno, HttpContext c
     }
 });
 app.MapPost("/indice-bigot/matrici/salva", async (int azienda, int anno, System.Text.Json.Nodes.JsonObject corpo, HttpContext contesto,
-    ReportisticaApiClient reportistica, ILogger<Program> logger, CancellationToken ct) =>
+    ReportisticaApiClient reportistica, VignetiApiClient api, ILogger<Program> logger, CancellationToken ct) =>
 {
     var autore = contesto.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
     if (string.IsNullOrWhiteSpace(autore) || contesto.User.FindFirst(AccessoServizio.ClaimVia) is not null)
         return Results.StatusCode(StatusCodes.Status403Forbidden);
-    if (ProgettoMappe.Web.IndiceBigot.Matrici.MatriciArchivio.DaDocumento(azienda, anno, corpo["coll"]?.GetValue<string>(),
-            corpo["id"]?.ToString(), corpo["doc"] as System.Text.Json.Nodes.JsonObject, autore) is not { } dato)
-        return Results.BadRequest("Scelta non valida.");
     try
     {
+        var id = corpo["id"]?.ToString();
+        // Sotto-vigneto (id negativo nella pagina): il dato va sul vigneto a cui appartiene.
+        var sottovigneti = id is { Length: > 0 } && id[0] == '-' ? (await api.GetIndiceBigotReportAsync(azienda, ct))?.Sottovigneti : null;
+        if (ProgettoMappe.Web.IndiceBigot.Matrici.MatriciArchivio.DaDocumento(azienda, anno, corpo["coll"]?.GetValue<string>(), id,
+                corpo["doc"] as System.Text.Json.Nodes.JsonObject, autore, sub => sottovigneti?.FirstOrDefault(s => s.Id == sub)?.IdVigneto) is not { } dato)
+            return Results.BadRequest("Scelta non valida.");
         var esito = await reportistica.SalvaMatriceAsync(dato, ProgettoMappe.Web.Portale.UtentePortale.IdUtente(contesto.User), ct);
         return esito.Valore is not null ? Results.NoContent() : Results.BadRequest(esito.Errore ?? "Non salvata.");
     }

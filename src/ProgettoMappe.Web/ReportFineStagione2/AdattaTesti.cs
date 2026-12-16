@@ -1,37 +1,34 @@
 namespace ProgettoMappe.Web.ReportFineStagione2;
 
 /// <summary>
-/// Testi che non si sovrappongono (task #513, segnalato da Giovanni il 16/12): dopo che il kit ha disegnato una slide, se il corpo
-/// non ci sta (testo che finisce sulla fonte o fuori dalla slide) Mappe lo rimpicciolisce a passi del 5% fino al 70%, e un numero
-/// grande di un riquadro (KPI) più largo del suo riquadro scende di carattere. Il kit di Marco resta com'è: è uno script in più,
-/// messo come quello delle correzioni prima delle funzioni del kit, che guarda quando una slide viene disegnata.
+/// Testi e grafici che non si sovrappongono (task #513, segnalato da Giovanni il 16/12). Il primo rimedio (rimpicciolire con
+/// JavaScript quello che sborda) a schermo funzionava ma nel PDF stampato dal server no: ora l'impaginazione è **fissa**, in CSS,
+/// e vale uguale a schermo e in stampa. Nelle slide con un grafico il piè di pagina (fonte e numero) entra nel flusso della slide
+/// sotto il corpo, con un margine fisso sopra: il corpo finisce sempre prima della fonte, qualunque sia la sua lunghezza. Il
+/// disegno del grafico si stringe in altezza per stare nello spazio che resta (proporzioni mantenute, centrato), la legenda resta
+/// sotto. Resta in JavaScript solo il numero grande di un riquadro (KPI) più largo del suo riquadro, che scende di carattere.
+/// Il kit di Marco resta com'è: è uno stile e uno script in più, messi come quello delle correzioni prima delle funzioni del kit.
 /// </summary>
 public static class AdattaTesti
 {
-    public const string Script = """
+    /// <summary>Margine fisso fra il corpo della slide e la fonte, in px della slide (1600 × 900).</summary>
+    public const int MargineSopraPiede = 30;
+
+    public static readonly string Script = $$"""
+        <style>
+        /* Mappe (task #513): impaginazione fissa delle slide con grafici, uguale a schermo e nel PDF. */
+        .slide:has(.grafico){padding-bottom:26px}
+        .slide:has(.grafico) > .piede{position:relative;left:auto;right:auto;bottom:auto;flex:none;margin-top:{{MargineSopraPiede}}px}
+        .slide:has(.grafico) .corpo > .colonna{min-height:0}
+        .slide:has(.grafico) .grafico{min-height:0}
+        .slide:has(.grafico) .grafico > .g{flex:1 1 0;min-height:0;display:flex;flex-direction:column}
+        .slide:has(.grafico) .grafico > .g > svg{flex:1 1 0;min-height:0;height:auto}
+        .slide:has(.grafico) .grafico > .g > .legenda{flex:none}
+        </style>
         <script>
-        /* Mappe (task #513): caratteri che si adattano quando il testo non ci sta; il kit di Marco resta com'è. */
+        /* Mappe (task #513): numeri dei riquadri che non escono dal riquadro; il kit di Marco resta com'è. */
         (function(){
-          // Sborda se qualcosa del corpo (anche le etichette dei grafici, che escono dal disegno) finisce sul piè di pagina o fuori
-          // dalla slide a destra o a sinistra (PDF di Satta, 16/12: etichette ruotate sopra la nota, nomi tagliati a sinistra).
-          function sborda(sl, corpo){
-            if (corpo.scrollHeight > corpo.clientHeight + 2 || corpo.scrollWidth > corpo.clientWidth + 2) return true;
-            var rs = sl.getBoundingClientRect(), piede = sl.querySelector(".piede"), fonte = piede && piede.querySelector(".fonte");
-            var limite = (fonte && fonte.textContent.trim() ? fonte : piede || sl).getBoundingClientRect().top - 4;
-            if (!piede) limite = rs.bottom;
-            var tutti = corpo.querySelectorAll("*");
-            for (var i = 0; i < tutti.length; i++) {
-              var r = tutti[i].getBoundingClientRect(); if (!r.width && !r.height) continue;
-              if (r.bottom > limite || r.left < rs.left - 1 || r.right > rs.right + 1) return true;
-            }
-            return false;
-          }
           function adatta(sl){
-            var corpo = sl.querySelector(".corpo"); if (!corpo) return;
-            var figli = [].slice.call(corpo.children);
-            figli.forEach(function(f){ f.style.zoom = ""; });
-            function esce(){ return sborda(sl, corpo); }
-            for (var z = 0.95; z >= 0.599 && esce(); z -= 0.05) figli.forEach(function(f){ f.style.zoom = z.toFixed(2); });
             [].forEach.call(sl.querySelectorAll(".kpi .n"), function(n){
               n.style.fontSize = "";
               for (var px = 60; px >= 36 && n.scrollWidth > n.clientWidth + 1; px -= 4) n.style.fontSize = px + "px";
@@ -44,7 +41,6 @@ public static class AdattaTesti
             var t = m.target.nodeType === 1 ? m.target : m.target.parentElement;
             if (t && t.closest) segna(t.closest(".slide"));
           }); }).observe(document.documentElement, { childList: true, subtree: true });
-          // In stampa (PDF dal server) il kit disegna tutto subito: si adatta subito, senza aspettare, così Chromium stampa già sistemato.
           document.addEventListener("DOMContentLoaded", function(){ if (document.body.classList.contains("stampa")) [].forEach.call(document.querySelectorAll(".slide"), adatta); });
           window.addEventListener("load", function(){ [].forEach.call(document.querySelectorAll(".slide.active, body.stampa .slide"), segna); });
           window.addEventListener("beforeprint", function(){ [].forEach.call(document.querySelectorAll(".slide"), adatta); });

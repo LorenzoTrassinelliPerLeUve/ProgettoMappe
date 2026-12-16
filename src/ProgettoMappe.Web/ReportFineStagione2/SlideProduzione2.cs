@@ -59,7 +59,7 @@ public static partial class SlideAutomatiche2
             ["stimaProduzione"] = new
             {
                 tipo = "barre", unita = "Produzione (q/ha)", w = 860, h = 460, decimali = 0,
-                categorie = righe.Select(r => r.Nome).ToArray(),
+                categorie = righe.Select(r => EtichettaAsse(r.Nome)).ToArray(),
                 serie = new object[]
                 {
                     new { nome = "stima", valori = righe.Select(r => R(r.Stima!.Value, 0)).ToArray(), colore = G },
@@ -98,7 +98,7 @@ public static partial class SlideAutomatiche2
             ["produzioneEttaro"] = new
             {
                 tipo = "barre", unita = "Produzione (q/ha)", w = 900, h = 460, decimali = 0,
-                categorie = vigneti.Select(id => nomi.GetValueOrDefault(id, $"Vigneto {id}")).ToArray(),
+                categorie = vigneti.Select(id => EtichettaAsse(nomi.GetValueOrDefault(id, $"Vigneto {id}"))).ToArray(),
                 serie = new object[]
                 {
                     new { nome = Anno(annata - 2), valori = Valori(annata - 2), colore = "#DCDCDC" },
@@ -133,7 +133,7 @@ public static partial class SlideAutomatiche2
             ["indiceBigotComponenti"] = new
             {
                 tipo = "barreImpilate", unita = "Indice Bigot (punti)", w = 900, h = 480, decimali = 0,
-                categorie = completi.Select(i => nomi.GetValueOrDefault(i.Id, $"Vigneto {i.Id}")).ToArray(),
+                categorie = completi.Select(i => EtichettaAsse(nomi.GetValueOrDefault(i.Id, $"Vigneto {i.Id}"))).ToArray(),
                 componenti = parametri.Select((p, k) => new { nome = p.Breve, colore = colori[k] }).ToArray(),
                 valori = completi.Select(i => parametri.Select(p => R(righe.Where(r => r.IdVigneto == i.Id
                     && string.Equals(r.IdParametro, p.Id, StringComparison.OrdinalIgnoreCase)).Sum(r => r.Punteggio ?? 0), 1)).ToArray()).ToArray(),

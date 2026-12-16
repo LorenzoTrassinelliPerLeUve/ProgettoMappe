@@ -132,7 +132,7 @@ public static partial class SlideAutomatiche2
             ["sanitaVigneti"] = new
             {
                 tipo = "barreImpilate", unita = "Grappoli colpiti (%)", w = 900, h = 370, suffisso = "%", decimali = 1,
-                categorie = vignetiRilevati.Select(id => nomi.GetValueOrDefault(id, $"Vigneto {id}")).ToArray(),
+                categorie = vignetiRilevati.Select(id => EtichettaAsse(nomi.GetValueOrDefault(id, $"Vigneto {id}"))).ToArray(),
                 componenti = principali.Select((t, i) => new { nome = t.Nome, colore = new[] { V, L, G, S }[i] }).ToArray(),
                 valori = vignetiRilevati.Select(id => principali.Select(t => R(t.PerVigneto.GetValueOrDefault(id), 1)).ToArray()).ToArray(),
             },
@@ -163,9 +163,10 @@ public static partial class SlideAutomatiche2
         {
             ["scottature"] = new
             {
-                tipo = "barre", unita = "Grappoli colpiti (%)", w = 860, h = 460, suffisso = "%", decimali = 1,
-                categorie = perVigneto.Select(x => x.Nome).ToArray(),
-                serie = new[] { new { nome = "Scottature", valori = perVigneto.Select(x => R(x.Valore, 1)).ToArray() } },
+                // Barre orizzontali (task #513): i nomi interi stanno a sinistra, mai ruotati né tagliati fuori dalla slide.
+                tipo = "barreH", unita = "Grappoli colpiti (%)", w = 860, altezzaRiga = 30, dimEtichette = 17, suffisso = "%", decimali = 1,
+                etichette = perVigneto.Select(x => x.Nome).ToArray(),
+                valori = perVigneto.Select(x => R(x.Valore, 1)).ToArray(),
                 evidenzia = 0, legenda = false,
             },
         };

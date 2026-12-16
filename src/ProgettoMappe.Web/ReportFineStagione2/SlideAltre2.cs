@@ -77,7 +77,7 @@ public static partial class SlideAutomatiche2
             ["escaSintomi"] = new
             {
                 tipo = "barreImpilate", unita = "Piante con sintomi (%)", w = 900, h = 470, suffisso = "%", decimali = 1,
-                categorie = vigneti.Select(id => nomi.GetValueOrDefault(id, $"Vigneto {id}")).ToArray(),
+                categorie = vigneti.Select(id => EtichettaAsse(nomi.GetValueOrDefault(id, $"Vigneto {id}"))).ToArray(),
                 @base = vigneti.Select(id => R(piante[id], 0)).ToArray(),
                 componenti = valori.Select(v => new
                 {

@@ -27,15 +27,19 @@ public static partial class SlideAutomatiche2
         if (varieta.Count < 2)
             return null;
         var massimo = Math.Ceiling(Math.Max(varieta.Max(v => v.Sfe), varieta.Max(v => v.Kg)) * 2) / 2 + 0.5;
+        // Etichette che non si coprono (task #513, PDF di Satta: nomi delle varietà uno sull'altro e sulla scritta del limite):
+        // le posizioni le sceglie Mappe con le stesse misure del kit, la scritta del limite va in alto a destra sulla retta.
+        var posEtichetta = new[] { massimo * 0.74, massimo * 0.74 - massimo * 0.1 };
+        var posizioni = PosizioniEtichette(varieta.Select(v => (v.Kg, v.Sfe, v.Ettari, v.Nome)).ToList(), massimo, posEtichetta);
         var dati = new Dictionary<string, object>
         {
             ["sfeVarieta"] = new
             {
-                tipo = "dispersione", w = 900, h = 600, colora = "sotto",
+                tipo = "dispersione", w = LarghezzaDispersione, h = AltezzaDispersione, colora = "sotto",
                 x = new { unita = "Produzione (kg per vite)", min = 0, max = massimo, passo = 0.5 },
                 y = new { unita = "SFE (m² per vite)", min = 0, max = massimo, passo = 0.5 },
-                retta = new { pendenza = 1, etichetta = "limite 1 m²/kg", zona = "troppa uva per la foglia" },
-                punti = varieta.Select(v => new { nome = v.Nome, x = R(v.Kg, 2), y = R(v.Sfe, 2), peso = R(v.Ettari, 2) }).ToArray(),
+                retta = new { pendenza = 1, etichetta = "limite 1 m²/kg", zona = "troppa uva per la foglia", posEtichetta },
+                punti = varieta.Select((v, i) => new { nome = v.Nome, x = R(v.Kg, 2), y = R(v.Sfe, 2), peso = R(v.Ettari, 2), pos = posizioni[i] }).ToArray(),
             },
         };
         var sotto = varieta.Where(v => v.Sfe < v.Kg).Select(v => v.Nome).ToList();
@@ -50,6 +54,88 @@ public static partial class SlideAutomatiche2
         return new(26, Sezione(26, "slide", corpo, fonte,
             "Lo stesso confronto della slide dell'equilibrio, raggruppato per varietà. Si toglie se l'azienda ha una varietà sola."),
             dati, fonte);
+    }
+
+    internal const int LarghezzaDispersione = 900, AltezzaDispersione = 600;
+
+    /// <summary>
+    /// Posizione dell'etichetta di ogni punto della dispersione ([dx, dy, ancoraggio] del kit), scelta fra otto intorno al punto: la
+    /// prima che non copre etichette già messe, altri punti né la scritta del limite e resta dentro il disegno; se nessuna è libera,
+    /// quella che copre meno. Misure del kit: margini 84/24/14/72, raggio 6 + 3,2·√ettari, testo 18 px (largo circa 0,6 per lettera).
+    /// </summary>
+    public static object[] PosizioniEtichette(IReadOnlyList<(double X, double Y, double Peso, string Nome)> punti, double massimo, double[] posLimite)
+    {
+        const double ml = 84, mr = 24, mt = 14, mb = 72;
+        double iw = LarghezzaDispersione - ml - mr, ih = AltezzaDispersione - mt - mb;
+        double Px(double v) => ml + iw * v / massimo;
+        double Py(double v) => mt + ih * (massimo - v) / massimo;
+        static double Largo(string s) => s.Length * 18 * 0.62 + 4;
+        var occupati = new List<(double X0, double Y0, double X1, double Y1)>();
+        var limite = (X0: Px(posLimite[0]), Y0: Py(posLimite[1]) - 20, X1: Px(posLimite[0]) + Largo("limite 1 m²/kg") + 6, Y1: Py(posLimite[1]) + 6);
+        occupati.Add(limite);
+        var cerchi = punti.Select(p => (X: Px(p.X), Y: Py(p.Y), R: 6 + 3.2 * Math.Sqrt(Math.Max(p.Peso, 0)))).ToList();
+        foreach (var c in cerchi)
+            occupati.Add((c.X - c.R, c.Y - c.R, c.X + c.R, c.Y + c.R));
+        static double Copre((double X0, double Y0, double X1, double Y1) a, (double X0, double Y0, double X1, double Y1) b) =>
+            Math.Max(0, Math.Min(a.X1, b.X1) - Math.Max(a.X0, b.X0)) * Math.Max(0, Math.Min(a.Y1, b.Y1) - Math.Max(a.Y0, b.Y0));
+        (double Dx, double Dy, string A)[] Candidati(double r) =>
+        [
+            (r + 6, 6, "start"), (-(r + 6), 6, "end"), (0, -(r + 8), "middle"), (0, r + 22, "middle"),
+            (r + 4, -(r + 2), "start"), (-(r + 4), -(r + 2), "end"), (r + 4, r + 18, "start"), (-(r + 4), r + 18, "end"),
+            (0, -(r + 32), "middle"), (0, r + 46, "middle"), (r + 4, -(r + 26), "start"), (r + 4, r + 42, "start"),
+            (-(r + 4), -(r + 26), "end"), (-(r + 4), r + 42, "end"),
+        ];
+        (double X0, double Y0, double X1, double Y1) Rettangolo(int i, (double Dx, double Dy, string A) c)
+        {
+            var (x, y, _) = cerchi[i];
+            var w = Largo(punti[i].Nome);
+            var tx = x + c.Dx;
+            var x0 = c.A == "end" ? tx - w : c.A == "middle" ? tx - w / 2 : tx;
+            return (x0 - 2, y + c.Dy - 17, x0 + w, y + c.Dy + 6);
+        }
+        var scelte = new (double Dx, double Dy, string A)?[punti.Count];
+        double Costo(int i, (double Dx, double Dy, string A) c)
+        {
+            var rett = Rettangolo(i, c);
+            var costo = occupati.Where((o, k) => k != i + 1).Sum(o => Copre(rett, o));
+            for (var j = 0; j < punti.Count; j++)
+                if (j != i && scelte[j] is { } altra)
+                    costo += Copre(rett, Rettangolo(j, altra));
+            if (rett.X0 < ml || rett.X1 > LarghezzaDispersione - mr || rett.Y0 < 0 || rett.Y1 > mt + ih)
+                costo += 100_000;
+            return costo;
+        }
+        // Prima i punti più affollati, così hanno più scelta; poi qualche giro in cui ogni etichetta si risposta se trova di meglio.
+        var ordine = Enumerable.Range(0, punti.Count)
+            .OrderByDescending(i => cerchi.Count(c => Math.Abs(c.X - cerchi[i].X) < 160 && Math.Abs(c.Y - cerchi[i].Y) < 60)).ToList();
+        for (var giro = 0; giro < 6; giro++)
+        {
+            var cambiato = false;
+            foreach (var i in ordine)
+            {
+                var attuale = scelte[i];
+                var meglio = attuale is { } a ? Costo(i, a) : double.MaxValue;
+                if (meglio == 0)
+                    continue;
+                foreach (var cand in Candidati(cerchi[i].R))
+                {
+                    var costo = Costo(i, cand);
+                    if (costo < meglio)
+                        (meglio, scelte[i], cambiato) = (costo, cand, true);
+                    if (costo == 0)
+                        break;
+                }
+            }
+            if (!cambiato)
+                break;
+        }
+        var risultato = new object[punti.Count];
+        for (var i = 0; i < punti.Count; i++)
+        {
+            var c = scelte[i] ?? Candidati(cerchi[i].R)[0];
+            risultato[i] = new object[] { Math.Round(c.Dx, 1), Math.Round(c.Dy, 1), c.A };
+        }
+        return risultato;
     }
 
     /// <summary>

@@ -120,7 +120,7 @@ public static partial class SlideAutomatiche2
 
     /// <summary>
     /// Slide 57 (la quarta della serie del kit): quanto prodotto si è usato, per ettaro aziendale, nell'annata e nelle due prima; i
-    /// 6 prodotti più usati, ognuno con la sua unità (kg/ha o l/ha).
+    /// 5 prodotti più usati (al massimo 5: con 6 l'ultimo usciva dalla slide, PDF di Satta, task #513), ognuno con la sua unità (kg/ha o l/ha).
     /// </summary>
     public static SlidePronta? QuantitaProdotti(DifesaReportFineStagioneDto? difesa, CampoReportFineStagioneDto? campo, int annata)
     {
@@ -133,7 +133,7 @@ public static partial class SlideAutomatiche2
         var anni = Enumerable.Range(annata - 2, 3).ToList();
         var quantita = ProdottiPerTrattamento(difesa).Where(t => anni.Contains(t.Anno) && t.DosePerEttaro > 0)
             .GroupBy(t => (t.NumReg!, t.Anno)).ToDictionary(g => g.Key, g => g.Sum(t => t.DosePerEttaro!.Value * Ettari(campo, t.IdVigneto)));
-        var principali = quantita.Where(q => q.Key.Item2 == annata).OrderByDescending(q => q.Value).Take(6).Select(q => q.Key.Item1).ToList();
+        var principali = quantita.Where(q => q.Key.Item2 == annata).OrderByDescending(q => q.Value).Take(5).Select(q => q.Key.Item1).ToList();
         if (principali.Count == 0)
             return null;
         var dati = new Dictionary<string, object>

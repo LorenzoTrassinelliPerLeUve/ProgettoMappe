@@ -256,8 +256,8 @@ e `…/pubblicato/pdf`; chi è in consulenza vede solo quella. Dati dietro la sl
 `/report-fine-stagione-2/slide?azienda=&annata=&n=` (anteprima + righe grezze per slide da `DatiSlide2`, Excel `…/slide/{n}/excel`).
 Correzioni di Giovanni (task #513, proposta del resto in `docs/specifiche/linee-guida-giovanni-2026-12-16/PROPOSTA.md`): slide 23 =
 colonne impilate per classi di vigoria e anni (colori di `Tematismi:Vigoria`), etichette delle medie esplicite («media delle temperature
-medie/massime»), gradi giorno della 12 sulle ultime `MassimoAnnateColonne` (15) annate, `AdattaTesti` (script in più: corpo che non ci sta
-rimpicciolito fino al 70%). Bozza statica con dati inventati in `wwwroot/bozze/linee-guida-giovanni/`. **Prepara a capitoli** (pezzo B):
+medie/massime»), gradi giorno della 12 sulle ultime `MassimoAnnateColonne` (15) annate, `AdattaTesti` (stile in più,
+**impaginazione fissa**: il rimpicciolimento in JavaScript nel PDF non agiva). Bozza statica con dati inventati in `wwwroot/bozze/linee-guida-giovanni/`. **Prepara a capitoli** (pezzo B):
 `CatalogoSlide2.Capitoli` (ogni slide in un capitolo solo; l'esca sta con la sanità), linguette verde pieno/in parte/grigio, «metti/togli
 tutto il capitolo» (una scelta per slide), sotto ogni slide solo le cose da guardare di `CoseStrane2` (test `PreparaCapitoliTests`).
 Test `ReportFineStagione2Tests`; prova contro i report di Marco in `prova-esempi.md` (i report d'esempio sono dati dei clienti:
@@ -399,7 +399,11 @@ testi» = `ChatSlide.RichiestaScriviTesti` slide per slide con i DATI dei suoi g
 modello ancora d'esempio (`data-esempio`, segnaposto fra quadre fuori da didascalie e note, nomi dei report d'esempio) e mai corretta
 **non va mai** nel PDF né nella pubblicazione (tolta con `salva = false`), per chi prepara resta segnata e non si stampa; «Pubblica»
 rifiuta e dice quali; le slide automatiche non devono mai avere segnaposto fra quadre (test `CancelloDuro_NienteEsempiNelPdfNeAlCliente`).
-`AdattaTesti` guarda anche le etichette dei grafici: niente sopra il piè di pagina né fuori ai lati (in stampa subito al DOMContentLoaded).
+Scritte sovrapposte (PDF di Satta del 16/12): rimedi **fissi**, mai adattivi. `AdattaTesti` = CSS: nelle slide con grafico il piè di pagina
+entra nel flusso sotto il corpo (margine `MargineSopraPiede`) e il disegno si stringe nello spazio che resta (`flex:1 1 0`; con `flex:0 1 auto`
+Chromium non lo stringeva). Nomi sull'asse X dei grafici a colonne per vigneto con `SlideAutomatiche2.EtichettaAsse` (≤ 18 caratteri), scottature
+a barre orizzontali, etichette della dispersione per varietà da `PosizioniEtichette`, prodotti al massimo 5. Prova sul PDF vero di Chromium:
+`ImpaginazionePdfTests` (slide con le forme di Satta, PDF nella cartella temporanea, da guardare con pdftoppm).
 Chiave di Claude: `MAPPE_CHIAVE_CLAUDE` nel compose, `~/segreti/anthropic-mappe.txt` predefinito per l'anteprima.
 **Vigneti estirpati** (task #509): lo snapshot dell'indice tiene `Vigneto.Estirpo` e l'anno dell'estirpo (`YEAR(DataEstirpo)`, poi
 `AnnoEstirpo`; `VignetoReportDto.Estirpato/AnnoEstirpo`; snapshot di prima senza le colonne = nessuno estirpato). Controllo dell'indice

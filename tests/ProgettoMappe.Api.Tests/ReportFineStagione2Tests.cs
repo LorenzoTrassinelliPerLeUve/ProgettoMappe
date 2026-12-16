@@ -115,7 +115,7 @@ public class ReportFineStagione2Tests
         }
     }
 
-    private sealed class RegistroPdf : Microsoft.Extensions.Logging.ILogger<ProgettoMappe.Web.Report.ConvertitorePdf>
+    internal sealed class RegistroPdf : Microsoft.Extensions.Logging.ILogger<ProgettoMappe.Web.Report.ConvertitorePdf>
     {
         public List<string> Messaggi { get; } = [];
 

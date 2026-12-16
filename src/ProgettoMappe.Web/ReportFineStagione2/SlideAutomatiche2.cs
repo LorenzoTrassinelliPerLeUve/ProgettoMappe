@@ -36,6 +36,28 @@ public static partial class SlideAutomatiche2
         $"  <div class=\"piede\"><span class=\"fonte\">{fonte}</span><span class=\"num\"></span></div>\n" +
         $"  <div class=\"nota\">{nota}</div>\n</section>";
 
+    /// <summary>Lunghezza massima di un nome sull'asse X dei grafici a colonne per vigneto (vedi <see cref="EtichettaAsse"/>).</summary>
+    public const int MassimoEtichettaAsse = 18;
+
+    /// <summary>
+    /// Nome di un vigneto sull'asse X di un grafico a colonne (task #513, PDF di Satta del 16/12): con molti vigneti il kit ruota i
+    /// nomi, e un nome lungo finiva sopra la fonte o tagliato a sinistra della slide. Oltre <see cref="MassimoEtichettaAsse"/>
+    /// caratteri si accorciano le parole lunghe da sinistra («Cabernet Sauvignon Vecchio» → «Cab. Sau. Vecchio»), l'ultima resta
+    /// intera; se non basta si taglia con «…». Rimedio fisso nei dati: non dipende da come il browser stampa.
+    /// </summary>
+    public static string EtichettaAsse(string nome)
+    {
+        var n = string.Join(' ', nome.Split(' ', StringSplitOptions.RemoveEmptyEntries));
+        if (n.Length <= MassimoEtichettaAsse)
+            return n;
+        var parole = n.Replace('_', ' ').Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        for (var i = 0; i < parole.Length - 1 && string.Join(' ', parole).Length > MassimoEtichettaAsse; i++)
+            if (parole[i].Length > 4)
+                parole[i] = parole[i][..3] + ".";
+        n = string.Join(' ', parole);
+        return n.Length <= MassimoEtichettaAsse ? n : n[..(MassimoEtichettaAsse - 1)].TrimEnd() + "…";
+    }
+
     internal static string Kpi(string numero, string unita, string etichetta, string commento) =>
         $"      <div class=\"kpi\"><div class=\"n\">{numero}{(unita.Length > 0 ? $"<small>{unita}</small>" : "")}</div>" +
         $"<div class=\"l\">{etichetta}</div><div class=\"c\">{commento}</div></div>";

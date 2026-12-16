@@ -4,6 +4,21 @@ Fonte: RIASSUNTO.md, trascrizione.txt, telefonata-15-12.md, prototipo-matrici-sa
 prototipo-dati-satta.json) e FEEDBACK-PROTOTIPO-V2.md. Decisione del proprietario (16/12 14:32): «se la proposta di Mappe
 rispetta la versione 3 dell'artefatto, iniziamola». Ordine: A → B → D → E → C; a ogni pezzo anteprima, schermate, rilascio.
 
+## Aggiornamento 16/12 pomeriggio: il report «alla Giovanni» (REPORT-COME-GIOVANNI.md)
+Ordine deciso dal proprietario: A matrici → B capitoli + punti 1, 2, 4, 5 → C chat sulla slide → D meteo → E eventi estremi.
+Fatto il 16/12 (prima versione, in anteprima, rilascio chiesto a ogni tappa):
+| Punto | Stato | Resta da fare (giorni) |
+|---|---|---|
+| A matrici per parametro, sotto-vigneti, meteo per fase | fatto | conferma finale «metti tutto nel report» che porta le correzioni nell'indice (1–2); date delle fasi modificabili, irriguo, AWC, scottature con data (1–2) |
+| 1 esce già fatto | tasto «Scrivi tutti i testi»: Claude scrive i commenti di ogni slide automatica dai suoi dati; le slide senza dati restano fuori con il motivo | partire da solo dopo la conferma delle matrici, prompt della skill del kit di Marco, testi da Bacca (1–2) |
+| 2 lettura a sfoglio con pallini | pannello «Slide da guardare»: verde/giallo/rosso per slide, filtro «solo da guardare», clic = vai alla slide | miniature delle slide (1) |
+| 3 correggere parlando | testi e aspetto dei grafici (caratteri, asse, dimensioni, togli un'annata), ogni modifica con «Annulla» | richieste sui dati che passano dall'archivio con il motivo, dettatura (2) |
+| 4 capitoli | fatto (Prepara) | capitoli anche dentro il report a sfoglio (0,5) |
+| 5 solo le cose strane | fatto (Prepara e pannello) | record e posizioni («agosto 4° più caldo su 43») per le slide del clima (1) |
+| 6 ricostruiti segnati | nella fonte delle slide dell'indice con correzioni, anche nel PDF e per il cliente | segnare anche lo stress idrico simulato e i meteo presi da altri vigneti (0,5) |
+| C chat · D due periodi · E eventi estremi | fatti | soglie degli eventi da decidere con Giovanni |
+Stima di quello che resta: **8–11 giorni**. La chat (1 e 3) si accende con la chiave di Claude in un file (vedi la task).
+
 ## Cosa è cambiato rispetto alla prima stesura (allineamento alla versione 3)
 Il pezzo A **non** è più la bozza a dati inventati: Mappe fa **come la versione 3** (stesse schede, stesse regole), con i
 dati di Mappe e le correzioni nell'archivio provvisorio #511. Punto per punto:

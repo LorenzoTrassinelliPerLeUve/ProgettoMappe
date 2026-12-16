@@ -52,6 +52,13 @@ public class VignetiApiClient
             ProgettoMappe.Web.IndiceBigot.ControlloIndice.ConCorrezioni(indice, correzioni), annata);
     }
 
+    /// <summary>I valori corretti dell'indice dell'azienda (archivio, senza motivi), per segnare i dati ricostruiti nel report; vuoto se non leggibili.</summary>
+    public async Task<IReadOnlyList<CorrezioneIndiceDto>> GetCorrezioniIndiceValoriAsync(int aziendaId, CancellationToken ct = default)
+    {
+        using var risposta = await _http.GetAsync($"api/aziende/{aziendaId}/indice-bigot/correzioni", ct);
+        return risposta.IsSuccessStatusCode ? await risposta.Content.ReadFromJsonAsync<List<CorrezioneIndiceDto>>(ct) ?? [] : [];
+    }
+
     /// <summary>Meteo giornaliero per vigneto del report fine stagione (task #201); null se fuori perimetro.</summary>
     public async Task<MeteoReportFineStagioneDto?> GetMeteoReportFineStagioneAsync(int aziendaId, CancellationToken ct = default)
     {

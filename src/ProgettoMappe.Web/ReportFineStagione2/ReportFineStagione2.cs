@@ -68,6 +68,15 @@ public static class ReportFineStagione2
         return perNumero;
     }
 
+    /// <summary>Il pallino di ogni slide del catalogo (<see cref="StatoSlide2"/>) per questi dati e queste correzioni dei testi.</summary>
+    public static IReadOnlyList<StatoSlide2.Stato> Stati(IReadOnlyDictionary<int, SlidePronta> automatiche, IReadOnlyDictionary<string, string> correzioniTesti,
+        int correzioniIndice) =>
+        CatalogoSlide2.Voci.Select(v => StatoSlide2.Di(v, automatiche.GetValueOrDefault(v.Numero),
+            ModelloKit.Kit.Di(v.Numero).Any(k => k.Html.Contains("data-esempio", StringComparison.Ordinal)),
+            correzioniTesti.Keys.Any(k => k == v.Numero.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                || k.StartsWith($"{v.Numero}#", StringComparison.Ordinal)),
+            correzioniIndice)).ToList();
+
     /// <summary>La scaletta proposta per questi dati (vedi <see cref="CatalogoSlide2.Proposta"/>).</summary>
     public static IReadOnlyList<int> Proposta(IReadOnlyDictionary<int, SlidePronta> automatiche) =>
         CatalogoSlide2.Proposta(automatiche.Keys.ToHashSet());
@@ -142,9 +151,33 @@ public static class ReportFineStagione2
         // Le foto del consulente (tappa B2) al loro posto, dentro la pagina; i tasti per cambiarle solo per chi può salvare.
         html = FotoReport2.Applica(html, await FotoReport2.LeggiAsync(reportistica, azienda, annata, ct));
         var correzioni = await CorrezioniTesti.LeggiAsync(reportistica, azienda, annata, ct) ?? new Dictionary<string, string>();
+        // Pallini per slide e dati ricostruiti segnati (task #513): la nota nella fonte sempre, il pannello solo per chi prepara.
+        int correzioniIndice;
+        try
+        {
+            correzioniIndice = (await api.GetCorrezioniIndiceValoriAsync(azienda, ct)).Count(x => x.Anno == annata && x.Valore is not null);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException && !ct.IsCancellationRequested)
+        {
+            correzioniIndice = 0;
+        }
+        var automatiche = Automatiche(c.Dati, c.Impostazioni, c.Censimenti, c.Difesa);
+        var stati = Stati(automatiche, correzioni, correzioniIndice);
+        IReadOnlyDictionary<int, System.Text.Json.Nodes.JsonObject> grafici;
+        try
+        {
+            grafici = GraficiSlide2.Da(await reportistica.GetEdizioneAsync(ImpostazioniReport2.Report, azienda,
+                annata.ToString(System.Globalization.CultureInfo.InvariantCulture), ct));
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException && !ct.IsCancellationRequested)
+        {
+            grafici = new Dictionary<int, System.Text.Json.Nodes.JsonObject>();
+        }
         html = CorrezioniTesti.Inserisci(html, CorrezioniTesti.Script(salva ? $"/report-fine-stagione-2/{azienda}/{annata}/correzioni" : null, correzioni)
             + (salva ? FotoReport2.Script($"/report-fine-stagione-2/{azienda}/{annata}/foto") : "") + AdattaTesti.Script
-            + (salva ? ChatSlide.Script($"/report-fine-stagione-2/{azienda}/{annata}/chat") : ""));
+            + StatoSlide2.Script(stati, salva) + GraficiSlide2.Script(grafici)
+            + (salva ? ChatSlide.Script($"/report-fine-stagione-2/{azienda}/{annata}/chat",
+                automatiche.Keys.Where(n => CatalogoSlide2.Voce(n) is { Fonte: FonteSlide.Automatica } && n != 81)) : ""));
         return (html, NomeFile(c.Dati.Azienda, annata, adesso));
     }
 

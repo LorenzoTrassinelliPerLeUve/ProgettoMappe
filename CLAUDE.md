@@ -385,6 +385,11 @@ siccità dal meteo del clima, grandine dai rilievi con «GRANDIN» nel nome del 
 con la chiave, vuoto = spenta, letto a ogni richiesta, mai nei log; `Chat:Modello`), rotta `POST …/{azienda}/{annata}/chat`, script nella
 pagina solo per chi salva e mai in stampa: Claude propone **solo testi** (i dati si correggono nel controllo/matrici), «Tieni» li mette
 nella slide entrando e uscendo dal modo E, così si salvano come le correzioni a mano. Test `ChatSlideTests`.
+**Report alla Giovanni** (`REPORT-COME-GIOVANNI.md`, test `ReportComeGiovanniTests`): pallini per slide `StatoSlide2` (verde/giallo/rosso,
+pannello «Slide da guardare» solo per chi prepara; nota «dati in parte corretti o ricostruiti» nella fonte delle slide dell'indice con
+correzioni, **sempre**, anche PDF e cliente); grafici cambiati parlando = proprietà ammesse (`ChatSlide.ProprietaGrafico`, mai i valori)
+salvate per slide nel commento `rfs2.grafici.N` (`GraficiSlide2`, applicate a DATI prima del disegno, rotta `…/grafici`); «Scrivi tutti i
+testi» = `ChatSlide.RichiestaScriviTesti` slide per slide con i DATI dei suoi grafici.
 **Vigneti estirpati** (task #509): lo snapshot dell'indice tiene `Vigneto.Estirpo` e l'anno dell'estirpo (`YEAR(DataEstirpo)`, poi
 `AnnoEstirpo`; `VignetoReportDto.Estirpato/AnnoEstirpo`; snapshot di prima senza le colonne = nessuno estirpato). Controllo dell'indice
 e report fine stagione 2.0 li tolgono **dall'anno dell'estirpo in poi** (decisione del proprietario 16/12: gli anni prima restano per

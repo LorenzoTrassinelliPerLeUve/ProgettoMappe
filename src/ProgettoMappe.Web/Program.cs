@@ -466,26 +466,61 @@ app.MapPost("/report-fine-stagione-2/{azienda:int}/{annata:int}/chat", async (in
     var autore = contesto.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
     if (string.IsNullOrWhiteSpace(autore) || contesto.User.FindFirst(AccessoServizio.ClaimVia) is not null)
         return Results.StatusCode(StatusCodes.Status403Forbidden);
-    var richiesta = corpo["richiesta"]?.GetValue<string>()?.Trim() ?? "";
+    // «scrivi»: il report che esce già fatto (Claude scrive i commenti dai dati della slide, richiesta fissa di Mappe).
+    var scrivi = corpo["scrivi"]?.GetValue<bool>() == true;
+    var richiesta = scrivi ? ProgettoMappe.Web.ReportFineStagione2.ChatSlide.RichiestaScriviTesti : corpo["richiesta"]?.GetValue<string>()?.Trim() ?? "";
+    var dati = corpo["dati"]?.GetValue<string>();
     var testi = (corpo["testi"] as System.Text.Json.Nodes.JsonArray ?? []).Select(t => t?.GetValue<string>() ?? "").ToList();
     var slide = corpo["slide"]?.GetValue<int>() ?? 0;
-    if (richiesta.Length is 0 or > ProgettoMappe.Web.ReportFineStagione2.ChatSlide.MassimoRichiesta
+    if (dati is { Length: > ProgettoMappe.Web.ReportFineStagione2.ChatSlide.MassimoDati })
+        dati = dati[..ProgettoMappe.Web.ReportFineStagione2.ChatSlide.MassimoDati];
+    if ((!scrivi && richiesta.Length > ProgettoMappe.Web.ReportFineStagione2.ChatSlide.MassimoRichiesta) || richiesta.Length == 0
         || testi.Count is 0 or > ProgettoMappe.Web.ReportFineStagione2.ChatSlide.MassimoTesti
         || testi.Any(t => t.Length > ProgettoMappe.Web.ReportFineStagione2.ChatSlide.MassimoTesto))
         return Results.BadRequest(new { messaggio = "Richiesta vuota o slide troppo lunga." });
     try
     {
-        if (await chat.ChiediAsync(slide, testi, richiesta, ct) is not { } risposta)
+        if (await chat.ChiediAsync(slide, testi, richiesta, ct, dati) is not { } risposta)
             return Results.Json(new { messaggio = "La chat con Claude non è ancora accesa: manca la chiave (la mette Perleuve)." },
                 statusCode: StatusCodes.Status503ServiceUnavailable);
         logger.LogInformation("Chat della slide {Slide} del report 2.0 dell'azienda {AziendaId} ({Annata}): {Modifiche} modifiche proposte a {Autore}",
             slide, azienda, annata, risposta.Modifiche.Count, autore);
-        return Results.Json(new { messaggio = risposta.Messaggio, modifiche = risposta.Modifiche.Select(m => new { i = m.I, testo = m.Testo }) });
+        return Results.Json(new
+        {
+            messaggio = risposta.Messaggio,
+            modifiche = risposta.Modifiche.Select(m => new { i = m.I, testo = m.Testo }),
+            grafici = (risposta.Grafici ?? []).Select(g => new { chiave = g.Chiave, proprieta = g.Proprieta }),
+        });
     }
     catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException && !ct.IsCancellationRequested)
     {
         logger.LogWarning("Chat della slide non riuscita ({Tipo})", ex.GetType().Name);
         return Results.Json(new { messaggio = "Claude non risponde adesso: riprova fra poco." }, statusCode: StatusCodes.Status502BadGateway);
+    }
+});
+app.MapPost("/report-fine-stagione-2/{azienda:int}/{annata:int}/grafici", async (int azienda, int annata, System.Text.Json.Nodes.JsonObject corpo,
+    HttpContext contesto, ReportisticaApiClient reportistica, ILogger<Program> logger, CancellationToken ct) =>
+{
+    // Aspetto dei grafici di una slide cambiato parlando (task #513): sostituisce le scelte della slide, una versione per salvataggio.
+    var autore = contesto.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+    if (string.IsNullOrWhiteSpace(autore) || contesto.User.FindFirst(AccessoServizio.ClaimVia) is not null)
+        return Results.StatusCode(StatusCodes.Status403Forbidden);
+    var slide = corpo["slide"]?.GetValue<int>() ?? 0;
+    if (annata is < 2000 or > 2100 || slide is < 1 or > 83)
+        return Results.BadRequest();
+    var scelte = corpo["grafici"] is System.Text.Json.Nodes.JsonObject o ? ProgettoMappe.Web.ReportFineStagione2.GraficiSlide2.Pulito(o) : new();
+    try
+    {
+        var esito = await reportistica.SalvaCommentoAsync(ProgettoMappe.Web.ReportFineStagione2.ImpostazioniReport2.Report, azienda,
+            annata.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            new ProgettoMappe.Contracts.SalvaCommentoReportDto(ProgettoMappe.Web.ReportFineStagione2.GraficiSlide2.IdSlide(slide), "it", scelte.Count > 0 ? scelte.ToJsonString() : "", autore),
+            ProgettoMappe.Web.Portale.UtentePortale.IdUtente(contesto.User), ct);
+        return esito.Valore is not null ? Results.NoContent() : Results.BadRequest(esito.Errore ?? "Non salvato.");
+    }
+    catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException && !ct.IsCancellationRequested)
+    {
+        logger.LogWarning("Grafici del report 2.0 dell'azienda {AziendaId} non salvati ({Messaggio})", azienda, ex.Message);
+        return Results.Problem("Non riesco a salvare adesso.", statusCode: StatusCodes.Status502BadGateway);
     }
 });
 app.MapPost("/report-fine-stagione-2/{azienda:int}/{annata:int}/correzioni", async (int azienda, int annata,

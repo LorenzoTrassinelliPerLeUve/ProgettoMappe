@@ -72,10 +72,13 @@ public static class ReportFineStagione2
     public static IReadOnlyList<StatoSlide2.Stato> Stati(IReadOnlyDictionary<int, SlidePronta> automatiche, IReadOnlyDictionary<string, string> correzioniTesti,
         int correzioniIndice) =>
         CatalogoSlide2.Voci.Select(v => StatoSlide2.Di(v, automatiche.GetValueOrDefault(v.Numero),
-            ModelloKit.Kit.Di(v.Numero).Any(k => k.Html.Contains("data-esempio", StringComparison.Ordinal)),
-            correzioniTesti.Keys.Any(k => k == v.Numero.ToString(System.Globalization.CultureInfo.InvariantCulture)
-                || k.StartsWith($"{v.Numero}#", StringComparison.Ordinal)),
+            ModelloKit.Kit.Di(v.Numero).Any(k => DaScrivere2.DaScrivere(k.Html)), Scritta(correzioniTesti, v.Numero),
             correzioniIndice)).ToList();
+
+    /// <summary>Il consulente ha corretto i testi della slide (chiave «N» o «N#k» delle correzioni del tasto E).</summary>
+    public static bool Scritta(IReadOnlyDictionary<string, string> correzioniTesti, int numero) =>
+        correzioniTesti.Keys.Any(k => k == numero.ToString(System.Globalization.CultureInfo.InvariantCulture)
+            || k.StartsWith($"{numero}#", StringComparison.Ordinal));
 
     /// <summary>La scaletta proposta per questi dati (vedi <see cref="CatalogoSlide2.Proposta"/>).</summary>
     public static IReadOnlyList<int> Proposta(IReadOnlyDictionary<int, SlidePronta> automatiche) =>
@@ -151,6 +154,8 @@ public static class ReportFineStagione2
         // Le foto del consulente (tappa B2) al loro posto, dentro la pagina; i tasti per cambiarle solo per chi può salvare.
         html = FotoReport2.Applica(html, await FotoReport2.LeggiAsync(reportistica, azienda, annata, ct));
         var correzioni = await CorrezioniTesti.LeggiAsync(reportistica, azienda, annata, ct) ?? new Dictionary<string, string>();
+        // Cancello duro (task #513): le slide ancora d'esempio mai nel PDF né al cliente; per chi prepara restano ma non si stampano.
+        html = DaScrivere2.Applica(html, n => Scritta(correzioni, n), togli: !salva).Html;
         // Pallini per slide e dati ricostruiti segnati (task #513): la nota nella fonte sempre, il pannello solo per chi prepara.
         int correzioniIndice;
         try

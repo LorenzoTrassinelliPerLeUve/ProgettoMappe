@@ -183,8 +183,8 @@
                 {
                     var dentro = _elenco.Contains(v.Numero);
                     var scelta = imp.Slide.TryGetValue(v.Numero, out var s) ? (bool?)s : null;
-                    var cose = CoseStrane2.Di(v, _automatiche.GetValueOrDefault(v.Numero), ModelloKit.Kit.Di(v.Numero).Any(k => k.Html.Contains("data-esempio", StringComparison.Ordinal)),
-                        _correzioni.Keys.Any(k => k == v.Numero.ToString(CultureInfo.InvariantCulture) || k.StartsWith($"{v.Numero}#", StringComparison.Ordinal)));
+                    var cose = CoseStrane2.Di(v, _automatiche.GetValueOrDefault(v.Numero), ModelloKit.Kit.Di(v.Numero).Any(k => DaScrivere2.DaScrivere(k.Html)),
+                        ReportFineStagione2.Scritta(_correzioni, v.Numero));
                     <div class="rfs2-slide @(dentro ? "dentro" : "fuori")">
                         <div class="testa">
                             <span class="numero">@v.Numero</span>
@@ -335,6 +335,11 @@
     private Task PubblicaAsync() =>
         EseguiAsync(async () =>
         {
+            // Cancello duro (task #513): niente pubblicazione con slide scelte ancora d'esempio.
+            if (DaScrivere2.Fra(_elenco, n => ReportFineStagione2.Scritta(_correzioni, n)) is { Count: > 0 } daScrivere)
+                return "Non pubblico: queste slide sono ancora da scrivere (testo d'esempio del modello): " +
+                    string.Join(", ", daScrivere.Select(n => $"{n} «{CatalogoSlide2.Voce(n)?.Titolo}»")) +
+                    ". Scrivile (tasto E nel report o «Scrivi tutti i testi») oppure toglile dal report.";
             if (await ReportFineStagione2.PaginaAsync(Azienda!.Value, AnnataScelta, null, false, VignetiApiClient, AziendeApiClient, Reportistica,
                     Logger, CancellationToken.None) is not { } pagina)
                 return "Azienda non disponibile.";

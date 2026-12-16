@@ -97,6 +97,7 @@ Tutti i valori qui sotto sono **esempi**. I segreti si scrivono solo nelle varia
 | Variabile | Esempio | Obbligatoria | Diventa | Cosa fa |
 |---|---|---|---|---|
 | `MAPPE_CHIAVE_API` | `stringa-lunga-a-caso` | **sì** | `ChiaveApi__Valore` (Api e Web) | **Segreto.** Chiave fra Web e Api. Senza, il compose non parte. |
+| `MAPPE_CHIAVE_CLAUDE` | `/dati/accesso/anthropic.txt` | no | `ReportFineStagione2__Chat__FileChiave` (Web) | **Percorso** del file con la chiave di Claude per «Parla con la slide» e «Scrivi tutti i testi» del report 2.0 (task #513). Vuota = chat spenta. Il file si scrive a mano, mai nel repository. |
 | `MAPPE_FOURGRAPES` | `Server=10.0.1.1,1433;Database=4g;User Id=…;Password=…;Encrypt=True;TrustServerCertificate=True;Application Name=mappe` | sì in produzione | `ConnectionStrings__FourGrapes` | **Segreto.** 4Grapes in lettura. Vuota = dati di esempio. Da produzione 4Grapes si raggiunge col tunnel `10.0.1.1,1433` (vedi trasloco). |
 | `MAPPE_FOURGRAPES_SCRITTURA` | come sopra, con l'utente di scrittura | sì in produzione | `ConnectionStrings__FourGrapesScrittura` | **Segreto.** Scritture del Portale, delle app e della posta in LogOp. |
 | `MAPPE_SCRITTURE` | `vere` | no (`spente`) | `Portale__Scritture__Modo` | `spente` / `prova` (transazione sempre annullata) / `vere`. Oggi in produzione `vere`; nella prova in parallelo `prova`. |

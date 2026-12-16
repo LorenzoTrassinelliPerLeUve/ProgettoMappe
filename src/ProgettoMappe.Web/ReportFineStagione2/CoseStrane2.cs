@@ -30,7 +30,7 @@ public static class CoseStrane2
                 cose.Add("I dati sono in 4Grapes ma Mappe non li calcola ancora: va riempita a mano.");
                 break;
             case FonteSlide.Consulente when esempio && !corretta:
-                cose.Add("È ancora il testo d'esempio del modello: va scritto dal consulente.");
+                cose.Add("Da scrivere: è ancora il testo d'esempio del modello. Finché non la scrivi (tasto E o «Scrivi tutti i testi») non va nel PDF né al cliente.");
                 break;
         }
         return cose;

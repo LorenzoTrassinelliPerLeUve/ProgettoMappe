@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using ProgettoMappe.Contracts;
+using ProgettoMappe.Web.ReportFineStagione;
 using ProgettoMappe.Web.ReportFineStagione2;
 using Xunit;
 
@@ -9,6 +10,35 @@ namespace ProgettoMappe.Api.Tests;
 public class ReportComeGiovanniTests
 {
     private static SlidePronta Slide(int n, string? fonte = "Meteo 4Grapes") => new(n, "<section></section>", new Dictionary<string, object>(), fonte);
+
+    [Fact]
+    public void CancelloDuro_NienteEsempiNelPdfNeAlCliente()
+    {
+        // Task #513 (proprietario 16/12): genera il report con tutte le 83 slide scelte; nella versione per PDF e cliente nessuna slide
+        // attiva può contenere i nomi dei report d'esempio o la parola «esempio».
+        var dati = new DatiFineStagione("Cantina Prova", 2026, null, null, null);
+        var html = ReportFineStagione2.Crea(dati, CatalogoSlide2.Voci.Select(v => v.Numero), "", DateTimeOffset.UtcNow);
+        var (cliente, daScrivere) = DaScrivere2.Applica(html, _ => false, togli: true);
+        Assert.NotEmpty(daScrivere);
+        Assert.Contains(3, daScrivere); // «Perché l'azienda ci ha chiamato»
+        foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(cliente, "<section\\b[^>]*\\bdata-scheda=\"\\d+[a-z]?\"[^>]*>.*?</section>",
+                     System.Text.RegularExpressions.RegexOptions.Singleline))
+        {
+            var visibile = System.Text.RegularExpressions.Regex.Replace(
+                System.Text.RegularExpressions.Regex.Replace(m.Value, "<div class=\"nota\">.*?</div>", "", System.Text.RegularExpressions.RegexOptions.Singleline),
+                "<[^>]+>", " ");
+            foreach (var parola in new[] { "Soldera", "Zamò", "Case Basse", "esempio" })
+                Assert.False(visibile.Contains(parola, StringComparison.OrdinalIgnoreCase), $"«{parola}» in una slide del PDF: {visibile[..Math.Min(200, visibile.Length)]}");
+        }
+        // Per chi prepara le slide restano, segnate per non andare in stampa.
+        var (interno, _) = DaScrivere2.Applica(html, _ => false, togli: false);
+        Assert.Contains("data-mappe-da-scrivere", interno);
+        Assert.Contains("@media print", interno);
+        // Una slide corretta dal consulente esce.
+        Assert.DoesNotContain(3, DaScrivere2.Applica(html, n => n == 3, togli: true).DaScrivere);
+        Assert.Contains(3, DaScrivere2.Fra([1, 3], _ => false));
+        Assert.Empty(DaScrivere2.Fra([1, 3], _ => true));
+    }
 
     [Fact]
     public void Pallini_VerdeGialloRosso()

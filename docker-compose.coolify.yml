@@ -52,6 +52,7 @@ services:
     environment:
       Api__BaseUrl: http://api:8080
       ChiaveApi__Valore: ${MAPPE_CHIAVE_API:?scrivi MAPPE_CHIAVE_API}
+      ReportFineStagione2__Chat__FileChiave: ${MAPPE_CHIAVE_CLAUDE:-}
       Accesso__Abilitato: ${MAPPE_ACCESSO:-true}
       ProxyInverso__Reti: ${MAPPE_RETI_PROXY:-}
       PortaleFourGrapes__IndirizzoVigneto: ${MAPPE_PORTALE_VIGNETO:-}

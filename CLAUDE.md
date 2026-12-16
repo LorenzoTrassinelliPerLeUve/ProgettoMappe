@@ -338,6 +338,12 @@ annata (predefinito ente 0 → azienda → vigneto) nella tabella `obiettivi_big
 `ParametroIndice` copiate dal dba (#424) in `Web/IndiceBigot/ObiettiviIndice` (niente per vigoria ed età), cruscotto
 `Web/IndiceBigot/CruscottoIndice` (indice **provvisorio**, mai confrontato con quello completo). Pagine `/indice-bigot/obiettivi`,
 `/indice-bigot/cruscotto`. Test `ObiettiviIndiceBigotTests`.
+**Analisi e controllo dell'indice** (task #501, richieste di Giovanni in `docs/specifiche/controllo-indice/`): pagina `/indice-bigot/controllo`
+**solo interni** (mostra equazione e pesi: anche l'Api rifiuta i non interni). Doppio calcolo in `Web/IndiceBigot/ControlloIndice`: le righe
+di `ParametroIndice` copiate (`Equazioni`, vigoria 1–10 → 1–7), SFE/produzione/SFE-kg dall'`Avg` (il `Valore` della vista è arrotondato):
+0 differenze su tutto lo snapshot (test `DoppioCalcolo_SuiDatiVeri`). Correzioni a mano nella tabella `correzioni_indice` del SQLite della
+reportistica (mai nel 4g), versionate, valore nella scala della pagina (sanità %, età in classe 1–4), motivo obbligatorio; quelle
+dell'anno prima tornano «da confermare». `CorrezioniIndiceController` (`api/indice-bigot/correzioni`). Test `ControlloIndiceTests`.
 
 **Report analisi del suolo** (task #317, rifà l'app Qlik «ANALISI TERRENI - REPORT - NEW» e l'automazione
 PPT_REPORT_ANALISI_DEL_TERRENO; specifica in `docs/specifiche/report-analisi-suolo/`: `struttura.md`, `regole-dati.md`).

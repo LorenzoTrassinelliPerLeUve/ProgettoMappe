@@ -143,36 +143,74 @@
         <section class="riquadro-report">
             <h2>Le slide del @AnnataScelta</h2>
             <label class="casella"><input type="checkbox" @bind="_perTutteLeAnnate" /> Le scelte valgono per tutte le annate dell'azienda</label>
-            <p class="nota">Tocca il titolo di una slide per vederla com'è nel report e, sotto, tutti i dati che ci stanno dietro (anche in Excel).
-                Solo per Perleuve.</p>
-            <table class="tabella-report">
-                <thead><tr><th>N</th><th>Slide</th><th>B/O</th><th>Dati</th><th>Nel report</th><th></th></tr></thead>
-                <tbody>
-                    @foreach (var v in CatalogoSlide2.Voci.OrderBy(v => CatalogoSlide2.Ordine(v.Numero)))
-                    {
-                        var dentro = _elenco.Contains(v.Numero);
-                        var scelta = imp.Slide.TryGetValue(v.Numero, out var s) ? (bool?)s : null;
-                        <tr class="@(dentro ? "" : "spenta")">
-                            <td>@v.Numero</td>
-                            <td><a href="@($"/report-fine-stagione-2/slide?azienda={Azienda}&annata={AnnataScelta}&n={v.Numero}")" target="_blank"
-                                   title="Anteprima della slide e dati che ci stanno dietro">@v.Titolo</a></td>
-                            <td>@(v.Base ? "B" : "O")</td>
-                            <td>@Fonte(v)</td>
-                            <td>@(dentro ? "sì" : "no")@(scelta is null ? " (proposta)" : "")</td>
-                            <td>
-                                @if (dentro)
+            <p class="nota">Il report è diviso in capitoli: verde pieno = dentro, grigio = fuori. Metti o togli un capitolo intero, oppure le
+                singole slide. Sotto ogni slide solo le cose da guardare; tocca il titolo per vederla com'è nel report con tutti i dati che ci
+                stanno dietro (anche in Excel). Solo per Perleuve.</p>
+            @* Task #513: capitoli al posto della tabella delle 83 slide (Giovanni, 16/12). *@
+            <div class="rfs2-capitoli" role="tablist">
+                @foreach (var (nomeCap, numeri) in CatalogoSlide2.Capitoli)
+                {
+                    var dentroCap = numeri.Count(_elenco.Contains);
+                    var stato = dentroCap == 0 ? "fuori" : dentroCap == numeri.Length ? "dentro" : "parte";
+                    <button type="button" role="tab" aria-selected="@(nomeCap == CapitoloScelto)" class="rfs2-capitolo @stato @(nomeCap == CapitoloScelto ? "scelto" : "")"
+                            @onclick="() => _capitolo = nomeCap">@nomeCap <span class="conta">@dentroCap/@numeri.Length</span></button>
+                }
+            </div>
+            @{
+                var cap = CatalogoSlide2.Capitoli.First(c => c.Nome == CapitoloScelto);
+                var tutteDentro = cap.Slide.All(_elenco.Contains);
+            }
+            <div class="rfs2-azioni-capitolo">
+                <strong>@cap.Nome</strong>
+                @if (cap.Slide.Any(n => !_elenco.Contains(n)))
+                {
+                    <button class="pulsante piccolo" disabled="@(_occupato || _autore is null)" @onclick="() => CapitoloAsync(cap.Slide, true)">Metti tutto il capitolo</button>
+                }
+                @if (cap.Slide.Any(_elenco.Contains))
+                {
+                    <button class="pulsante piccolo secondario" disabled="@(_occupato || _autore is null)" @onclick="() => CapitoloAsync(cap.Slide, false)">Togli tutto il capitolo</button>
+                }
+                @if (tutteDentro)
+                {
+                    <span class="nota">Tutto il capitolo è nel report.</span>
+                }
+            </div>
+            <div class="rfs2-slide-capitolo">
+                @foreach (var v in cap.Slide.Select(CatalogoSlide2.Voce).OfType<VoceCatalogo2>().OrderBy(v => CatalogoSlide2.Ordine(v.Numero)))
+                {
+                    var dentro = _elenco.Contains(v.Numero);
+                    var scelta = imp.Slide.TryGetValue(v.Numero, out var s) ? (bool?)s : null;
+                    var cose = CoseStrane2.Di(v, _automatiche.GetValueOrDefault(v.Numero), ModelloKit.Kit.Di(v.Numero).Any(k => k.Html.Contains("data-esempio", StringComparison.Ordinal)),
+                        _correzioni.Keys.Any(k => k == v.Numero.ToString(CultureInfo.InvariantCulture) || k.StartsWith($"{v.Numero}#", StringComparison.Ordinal)));
+                    <div class="rfs2-slide @(dentro ? "dentro" : "fuori")">
+                        <div class="testa">
+                            <span class="numero">@v.Numero</span>
+                            <a href="@($"/report-fine-stagione-2/slide?azienda={Azienda}&annata={AnnataScelta}&n={v.Numero}")" target="_blank"
+                               title="Anteprima della slide e dati che ci stanno dietro">@v.Titolo</a>
+                        </div>
+                        <div class="dettagli">@(v.Base ? "base" : "opzionale") · @Fonte(v)@(scelta is null ? " · proposta di Mappe" : "")</div>
+                        @if (cose.Count > 0)
+                        {
+                            <ul class="cose">
+                                @foreach (var c in cose)
                                 {
-                                    <button class="pulsante piccolo" disabled="@(_occupato || _autore is null)" @onclick="() => SlideAsync(v.Numero, false)">Togli</button>
+                                    <li>@c</li>
                                 }
-                                else
-                                {
-                                    <button class="pulsante piccolo" disabled="@(_occupato || _autore is null)" @onclick="() => SlideAsync(v.Numero, true)">Metti</button>
-                                }
-                            </td>
-                        </tr>
-                    }
-                </tbody>
-            </table>
+                            </ul>
+                        }
+                        <div class="piede">
+                            @if (dentro)
+                            {
+                                <button class="pulsante piccolo secondario" disabled="@(_occupato || _autore is null)" @onclick="() => SlideAsync(v.Numero, false)">Togli</button>
+                            }
+                            else
+                            {
+                                <button class="pulsante piccolo" disabled="@(_occupato || _autore is null)" @onclick="() => SlideAsync(v.Numero, true)">Metti</button>
+                            }
+                        </div>
+                    </div>
+                }
+            </div>
         </section>
     }
 </div>
@@ -190,6 +228,10 @@
     private string? _notaVersione;
     private IReadOnlyList<VignetoMeteoReportDto> _vignetiMeteo = [];
     private HashSet<int> _automaticheConDati = [];
+    private IReadOnlyDictionary<int, SlidePronta> _automatiche = new Dictionary<int, SlidePronta>();
+    private IReadOnlyDictionary<string, string> _correzioni = new Dictionary<string, string>();
+    private string? _capitolo;
+    private string CapitoloScelto => CatalogoSlide2.Capitoli.Any(c => c.Nome == _capitolo) ? _capitolo! : CatalogoSlide2.Capitoli[0].Nome;
     private List<int> _elenco = [];
     private (int?, int)? _caricati;
     private string? _autore;
@@ -254,8 +296,9 @@
             var nome = _aziende?.FirstOrDefault(a => a.Id == id)?.Nome ?? $"Azienda {id}";
             var censimenti = await CensimentiEsca.LeggiAsync(VignetiApiClient, id, AnnataScelta, CancellationToken.None);
             var difesa = await VignetiApiClient.GetDifesaReportFineStagioneAsync(id);
-            _automaticheConDati = ReportFineStagione2.Automatiche(new DatiFineStagione(nome, AnnataScelta, meteo, campo, indice), _impostazioni,
-                censimenti, difesa).Keys.ToHashSet();
+            _automatiche = ReportFineStagione2.Automatiche(new DatiFineStagione(nome, AnnataScelta, meteo, campo, indice), _impostazioni,
+                censimenti, difesa);
+            _automaticheConDati = _automatiche.Keys.ToHashSet();
             Aggiorna();
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
@@ -305,6 +348,7 @@
         try
         {
             _edizione = await Reportistica.GetEdizioneAsync(ImpostazioniReport2.Report, id, Edizione);
+            _correzioni = CorrezioniTesti.Da(_edizione);
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
         {
@@ -360,6 +404,20 @@
                 new SalvaSceltaReportDto(ImpostazioniReport2.IdSlide(numero), visibile, _perTutteLeAnnate, _autore), _idUtente);
             return esito.Valore is null ? esito.Errore ?? "Non salvato." : null;
         }, visibile ? $"Slide {numero} messa nel report." : $"Slide {numero} tolta dal report.");
+
+    /// <summary>Mette o toglie tutte le slide di un capitolo (solo quelle da cambiare), poi rilegge le scelte una volta.</summary>
+    private Task CapitoloAsync(int[] numeri, bool visibile) =>
+        EseguiAsync(async () =>
+        {
+            foreach (var numero in numeri.Where(n => _elenco.Contains(n) != visibile))
+            {
+                var esito = await Reportistica.SalvaSceltaAsync(ImpostazioniReport2.Report, Azienda!.Value, Edizione,
+                    new SalvaSceltaReportDto(ImpostazioniReport2.IdSlide(numero), visibile, _perTutteLeAnnate, _autore), _idUtente);
+                if (esito.Valore is null)
+                    return esito.Errore ?? $"Slide {numero} non salvata.";
+            }
+            return null;
+        }, visibile ? $"Capitolo «{CapitoloScelto}» messo nel report." : $"Capitolo «{CapitoloScelto}» tolto dal report.");
 
     private async Task EseguiAsync(Func<Task<string?>> azione, string fatto)
     {

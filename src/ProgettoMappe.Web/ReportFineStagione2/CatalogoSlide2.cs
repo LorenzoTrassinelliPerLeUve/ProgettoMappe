@@ -72,6 +72,29 @@ public static class CatalogoSlide2
     public static double Ordine(int numero) => numero is >= 49 and <= 52 ? 37 + (numero - 48) / 10.0 : numero;
 
     /// <summary>
+    /// I capitoli del Prepara (task #513, Giovanni 16/12: «sotto-tab per sezione, metti o togli un capitolo intero»), nell'ordine del
+    /// report. Ogni slide sta in un capitolo solo: l'esca (49-52) nel report viene dopo le fallanze, qui sta con la sanità.
+    /// </summary>
+    public static readonly IReadOnlyList<(string Nome, int[] Slide)> Capitoli =
+    [
+        ("Apertura", [1, 2, 3, 4, 5, 6, 7, 8]),
+        ("Meteo", [9, 10, 11, 12, 13, 14, 15, 16, 17]),
+        ("Fenologia", [18]),
+        ("Vigoria", [20, 21, 22, 23, 24, 25, 26]),
+        ("Stato idrico", [19, 27, 28]),
+        ("Produzione", [29, 30, 33, 34, 35, 36, 37]),
+        ("Indice Bigot", [31, 32]),
+        ("Sanità", [38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52]),
+        ("Difesa e input", [53, 54, 55, 56, 57, 58, 59, 60]),
+        ("Prove", [61, 62, 63, 64]),
+        ("Conclusioni e piano", [65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80]),
+        ("Appendice", [81, 82, 83]),
+    ];
+
+    /// <summary>Il capitolo di una slide (null se il numero non è del catalogo).</summary>
+    public static string? CapitoloDi(int numero) => Capitoli.FirstOrDefault(c => c.Slide.Contains(numero)).Nome;
+
+    /// <summary>
     /// La scaletta proposta prima che il consulente scelga: le base, tranne quelle automatiche senza dati; delle opzionali
     /// solo le automatiche con i dati. Le slide del consulente restano col contenuto d'esempio del kit (etichetta ESEMPIO,
     /// in stampa «DATI DI ESEMPIO DA SOSTITUIRE») finché il consulente non le riempie.

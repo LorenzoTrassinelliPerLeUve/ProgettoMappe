@@ -5186,3 +5186,22 @@ button.rs-origine:hover, button.rs-origine:focus-visible { background: #f3f9ea; 
     .ib-tabella.ib-tabella-obiettivi input { width: 100%; max-width: none; min-height: 2.75rem; }
     .ib-tabella.ib-tabella-obiettivi button { min-height: 2.75rem; }
 }
+
+/* Prepara del report 2.0 a capitoli (task #513): verde pieno = dentro, grigio = fuori, a metà = in parte. */
+.rfs2-capitoli { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0.8rem 0; }
+.rfs2-capitolo { border: 2px solid var(--verde-scuro, #5e9130); border-radius: 8px; padding: 0.35rem 0.75rem; font: inherit; font-weight: 700; cursor: pointer; }
+.rfs2-capitolo.dentro { background: var(--verde-scuro, #5e9130); color: #fff; }
+.rfs2-capitolo.parte { background: #e3f1d6; color: #2f5b13; }
+.rfs2-capitolo.fuori { background: #eee; border-color: #ccc; color: #777; font-weight: 500; }
+.rfs2-capitolo.scelto { box-shadow: 0 0 0 3px var(--verde, #8dc63e); }
+.rfs2-capitolo .conta { font-weight: 500; font-size: 0.8em; margin-left: 0.3rem; opacity: 0.85; }
+.rfs2-azioni-capitolo { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; margin: 0.4rem 0 0.8rem; }
+.rfs2-slide-capitolo { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 0.7rem; }
+.rfs2-slide { border: 2px solid var(--verde-scuro, #5e9130); border-radius: 10px; padding: 0.6rem 0.75rem; background: #fff; display: flex; flex-direction: column; gap: 0.3rem; }
+.rfs2-slide.fuori { border-color: #ccc; background: #f4f4f4; color: #777; }
+.rfs2-slide.fuori a { color: #777; }
+.rfs2-slide .testa { display: flex; gap: 0.5rem; align-items: baseline; font-weight: 700; }
+.rfs2-slide .numero { font-variant-numeric: tabular-nums; color: var(--ardesia, #5f727f); min-width: 1.6rem; }
+.rfs2-slide .dettagli { font-size: 0.85rem; color: var(--ardesia, #5f727f); }
+.rfs2-slide .cose { margin: 0; padding-left: 1.1rem; font-size: 0.88rem; color: #8a1c17; }
+.rfs2-slide .piede { margin-top: auto; }

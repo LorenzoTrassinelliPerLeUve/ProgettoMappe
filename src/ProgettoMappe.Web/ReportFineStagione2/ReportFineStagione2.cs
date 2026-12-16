@@ -58,6 +58,8 @@ public static class ReportFineStagione2
         if (clima is not null)
             pronte.AddRange([SlideAutomatiche2.AnnataInNumeri(clima, secondo is not null), SlideAutomatiche2.AnnateABolle(clima), SlideAutomatiche2.GradiGiorno(clima),
                 SlideAutomatiche2.MesePerMese(clima), SlideAutomatiche2.GiornateCalde(clima), SlideAutomatiche2.Giornaliero(clima, dati.Campo)]);
+        // Eventi estremi (task #513): dal meteo e dai rilievi di grandine; senza clima solo la grandine.
+        pronte.Add(SlideAutomatiche2.EventiEstremiSlide(clima, dati.Campo, dati.Annata));
         var perNumero = pronte.OfType<SlidePronta>().ToDictionary(s => s.Numero);
         if (clima is not null && secondo is not null)
             perNumero[SlideAutomatiche2.AnnataInNumeriSecondoPeriodo] = SlideAutomatiche2.AnnataInNumeri(secondo, true);

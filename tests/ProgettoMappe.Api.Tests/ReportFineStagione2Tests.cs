@@ -323,6 +323,34 @@ public class ReportFineStagione2Tests
     }
 
     [Fact]
+    public void EventiEstremi_DaiDati()
+    {
+        // Task #513, pezzo E: gelata dopo il germogliamento, pioggia intensa, ondata di calore, siccità, grandine dai rilievi.
+        var meteo = Meteo(2015, 2026);
+        var giorni = meteo.Giorni.Select(g => g.Data.Year != 2026 ? g
+            : g.Data == new DateOnly(2026, 4, 20) ? g with { TemperaturaMin = -2m }
+            : g.Data == new DateOnly(2026, 6, 10) ? g with { Precipitazione = 55m }
+            : g).ToList();
+        var clima = SlideAutomatiche2.LeggiClima(meteo with { Giorni = giorni }, 2026)!;
+        var campo = Campo() with
+        {
+            Rilievi = [Rilievo(1, new DateTime(2026, 6, 14), 77) with { PercDiffusione = 30, PercIntensita = 50 }],
+            Sanita = new SanitaFineStagioneDto([], new Dictionary<int, string> { [77] = "DANNI DA GRANDINE" }, new Dictionary<int, int>(), []),
+        };
+        var eventi = SlideAutomatiche2.EventiEstremi(clima, campo, 2026);
+        Assert.Contains(eventi, e => e.Tipo == "Gelata" && e.Quando == "20/04");
+        Assert.Contains(eventi, e => e.Tipo == "Pioggia intensa" && e.Testo.StartsWith("55"));
+        Assert.Contains(eventi, e => e.Tipo == "Ondata di calore"); // nei dati di prova la massima è 36 °C ogni giorno
+        Assert.Contains(eventi, e => e.Tipo == "Grandine" && e.Testo.Contains("15,0%"));
+        Assert.DoesNotContain(eventi, e => e.Tipo == "Siccità"); // piove 1 mm ogni giorno
+        var slide = SlideAutomatiche2.EventiEstremiSlide(clima, campo, 2026)!;
+        Assert.Equal(17, slide.Numero);
+        Assert.Contains("Gli eventi estremi del 2026", slide.Html);
+        Assert.Contains("foto segnaposto", slide.Html);
+        Assert.Null(SlideAutomatiche2.EventiEstremiSlide(null, Campo(), 2026));
+    }
+
+    [Fact]
     public void Clima_DuePeriodi_AnnataInNumeriDueVolte()
     {
         // Task #513 (Giovanni 16/12): due periodi di confronto, es. bianchi al 30/08 e rossi al 30/09.

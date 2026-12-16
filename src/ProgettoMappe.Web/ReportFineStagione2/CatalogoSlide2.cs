@@ -34,7 +34,7 @@ public static class CatalogoSlide2
         new(11, "La stagione a confronto con le annate precedenti", true, A), new(12, "Gradi giorno per annata e massime mensili", true, A),
         new(13, "Temperature e piogge mese per mese", false, A), new(14, "Andamento giornaliero contro un'annata di riferimento", true, A),
         new(15, "Andamento giornaliero con piogge e trattamenti", false, P), new(16, "Giornate calde e notti calde per mese", false, A),
-        new(17, "Eventi estremi", false, C), new(18, "Fenologia", false, A), new(19, "Bilancio idrico e irrigazione", false, P),
+        new(17, "Eventi estremi", false, A), new(18, "Fenologia", false, A), new(19, "Bilancio idrico e irrigazione", false, P),
         new(20, "Passaggio: il vigneto", true, F), new(21, "Vigoria visiva per vigneto", true, A),
         new(22, "Legno di potatura per vigneto e zona", false, P), new(23, "Vigoria negli anni", false, A),
         new(24, "I vigneti che sono ripartiti", false, A), new(25, "Equilibrio vegeto-produttivo", true, A),

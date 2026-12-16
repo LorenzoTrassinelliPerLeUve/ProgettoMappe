@@ -1,0 +1,171 @@
+using Microsoft.Data.Sqlite;
+using Microsoft.Extensions.Options;
+using ProgettoMappe.Contracts;
+using ProgettoMappe.Infrastructure.Reportistica;
+using ProgettoMappe.Web.IndiceBigot;
+using Xunit;
+using Xunit.Abstractions;
+
+namespace ProgettoMappe.Api.Tests;
+
+/// <summary>
+/// «Analisi e controllo dell'indice» (task #501): doppio calcolo e correzioni a mano. Sui dati veri:
+/// MAPPE_INDICE_SNAPSHOT (predefinito /srv/mappe-indice/indice-bigot.db, se c'è) dotnet test --filter ControlloIndice
+/// </summary>
+public class ControlloIndiceTests(ITestOutputHelper uscita)
+{
+    private static RigaIndiceParametroDto Riga(int vigneto, string parametro, double valore, double? punteggio = null) =>
+        new(2025, vigneto, null, parametro, null, null, null, valore, null,
+            punteggio ?? ControlloIndice.Equazione(parametro)!.Punteggio(valore));
+
+    [Fact]
+    public void Equazione_ConTuttiIParametriAlMassimo_FaCirca100()
+    {
+        // I punti migliori delle curve (analisi del 21/10): la somma dei punteggi al massimo è ~100.
+        double[] migliori = [7, 6, 2.75, 1, 1.75, 2, 0, 9, 4];
+        var somma = ControlloIndice.Equazioni.Select((e, i) => e.Punteggio(migliori[i])).Sum();
+        Assert.InRange(somma, 95, 125);
+        Assert.Equal(223, ControlloIndice.Equazioni.Sum(e => e.Peso));
+    }
+
+    [Fact]
+    public void Equazione_BloccaIlValoreEPortaLaVigoriaSu7()
+    {
+        var sfe = ControlloIndice.Equazione("SFE")!;
+        Assert.Equal(sfe.Score(5.5), sfe.Score(9), 6);
+        var vigoria = ControlloIndice.Equazione("VIGORIA")!;
+        Assert.Equal(5, vigoria.Ingresso(7));
+        Assert.Equal(7, vigoria.Ingresso(10));
+        Assert.Equal(1, vigoria.Ingresso(1));
+    }
+
+    [Fact]
+    public void Vigneti_TrovaLeDifferenzeEApplicaLeCorrezioni()
+    {
+        var righe = new List<RigaIndiceParametroDto>
+        {
+            Riga(1, "SFE", 2.5),
+            Riga(1, "AMPELOPATIE", 10, punteggio: 3),
+            Riga(2, "SFE", 2.5),
+        };
+        var adesso = DateTimeOffset.UtcNow;
+        var correzioni = new List<CorrezioneIndiceDto>
+        {
+            // Sanità scritta come si legge nella pagina: 95 % sano = 5 % di danno.
+            new(7, 2, 2025, "AMPELOPATIE", 95, "Selezione in campo", 1, "consulente", adesso),
+            new(7, 1, 2024, "REGIME IDRICO", 3, "Estate secca", 1, "consulente", adesso),
+        };
+
+        var vigneti = ControlloIndice.Vigneti(righe, 2025, correzioni, new Dictionary<int, string> { [1] = "A", [2] = "B" });
+
+        var a = vigneti.Single(v => v.IdVigneto == 1);
+        Assert.True(a.Differenze);
+        Assert.False(a.Corretto);
+        Assert.Equal(3, a.Parametri.Single(p => p.Parametro.Id == "REGIME IDRICO").DaAnnoPrima?.Valore);
+
+        var b = vigneti.Single(v => v.IdVigneto == 2);
+        Assert.False(b.Differenze);
+        Assert.True(b.Corretto);
+        Assert.Equal(1, b.NumParametriDb);
+        Assert.Equal(2, b.NumParametriFinali);
+        var ampelopatie = ControlloIndice.Equazione("AMPELOPATIE")!;
+        Assert.Equal(b.IndiceDb!.Value + ampelopatie.Punteggio(5), b.IndiceFinale!.Value, 6);
+    }
+
+    [Fact]
+    public void Vigneti_CorrezioneTolta_ValeIlDatoDelDatabase()
+    {
+        var righe = new List<RigaIndiceParametroDto> { Riga(1, "SFE", 2.5) };
+        var tolta = new CorrezioneIndiceDto(7, 1, 2025, "SFE", null, "", 2, "consulente", DateTimeOffset.UtcNow);
+
+        var v = ControlloIndice.Vigneti(righe, 2025, [tolta], new Dictionary<int, string>()).Single();
+
+        Assert.Equal(v.IndiceDb, v.IndiceFinale);
+    }
+
+    [Theory]
+    [InlineData("SFE", 2.5, "Motivo", null)]
+    [InlineData("SFE", 2.5, "", "Scrivi perché")]
+    [InlineData("ETA VIGNETO", 5.0, "x", "Il valore deve stare fra 1 e 4")]
+    [InlineData("INDICE", 50.0, "x", "Parametro non valido")]
+    [InlineData("SFE", null, "", null)]
+    public void Controlla_RegoleDellaCorrezione(string parametro, double? valore, string motivo, string? errore)
+    {
+        var esito = CorrezioniIndice.Controlla(new SalvaCorrezioneIndiceDto(7, 1, 2025, parametro, valore, motivo, "io"));
+        if (errore is null)
+            Assert.Null(esito);
+        else
+            Assert.StartsWith(errore, esito);
+    }
+
+    [Fact]
+    public async Task Archivio_VersioniEAnnoPrima()
+    {
+        var file = Path.Combine(Path.GetTempPath(), $"correzioni-{Guid.NewGuid():N}.db");
+        try
+        {
+            var archivio = new ArchivioReportistica(Options.Create(new ReportisticaOptions { Database = file }));
+            Assert.Empty((await archivio.CorrezioniAsync(7, 2025, CancellationToken.None)).Correzioni);
+            var adesso = DateTimeOffset.UtcNow;
+            await archivio.SalvaCorrezioneAsync(new(7, 1, 2024, "SFE", 2, "vecchia", "io"), "io", adesso, CancellationToken.None);
+            await archivio.SalvaCorrezioneAsync(new(7, 1, 2025, "SFE", 2.5, "prima", "io"), "io", adesso, CancellationToken.None);
+            await archivio.SalvaCorrezioneAsync(new(7, 1, 2025, "SFE", 3, "seconda", "io"), "io", adesso, CancellationToken.None);
+            await archivio.SalvaCorrezioneAsync(new(8, 1, 2025, "SFE", 4, "altra azienda", "io"), "io", adesso, CancellationToken.None);
+
+            var dto = await archivio.CorrezioniAsync(7, 2025, CancellationToken.None);
+            Assert.Equal(2, dto.Correzioni.Count);
+            Assert.Equal(3, dto.Correzioni.Single(c => c.Anno == 2025).Valore);
+            Assert.Equal(2, dto.Correzioni.Single(c => c.Anno == 2025).Versione);
+            Assert.Equal(2, (await archivio.StoricoCorrezioneAsync(7, 1, 2025, "SFE", CancellationToken.None)).Count);
+        }
+        finally
+        {
+            SqliteConnection.ClearAllPools();
+            File.Delete(file);
+        }
+    }
+
+    /// <summary>
+    /// Il doppio calcolo su tutto lo snapshot vero: l'equazione di Mappe deve ridare il Punteggio di <c>VistaIndicePerParametro</c>.
+    /// Solo con MAPPE_INDICE_SNAPSHOT; racconta per parametro quante righe non tornano.
+    /// </summary>
+    [Fact]
+    public void DoppioCalcolo_SuiDatiVeri()
+    {
+        // Come il settimanale: la variabile, altrimenti la copia per l'anteprima se c'è.
+        var percorso = Environment.GetEnvironmentVariable("MAPPE_INDICE_SNAPSHOT") is { Length: > 0 } p0 ? p0 : "/srv/mappe-indice/indice-bigot.db";
+        if (!File.Exists(percorso))
+            return;
+        using var c = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = percorso, Mode = SqliteOpenMode.ReadOnly }.ToString());
+        c.Open();
+        using var q = c.CreateCommand();
+        q.CommandText = """
+            SELECT anno, id_vigneto, id_parametro, CASE WHEN upper(id_parametro) IN ('SFE', 'PRODUZIONE', 'SFEKG') THEN COALESCE(avg, valore) ELSE valore END,
+                   score, punteggio
+            FROM riga WHERE id_sottovigneto IS NULL
+            """;
+        using var l = q.ExecuteReader();
+        var conti = new Dictionary<string, (int Righe, int Diverse, int SenzaValore, string? Esempio)>();
+        while (l.Read())
+        {
+            var p = l.GetString(2).ToUpperInvariant();
+            var (righe, diverse, senza, esempio) = conti.GetValueOrDefault(p);
+            righe++;
+            if (l.IsDBNull(3) || l.IsDBNull(5))
+                senza++;
+            else if (ControlloIndice.Equazione(p) is { } eq)
+            {
+                var ricalcolo = eq.Punteggio(l.GetDouble(3));
+                if (Math.Abs(ricalcolo - l.GetDouble(5)) > ControlloIndice.Tolleranza)
+                {
+                    diverse++;
+                    esempio ??= $"{l.GetInt32(0)}/{l.GetInt32(1)} valore {l.GetDouble(3)} score {(l.IsDBNull(4) ? "-" : l.GetDouble(4))} punteggio {l.GetDouble(5):0.####} ricalcolo {ricalcolo:0.####} (score {eq.Score(l.GetDouble(3)):0.####})";
+                }
+            }
+            conti[p] = (righe, diverse, senza, esempio);
+        }
+        foreach (var (p, (righe, diverse, senza, esempio)) in conti.OrderBy(k => k.Key))
+            uscita.WriteLine($"{p}: {righe} righe, {diverse} diverse, {senza} senza valore. {esempio}");
+        Assert.All(conti.Values, v => Assert.True(v.Diverse == 0, $"{v.Diverse} su {v.Righe}: {v.Esempio}"));
+    }
+}

@@ -1,0 +1,146 @@
+using ProgettoMappe.Contracts;
+
+namespace ProgettoMappe.Web.IndiceBigot;
+
+/// <summary>
+/// L'equazione di un parametro in <c>dbo.ParametroIndice</c> (copiata nell'analisi del 21/10, lavori/2026-10-21-indice-bigot
+/// §2.2): Valore bloccato fra <see cref="ValoreMin"/> e <see cref="ValoreMax"/> → Score = E4·V⁴ + … + E0 → Punteggio = Score /
+/// <see cref="Max"/> × Peso / 223 × 100. RISERVATA: equazione e pesi si mostrano solo agli interni Perleuve.
+/// </summary>
+public sealed record EquazioneParametro(string Id, double? ValoreMin, double? ValoreMax, double Max, int Peso,
+    double E4, double E3, double E2, double E1, double E0)
+{
+    /// <summary>Il valore che entra nel polinomio: bloccato nel dominio; la vigoria passa da 1–10 a 1–7 (<c>ROUND(FnS_MapValue(V, 1, 10, 1, 7), 1)</c>).</summary>
+    public double Ingresso(double valore)
+    {
+        var v = valore;
+        if (ValoreMin is { } min && v < min)
+            v = min;
+        if (ValoreMax is { } max && v > max)
+            v = max;
+        if (Id == "VIGORIA")
+            v = Math.Round(Math.Clamp((v - 1) * 6 / 9 + 1, 1, 7), 1, MidpointRounding.AwayFromZero);
+        return v;
+    }
+
+    public double Score(double valore)
+    {
+        var v = Ingresso(valore);
+        return (((E4 * v + E3) * v + E2) * v + E1) * v + E0;
+    }
+
+    public double Punteggio(double valore) => Score(valore) * (Peso * 100.0 / Max) / CalcoloIndiceBigot.PesoTotale;
+}
+
+/// <summary>Un parametro di un vigneto nell'anno: quello del database, il ricalcolo e l'eventuale correzione a mano.</summary>
+public sealed record ControlloParametro(
+    ParametroIndice Parametro,
+    double? ValoreDb,
+    double? ScoreDb,
+    double? PunteggioDb,
+    double? PunteggioRicalcolato,
+    CorrezioneIndiceDto? Correzione,
+    double? PunteggioCorretto,
+    CorrezioneIndiceDto? DaAnnoPrima)
+{
+    /// <summary>Ricalcolo e database non tornano (oltre <see cref="ControlloIndice.Tolleranza"/>).</summary>
+    public bool Differenza => PunteggioDb is { } db && PunteggioRicalcolato is { } r && Math.Abs(db - r) > ControlloIndice.Tolleranza;
+
+    /// <summary>Il punteggio che vale dopo le correzioni (corretto, altrimenti quello del database).</summary>
+    public double? PunteggioFinale => Correzione is { Valore: not null } ? PunteggioCorretto : PunteggioDb;
+
+    public bool Presente => PunteggioFinale is not null;
+}
+
+/// <summary>Un vigneto nell'anno: i 9 parametri, l'indice del database, quello ricalcolato e quello con le correzioni.</summary>
+public sealed record ControlloVigneto(int IdVigneto, string Nome, IReadOnlyList<ControlloParametro> Parametri)
+{
+    public int NumParametriDb => Parametri.Count(p => p.PunteggioDb is not null);
+    public int NumParametriFinali => Parametri.Count(p => p.Presente);
+    public double? IndiceDb => NumParametriDb > 0 ? Parametri.Sum(p => p.PunteggioDb ?? 0) : null;
+    public double? IndiceRicalcolato => NumParametriDb > 0 ? Parametri.Sum(p => p.PunteggioRicalcolato ?? 0) : null;
+    public double? IndiceFinale => NumParametriFinali > 0 ? Parametri.Sum(p => p.PunteggioFinale ?? 0) : null;
+    public bool Differenze => Parametri.Any(p => p.Differenza);
+    public bool Corretto => Parametri.Any(p => p.Correzione is not null);
+}
+
+/// <summary>
+/// «Analisi e controllo dell'indice» (task #501, richieste di Giovanni Bigot del 15/12): doppio calcolo (l'equazione rifatta in
+/// Mappe sul Valore della vista, confrontata con Score e Punteggio di <c>VistaIndicePerParametro</c>) e correzioni a mano del
+/// consulente, che stanno in Mappe (mai nel 4g) e ricalcolano l'indice con la stessa equazione.
+/// </summary>
+public static class ControlloIndice
+{
+    /// <summary>Scarto ammesso fra ricalcolo e database, in punti (i decimal di SQL Server arrotondano i passaggi intermedi).</summary>
+    public const double Tolleranza = 0.01;
+
+    /// <summary>Le righe di <c>dbo.ParametroIndice</c> (analisi del 21/10/2026), nell'ordine dei parametri del report.</summary>
+    public static readonly IReadOnlyList<EquazioneParametro> Equazioni =
+    [
+        new("VIGORIA", null, null, 20.4, 8, 0, -0.41667, 4, -8.58333, 15.429),
+        new("MORFOLOGIA", null, null, 12.6, 4, 0, 0.0833, -1.25, 6.6667, -0.4),
+        new("SFE", 0.9, 5.5, 9.9, 22, 0.083, -0.6253, -1.2248, 13.861, -10.698),
+        new("PRODUZIONE", 0.1, 5.3, 11.6, 17, -0.3286, 4.2227, -18.035, 26.007, -0.3545),
+        new("SFEKg", 0.2, 7, 14.3, 50, -0.0701, 1.3971, -9.4464, 22.246, -2.5623),
+        new("REGIME IDRICO", null, null, 18, 23, 0.875, -7.5833, 18.125, -6.4167, 5),
+        new("AMPELOPATIE", 0, 100, 18.4, 77, 0, -0.00008, 0.0134, -0.7302, 18.447),
+        new("BIODIVERSITA", null, null, 9.7, 12, 0, 0, 0.0303, 0.7636, 0.3333),
+        new("ETA VIGNETO", null, null, 30, 10, 0, 1.6667, -12.5, 35.833, -20),
+    ];
+
+    private static readonly Dictionary<string, EquazioneParametro> PerId = Equazioni.ToDictionary(e => e.Id, StringComparer.OrdinalIgnoreCase);
+
+    public static EquazioneParametro? Equazione(string parametro) => PerId.GetValueOrDefault(parametro);
+
+    /// <summary>
+    /// Il valore del parametro nella scala che il consulente vede e scrive: come la vista, salvo la sanità (100 − danno %) e
+    /// l'età (anni → classe 1–4 la fa <see cref="ValoreVista"/>). Così la correzione si scrive come si legge nella pagina.
+    /// </summary>
+    public static double ValorePagina(string parametro, double valoreVista) =>
+        parametro.Equals("AMPELOPATIE", StringComparison.OrdinalIgnoreCase) ? 100 - valoreVista : valoreVista;
+
+    /// <summary>Il contrario di <see cref="ValorePagina"/>: dalla scala della pagina a quella della vista.</summary>
+    public static double ValoreVista(string parametro, double valorePagina) =>
+        parametro.Equals("AMPELOPATIE", StringComparison.OrdinalIgnoreCase) ? 100 - valorePagina : valorePagina;
+
+    /// <summary>
+    /// Il valore da cui la vista calcola lo Score: per SFE, produzione e SFE/kg la media non arrotondata (<c>Avg</c>; la colonna
+    /// <c>Valore</c> è arrotondata a 2 decimali), per gli altri <c>Valore</c>.
+    /// </summary>
+    public static double? Ingresso(RigaIndiceParametroDto riga) =>
+        riga.IdParametro.ToUpperInvariant() is "SFE" or "PRODUZIONE" or "SFEKG" ? riga.Avg ?? riga.Valore : riga.Valore;
+
+    /// <summary>
+    /// Il controllo dei vigneti nell'anno, solo con le righe per vigneto (non i sottovigneti). <paramref name="correzioni"/>: le ultime
+    /// versioni delle correzioni dell'azienda nell'anno e in quello prima (quelle dell'anno prima diventano «da confermare» dove
+    /// nell'anno non c'è una correzione). Un vigneto senza righe compare solo se ha correzioni.
+    /// </summary>
+    public static IReadOnlyList<ControlloVigneto> Vigneti(IReadOnlyCollection<RigaIndiceParametroDto> righe, int anno,
+        IReadOnlyCollection<CorrezioneIndiceDto> correzioni, IReadOnlyDictionary<int, string> nomi)
+    {
+        var dellAnno = righe.Where(r => r.Anno == anno && r.IdSubVigneto is null).ToList();
+        var attuali = correzioni.Where(c => c.Anno == anno).ToDictionary(c => (c.IdVigneto, c.Parametro.ToUpperInvariant()));
+        var prima = correzioni.Where(c => c.Anno == anno - 1 && c.Valore is not null).ToDictionary(c => (c.IdVigneto, c.Parametro.ToUpperInvariant()));
+        var ids = dellAnno.Select(r => r.IdVigneto).Concat(attuali.Keys.Select(k => k.IdVigneto)).Distinct();
+
+        return ids.Select(id =>
+            {
+                var delVigneto = dellAnno.Where(r => r.IdVigneto == id).ToList();
+                var parametri = CalcoloIndiceBigot.Parametri.Select(p =>
+                {
+                    var eq = Equazione(p.Id)!;
+                    var riga = delVigneto.FirstOrDefault(r => string.Equals(r.IdParametro, p.Id, StringComparison.OrdinalIgnoreCase));
+                    var chiave = (id, p.Id.ToUpperInvariant());
+                    var correzione = attuali.GetValueOrDefault(chiave);
+                    return new ControlloParametro(p, riga?.Valore, riga?.Score, riga?.Punteggio,
+                        riga is not null && Ingresso(riga) is { } v ? eq.Punteggio(v) : null,
+                        correzione,
+                        correzione?.Valore is { } c ? eq.Punteggio(ValoreVista(p.Id, c)) : null,
+                        correzione is null ? prima.GetValueOrDefault(chiave) : null);
+                }).ToList();
+                return new ControlloVigneto(id, nomi.GetValueOrDefault(id) ?? $"Vigneto {id}", parametri);
+            })
+            .OrderBy(v => v.Nome, StringComparer.CurrentCultureIgnoreCase)
+            .ToList();
+    }
+}

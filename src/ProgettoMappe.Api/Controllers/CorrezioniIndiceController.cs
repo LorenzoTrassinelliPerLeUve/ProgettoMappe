@@ -1,0 +1,80 @@
+using Microsoft.AspNetCore.Mvc;
+using ProgettoMappe.Api.Portale;
+using ProgettoMappe.Api.Servizi;
+using ProgettoMappe.Contracts;
+using ProgettoMappe.Infrastructure.Reportistica;
+using ProgettoMappe.Infrastructure.Repositories.IndiceBigot;
+
+namespace ProgettoMappe.Api.Controllers;
+
+/// <summary>
+/// Correzioni a mano dell'Indice Bigot (task #501, «correzioni post-elaborazione» di Giovanni Bigot) nel SQLite di Mappe
+/// (<see cref="ArchivioReportistica"/>), mai nel 4g. Solo interni Perleuve, anche in lettura: la pagina che le usa mostra
+/// equazione e pesi dell'indice. L'autore lo mette il Web dall'utente entrato.
+/// </summary>
+[ApiController]
+[Route("api/indice-bigot/correzioni")]
+public class CorrezioniIndiceController(ArchivioReportistica archivio, PerimetroAziende perimetro, SnapshotIndiceBigot snapshot,
+    TimeProvider? orologio = null, EsperienzeUtenti? esperienze = null) : ControllerBase
+{
+    private readonly TimeProvider _orologio = orologio ?? TimeProvider.System;
+
+    public const string SoloInterni = "Le correzioni dell'indice sono solo per Perleuve.";
+
+    /// <summary>Le correzioni dell'azienda nell'annata e in quella prima (ultime versioni).</summary>
+    [HttpGet]
+    public async Task<ActionResult<CorrezioniIndiceDto>> Get(int azienda, int anno, CancellationToken ct)
+    {
+        if (!await InternoAsync(ct))
+            return StatusCode(StatusCodes.Status403Forbidden, SoloInterni);
+        if (anno is < ObiettiviBigot.AnnoDa or > ObiettiviBigot.AnnoA)
+            return BadRequest("Annata non valida.");
+        if (!await perimetro.ContieneAsync(azienda, ct))
+            return NotFound();
+        return await archivio.CorrezioniAsync(azienda, anno, ct);
+    }
+
+    /// <summary>Le versioni di una correzione, dalla più recente.</summary>
+    [HttpGet("storico")]
+    public async Task<ActionResult<IReadOnlyList<CorrezioneIndiceDto>>> Storico(int azienda, int vigneto, int anno, string parametro, CancellationToken ct)
+    {
+        if (!await InternoAsync(ct))
+            return StatusCode(StatusCodes.Status403Forbidden, SoloInterni);
+        if (CorrezioniIndice.Normalizza(parametro) is not { } p)
+            return BadRequest("Parametro non valido.");
+        if (!await perimetro.ContieneAsync(azienda, ct))
+            return NotFound();
+        return Ok(await archivio.StoricoCorrezioneAsync(azienda, vigneto, anno, p, ct));
+    }
+
+    [HttpPut]
+    public async Task<ActionResult<CorrezioniIndiceDto>> Salva(SalvaCorrezioneIndiceDto richiesta, CancellationToken ct)
+    {
+        if (!await InternoAsync(ct))
+            return StatusCode(StatusCodes.Status403Forbidden, SoloInterni);
+        if (string.IsNullOrWhiteSpace(richiesta.Autore))
+            return StatusCode(StatusCodes.Status403Forbidden, "Serve un utente entrato per correggere l'indice.");
+        if (CorrezioniIndice.Controlla(richiesta) is { } errore)
+            return BadRequest(errore);
+        if (!await perimetro.ContieneAsync(richiesta.IdEnte, ct))
+            return NotFound();
+        if (await snapshot.AziendaAsync(richiesta.IdEnte, ct) is not { } dati)
+            return Conflict("I dati dell'indice non sono ancora pronti: riprova fra qualche minuto.");
+        if (dati.Vigneti.All(v => v.Id != richiesta.IdVigneto))
+            return BadRequest("Il vigneto non è di questa azienda.");
+
+        await archivio.SalvaCorrezioneAsync(richiesta with { Parametro = CorrezioniIndice.Normalizza(richiesta.Parametro)! },
+            richiesta.Autore.Trim(), _orologio.GetUtcNow(), ct);
+        return await archivio.CorrezioniAsync(richiesta.IdEnte, richiesta.Anno, ct);
+    }
+
+    /// <summary>L'utente di <c>X-Mappe-Utente</c> è un interno Perleuve (senza il servizio delle esperienze, solo nei test: sì).</summary>
+    private async Task<bool> InternoAsync(CancellationToken ct)
+    {
+        if (esperienze is null)
+            return true;
+        if (!Request.Headers.TryGetValue(PortaleControllerBase.IntestazioneUtente, out var valore) || !int.TryParse(valore, out var idUtente))
+            return false;
+        return (await esperienze.GetAsync(idUtente, ct))?.Esperienza == TipiEsperienza.Interno;
+    }
+}

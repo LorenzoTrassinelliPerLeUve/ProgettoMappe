@@ -5040,6 +5040,20 @@ button.rs-origine:hover, button.rs-origine:focus-visible { background: #f3f9ea; 
     }
 }
 
+/* Indice Bigot: analisi e controllo (task #501) */
+.ib-controllo .ib-riassunto { margin: 0 0 1rem; padding-left: 1.2rem; line-height: 1.6; }
+.ib-controllo .ib-ok { color: var(--verde-scuro); font-weight: 600; }
+.ib-controllo .ib-attenzione { color: #a35a00; font-weight: 600; }
+.ib-controllo .ib-spunta { flex-direction: row; align-items: center; gap: 0.4rem; }
+.ib-tabella.ib-tabella-controllo td, .ib-tabella.ib-tabella-parametri td { white-space: normal; vertical-align: top; }
+.ib-tabella .ib-riga-differenza td { background: #fff3e0; }
+.ib-tabella .ib-riga-corretta td { background: var(--verde-tenue); }
+.ib-tabella tr.ib-dettaglio > td { background: #fafafa; padding: 0.8rem; }
+.ib-correzione { min-width: 18rem; }
+.ib-correzione input { min-height: 2.2rem; padding: 0.2rem 0.4rem; font: inherit; margin: 0 0.2rem 0.2rem 0; }
+.ib-correzione input[inputmode="decimal"] { width: 4.8rem; }
+.ib-equazione summary { cursor: pointer; font-weight: 600; }
+
 /* Indice Bigot: obiettivi e cruscotto «a che punto sono» (task #419, Reportistica R6) */
 .ib-tabella.ib-tabella-obiettivi td, .ib-tabella.ib-tabella-cruscotto td { white-space: normal; }
 .ib-tabella.ib-tabella-obiettivi td:first-child, .ib-tabella.ib-tabella-cruscotto td:first-child { min-width: 11rem; }

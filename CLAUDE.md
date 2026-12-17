@@ -420,6 +420,10 @@ copia di un'ora per tenuta) + `ChatSlide.RichiestaBozza` (fonte fra parentesi to
 «Confermo questa slide» non la segna `confermata`. Test `BozzeBaccaTests`. Media aziendale della slide 31
 = media **semplice** dei vigneti completi (prototipo di Giovanni); la pesata di Qlik resta nel report Indice Bigot.
 Chiave di Claude: `MAPPE_CHIAVE_CLAUDE` nel compose, `~/segreti/anthropic-mappe.txt` predefinito per l'anteprima.
+**Fallanze con attendibilità** (task #513, v12): `Web/ReportFineStagione/FallanzeRilievo` (ultimo anno ≤ annata con `PercFallanze`, ceppi
+controllati = `NrOrgani` dell'ultimo rilievo tipo 109 dell'anno, totale = NumeroPianteContate → NumeroPiante → NumeroPianteStimate, questi
+due letti dallo snapshot solo se ci sono; *** ≥ 30%, ** ≥ 10%, *; livello < 3 / < 7 / oltre, soglie provvisorie): `fallanzeRil` nella
+pagina a matrici e anno + asterischi accanto alla percentuale nella slide 37 (`SlideAutomatiche2.Attendibilita`). Test `FallanzeRilievoTests`.
 **Vigneti esclusi dal report** (task #513, prototipo v15): parametro `ESCLUSO_REPORT` = 1 per vigneto e annata nell'archivio #511
 (`ArchivioDati.Esclusi`: vale l'ultimo dato, «da confermare» no, 0 lo rimette), `GET api/aziende/{id}/report/vigneti-esclusi?anno=`;
 `ReportFineStagione2.CaricaAsync` li toglie da tutti i dati (`EsclusiReport2`: campo, indice, difesa, censimenti; il meteo resta). Test

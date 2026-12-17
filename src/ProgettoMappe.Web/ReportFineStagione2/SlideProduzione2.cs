@@ -151,7 +151,8 @@ public static partial class SlideAutomatiche2
         var vigneti = campo.Vigneti.ToDictionary(v => v.IdVigneto);
         var righe = calcolo.Vigneti.Where(v => v.Fallanze is not null)
             .Select(v => (Nome: vigneti.TryGetValue(v.IdVigneto, out var x) ? x.Nome : $"Vigneto {v.IdVigneto}",
-                Piante: vigneti.TryGetValue(v.IdVigneto, out var y) ? y.NumeroPianteContate : null, v.Fallanze, v.InAllevamento))
+                Piante: vigneti.TryGetValue(v.IdVigneto, out var y) ? y.NumeroPianteContate : null, v.Fallanze, v.InAllevamento,
+                Rilievo: FallanzeRilievo.Di(campo, v.IdVigneto, annata)))
             .OrderByDescending(r => r.Fallanze).ThenBy(r => r.Nome).ToList();
         if (righe.Count == 0)
             return null;
@@ -160,7 +161,7 @@ public static partial class SlideAutomatiche2
         string Perc(double? v) => v is { } x ? $"{N(x, 1)}%" : "n.r.";
         var tabella = string.Join("\n", mostrate.Select(r =>
             $"        <tr><td><b>{H(r.Nome)}</b></td><td class=\"n\">{(r.Piante is > 0 and var p ? N(p) : "n.r.")}</td>" +
-            $"<td><span class=\"barretta\" style=\"--w:{Math.Min(r.Fallanze!.Value, 60).ToString("0.0", CultureInfo.InvariantCulture)}\"></span><b>{Perc(r.Fallanze)}</b></td><td class=\"n\">{Perc(r.InAllevamento)}</td></tr>"));
+            $"<td><span class=\"barretta\" style=\"--w:{Math.Min(r.Fallanze!.Value, 60).ToString("0.0", CultureInfo.InvariantCulture)}\"></span><b>{Perc(r.Fallanze)}</b>{Attendibilita(r.Rilievo, annata)}</td><td class=\"n\">{Perc(r.InAllevamento)}</td></tr>"));
         var altri = righe.Count - mostrate.Count;
         var senza = campo.Vigneti.Count - righe.Count;
         var corpo = "  <div class=\"sezione\">Osservare · fallanze</div>\n  <h1>Piante mancanti e in allevamento</h1>\n" +
@@ -174,11 +175,19 @@ public static partial class SlideAutomatiche2
                 : Kpi("n.d.", "", "ettari senza piante", "superficie dei vigneti non registrata")) + "\n" +
             (calcolo.PianteMancanti is { } pm ? Kpi(N(pm), "", "piante mancanti stimate", "da rimpiazzare o da riconsiderare") : "") +
             "\n    </div>\n  </div>";
-        var fonte = $"Stime di produzione 4Grapes {annata} (percentuale di fallanze e di piante in allevamento per vigneto); ettari = fallanze × superficie del vigneto. n.r.: non rilevato. Elaborazione Perleuve con Mappe";
+        var fonte = $"Stime di produzione 4Grapes {annata} (percentuale di fallanze e di piante in allevamento per vigneto); ettari = fallanze × superficie del vigneto. Accanto: anno del rilievo e attendibilità (*** almeno il 30% dei ceppi controllati, ** almeno il 10%, * meno). n.r.: non rilevato. Elaborazione Perleuve con Mappe";
         return new(37, Sezione(37, "slide", corpo, fonte,
             "Tabella delle fallanze per vigneto, dalla più alta. Le piante con esca (slide seguenti) sono di fatto improduttive: il consulente le somma alle fallanze nella superficie improduttiva e nel piano dei rimpiazzi."),
             new Dictionary<string, object>(), fonte);
     }
+
+    /// <summary>
+    /// Accanto alla percentuale (regola del 17/12, v12): l'anno del rilievo, sempre (grigio se non è l'annata), e l'attendibilità in
+    /// asterischi = ceppi controllati sul totale del vigneto.
+    /// </summary>
+    public static string Attendibilita(RilievoFallanze? r, int annata) => r is null ? "" :
+        $" <span style=\"font-size:18px;color:{(r.Anno == annata ? "#1A1A1A" : "#6B6B6B")}\">{r.Anno}</span>" +
+        (FallanzeRilievo.Stelle(r.Copertura) is { Length: > 0 } s ? $" <span style=\"font-size:18px;color:#5E9130\" title=\"{N(r.Contate ?? 0)} ceppi controllati su {N(r.Totali ?? 0)}\">{s}</span>" : "");
 
     private static string AltriFallanze(int altri, int senza)
     {

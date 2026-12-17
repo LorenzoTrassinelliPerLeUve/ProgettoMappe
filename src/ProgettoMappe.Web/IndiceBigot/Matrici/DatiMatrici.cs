@@ -76,6 +76,9 @@ public static class DatiMatrici
                     ["kgVite"] = stimata?.RealeVigneto is > 0 && viti is { } vs ? Math.Round(stimata.RealeVigneto.Value / vs.Viti, 2) : null,
                 },
                 ["fallanzeAnno"] = fallanzeAnno,
+                // Attendibilità delle fallanze in asterischi (v12): ceppi controllati sul totale del vigneto.
+                ["fallanzeRil"] = ProgettoMappe.Web.ReportFineStagione.FallanzeRilievo.PerPagina(
+                    ProgettoMappe.Web.ReportFineStagione.FallanzeRilievo.Di(campo, v.Id, anno)),
                 ["bbch89"] = DataFase(fasi, v.Id, anno, 4),
                 ["fasi"] = new JsonObject { ["germ"] = DataFase(fasi, v.Id, anno, 1), ["fior"] = DataFase(fasi, v.Id, anno, 2), ["inv"] = DataFase(fasi, v.Id, anno, 3) },
                 ["morf"] = new JsonArray(),

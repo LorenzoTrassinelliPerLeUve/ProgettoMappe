@@ -185,9 +185,12 @@ public sealed class SnapshotReportFineStagione
             }
 
             var anagrafica = new List<VignetoReport>();
-            await using (var comando = Comando(connessione, """
+            // Totale dei ceppi per l'attendibilità delle fallanze (task #513, v12): ci sono solo se snapshot-rfs.py li copia.
+            var colonnePiante = (await ColonnaAsync(connessione, "Vigneto", "NumeroPiante", ct) ? ", v.NumeroPiante" : ", NULL")
+                + (await ColonnaAsync(connessione, "Vigneto", "NumeroPianteStimate", ct) ? ", v.NumeroPianteStimate" : ", NULL");
+            await using (var comando = Comando(connessione, $"""
                 SELECT v.IdVigneto, v.NomeVigneto, g.Vigna, t.Vitigno, v.AnnoImpianto, v.Superficie,
-                       v.NumeroPianteContate, v.SullaFila, v.TraFila, v.Esposizione, v.Orientamento
+                       v.NumeroPianteContate, v.SullaFila, v.TraFila, v.Esposizione, v.Orientamento{colonnePiante}
                 FROM Vigneto v LEFT JOIN Vigna g ON g.IdVigna = v.IdVigna LEFT JOIN Vitigno t ON t.IdVitigno = v.IdVitigno
                 WHERE v.IdEnte = $azienda
                 """, aziendaId))
@@ -199,7 +202,7 @@ public sealed class SnapshotReportFineStagione
                     anagrafica.Add(new VignetoReport(id, r.IsDBNull(1) ? $"Vigneto {id}" : r.GetString(1).Trim(),
                         r.IsDBNull(2) ? null : r.GetString(2).Trim(), r.IsDBNull(3) ? null : r.GetString(3).Trim(),
                         r.IsDBNull(4) ? null : r.GetInt32(4), Reale(r, 5), Reale(r, 6), Reale(r, 7), Reale(r, 8),
-                        NumeroDaTesto(r, 9), NumeroDaTesto(r, 10)));
+                        NumeroDaTesto(r, 9), NumeroDaTesto(r, 10), Reale(r, 11), Reale(r, 12)));
                 }
             }
 
@@ -284,7 +287,7 @@ public sealed class SnapshotReportFineStagione
     /// <summary>Analisi delle uve in maturazione (zuccheri, acidità totale, pH), slide 33 del report 2.0.</summary>
     public const int TipoAnalisiUve = 110;
 
-    public static readonly IReadOnlyList<int> TipiRilievo = [9, 11, 12, 13, 29, 30, 32, 73, 84, 86, 117, 146, 148, 149, 153, 155, 165, 168];
+    public static readonly IReadOnlyList<int> TipiRilievo = [9, 11, 12, 13, 29, 30, 32, 73, 84, 86, 109, 117, 146, 148, 149, 153, 155, 165, 168];
 
     /// <summary>I rilievi dei tipi dei fogli, più quelli con un BBCH o una generazione delle tignole (fenologia, nidi).</summary>
     private static async Task<IReadOnlyList<RilievoReport>> RilieviAsync(SqliteConnection connessione, int aziendaId, CancellationToken ct)

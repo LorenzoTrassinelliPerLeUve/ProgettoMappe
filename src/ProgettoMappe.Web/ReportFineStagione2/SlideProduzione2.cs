@@ -175,7 +175,7 @@ public static partial class SlideAutomatiche2
                 : Kpi("n.d.", "", "ettari senza piante", "superficie dei vigneti non registrata")) + "\n" +
             (calcolo.PianteMancanti is { } pm ? Kpi(N(pm), "", "piante mancanti stimate", "da rimpiazzare o da riconsiderare") : "") +
             "\n    </div>\n  </div>";
-        var fonte = $"Stime di produzione 4Grapes {annata} (percentuale di fallanze e di piante in allevamento per vigneto); ettari = fallanze × superficie del vigneto. Accanto: anno del rilievo e attendibilità (*** almeno il 30% dei ceppi controllati, ** almeno il 10%, * meno). n.r.: non rilevato. Elaborazione Perleuve con Mappe";
+        var fonte = $"Stime di produzione 4Grapes {annata} (percentuale di fallanze e di piante in allevamento per vigneto); ettari = fallanze × superficie del vigneto. Accanto: anno del rilievo e attendibilità (*** almeno il 10% dei ceppi controllati, ** almeno il 5%, * almeno l'1%). n.r.: non rilevato. Elaborazione Perleuve con Mappe";
         return new(37, Sezione(37, "slide", corpo, fonte,
             "Tabella delle fallanze per vigneto, dalla più alta. Le piante con esca (slide seguenti) sono di fatto improduttive: il consulente le somma alle fallanze nella superficie improduttiva e nel piano dei rimpiazzi."),
             new Dictionary<string, object>(), fonte);

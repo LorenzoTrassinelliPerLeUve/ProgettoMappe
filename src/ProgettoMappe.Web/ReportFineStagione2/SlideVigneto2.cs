@@ -58,8 +58,8 @@ public static partial class SlideAutomatiche2
 
     /// <summary>
     /// Slide 31: i vigneti con l'Indice Bigot più alto nell'annata (solo vigneti con i 9 parametri, come i KPI di Qlik) e la
-    /// media aziendale **semplice** dei vigneti completi, come il prototipo di Giovanni (task #513: la pesata sugli ettari di Qlik
-    /// resta nella pagina e nel report Indice Bigot). Null senza indice nell'annata.
+    /// media aziendale **pesata sugli ettari** dei vigneti completi (regola di Giovanni del 17/12, come Qlik), con le due annate prima.
+    /// Null senza indice nell'annata.
     /// </summary>
     public static SlidePronta? IndiceBigot(IndiceBigotReportDto? indice, int annata)
     {
@@ -76,7 +76,12 @@ public static partial class SlideAutomatiche2
         var etichette = migliori.Select(i => nomi.GetValueOrDefault(i.Id, $"Vigneto {i.Id}")).ToList();
         var valori = migliori.Select(i => R(i.Punteggio, 1)).ToList();
         var colori = migliori.Select(_ => V).ToList();
-        var media = completi.Average(i => i.Punteggio);
+        // Media aziendale PONDERATA sugli ettari (Giovanni, riunione del 17/12: «un vigneto piccolo con 93 vale meno di uno grande con
+        // 92»); senza superfici, la semplice. Anche le due annate prima, sui loro vigneti completi.
+        var media = kpi.MediaPesata ?? completi.Average(i => i.Punteggio);
+        var prima = Enumerable.Range(1, 2).Select(d => annata - d)
+            .Select(a => (Anno: a, Media: CalcoloIndiceBigot.Kpi(indice.Righe.Where(r => r.IdSubVigneto is null && r.Anno == a).ToList(), superfici, a).MediaPesata))
+            .Where(x => x.Media is not null).ToList();
         etichette.Add($"Media aziendale ({N(completi.Count)} vigneti)");
         valori.Add(R(media, 1));
         colori.Add(G);
@@ -86,13 +91,14 @@ public static partial class SlideAutomatiche2
             {
                 tipo = "barreH", unita = "Indice Bigot (punti)", w = 900, altezzaRiga = 34, max = 100, passo = 20, decimali = 1,
                 etichette, valori, colori,
-                legenda = new[] { new[] { $"i {migliori.Count} vigneti migliori", V }, new[] { "media aziendale dei vigneti completi", G } },
+                legenda = new[] { new[] { $"i {migliori.Count} vigneti migliori", V }, new[] { "media aziendale pesata sugli ettari", G } },
             },
         };
         var corpo = "  <div class=\"sezione\">Osservare · il vigneto</div>\n" + $"  <h1>L'Indice Bigot {annata}</h1>\n" +
             "  <div class=\"corpo\" style=\"gap:40px\">\n    <div class=\"kpi-griglia\" style=\"grid-template-columns:1fr;flex:.45;gap:16px\">\n" +
             Kpi(N(media, 1), "", "punti, media aziendale",
-                $"media semplice dei {N(completi.Count)} vigneti con tutti i 9 parametri, su {N(kpi.VignetiConIndice)} con almeno un parametro") +
+                $"pesata sugli ettari dei {N(completi.Count)} vigneti con tutti i 9 parametri, su {N(kpi.VignetiConIndice)} con almeno un parametro" +
+                (prima.Count > 0 ? " · " + string.Join(" · ", prima.Select(p => $"{p.Anno}: {N(p.Media!.Value, 1)}")) : "")) +
             "\n    </div>\n" +
             "    <div class=\"grafico\" style=\"flex:1.5\"><h3>I vigneti con l'indice più alto</h3><div class=\"g\" data-grafico=\"indiceBigot\"></div></div>\n  </div>";
         var fonte = $"Indice Bigot 4Grapes {annata} (VistaIndicePerParametro{(indice.Snapshot is { } s ? $", dati al {s:dd/MM/yyyy}" : "")}): solo vigneti con tutti i 9 parametri. Elaborazione Perleuve con Mappe";

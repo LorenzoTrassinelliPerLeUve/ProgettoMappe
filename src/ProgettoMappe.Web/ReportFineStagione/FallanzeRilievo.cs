@@ -9,8 +9,8 @@ public sealed record RilievoFallanze(int Anno, DateTime? Data, double? Perc, dou
 /// <summary>
 /// Fallanze con livello, anno e attendibilità (regola del proprietario del 17/12, prototipo v12 di Giovanni, task #513): il colore è il
 /// livello (verde sotto <see cref="SogliaGialla"/>%, giallo fino a <see cref="SogliaRossa"/>%, rosso oltre; soglie provvisorie), poi l'anno
-/// del rilievo sempre scritto, poi l'attendibilità in asterischi = ceppi controllati sul totale dei ceppi del vigneto (*** ≥ 30%, ** ≥ 10%,
-/// * sotto). Ceppi controllati = <c>NrOrganiControllati</c> dell'ultimo rilievo tipo 109 dell'anno (nel 4g <c>NrPianteControllate</c> è
+/// del rilievo sempre scritto, poi l'attendibilità in asterischi = ceppi controllati sul totale dei ceppi del vigneto (soglie di Giovanni
+/// del 17/12: *** ≥ 10%, ** ≥ 5%, * ≥ 1%, sotto l'1% niente). Ceppi controllati = <c>NrOrganiControllati</c> dell'ultimo rilievo tipo 109 dell'anno (nel 4g <c>NrPianteControllate</c> è
 /// vuoto); totale = NumeroPianteContate, altrimenti NumeroPiante, altrimenti NumeroPianteStimate.
 /// </summary>
 public static class FallanzeRilievo
@@ -39,12 +39,14 @@ public static class FallanzeRilievo
     }
 
     /// <summary>Gli asterischi dell'attendibilità; vuoto senza ceppi controllati o totale.</summary>
+    /// <remarks>Soglie di Giovanni (riunione del 17/12): 10% dei ceppi è il massimo (***), 5% medio (**), 1% minimo (*), sotto l'1% «male», niente.</remarks>
     public static string Stelle(double? copertura) => copertura switch
     {
         null => "",
-        >= 30 => "***",
-        >= 10 => "**",
-        _ => "*",
+        >= 10 => "***",
+        >= 5 => "**",
+        >= 1 => "*",
+        _ => "",
     };
 
     /// <summary>Il livello del colore: «ok» verde, «w» giallo, «bad» rosso, «ia» grigio senza dato (le classi della pagina).</summary>

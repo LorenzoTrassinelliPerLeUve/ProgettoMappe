@@ -34,11 +34,11 @@ public class FallanzeRilievoTests
 
         var due = FallanzeRilievo.Di(Campo(), 2, 2026)!; // rilievo dell'anno prima, totale da NumeroPiante, il sotto-vigneto non conta
         Assert.Equal((2025, 12.0), (due.Anno, due.Copertura!.Value));
-        Assert.Equal("**", FallanzeRilievo.Stelle(due.Copertura));
+        Assert.Equal("***", FallanzeRilievo.Stelle(due.Copertura)); // 12%: dal 10% è il massimo (Giovanni, 17/12)
         Assert.Equal("bad", FallanzeRilievo.Livello(due.Perc));
 
         Assert.Null(FallanzeRilievo.Di(Campo(), 3, 2026));
-        Assert.Equal("*", FallanzeRilievo.Stelle(5));
+        Assert.Equal(("**", "*", ""), (FallanzeRilievo.Stelle(5), FallanzeRilievo.Stelle(1), FallanzeRilievo.Stelle(0.9)));
         Assert.Equal(("ok", "w", "ia"), (FallanzeRilievo.Livello(2.9), FallanzeRilievo.Livello(3), FallanzeRilievo.Livello(null)));
     }
 
@@ -47,7 +47,7 @@ public class FallanzeRilievoTests
     {
         var html = SlideAutomatiche2.Attendibilita(new RilievoFallanze(2025, null, 8, 120, 1000, 12), 2026);
         Assert.Contains("color:#6B6B6B\">2025</span>", html); // anno prima: grigio
-        Assert.Contains(">**</span>", html);
+        Assert.Contains(">***</span>", html); // 12% dei ceppi
         Assert.Contains("120 ceppi controllati su 1.000", html);
         Assert.Contains("color:#1A1A1A\">2026</span>", SlideAutomatiche2.Attendibilita(new RilievoFallanze(2026, null, 2, null, null, null), 2026));
     }

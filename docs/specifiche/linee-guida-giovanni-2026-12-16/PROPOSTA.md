@@ -4,6 +4,39 @@ Fonte: RIASSUNTO.md, trascrizione.txt, telefonata-15-12.md, prototipo-matrici-sa
 prototipo-dati-satta.json) e FEEDBACK-PROTOTIPO-V2.md. Decisione del proprietario (16/12 14:32): «se la proposta di Mappe
 rispetta la versione 3 dell'artefatto, iniziamola». Ordine: A → B → D → E → C; a ogni pezzo anteprima, schermate, rilascio.
 
+## Dopo la riunione del 17/12 con Giovanni: le voci 12-33 per Mappe (RICHIESTE-GIOVANNI.md)
+Giudizio: la pagina di controllo va bene; il report 2.0 va rifatto in buona parte, come un percorso «detto, fatto, ottenuto».
+Regole di Giovanni che valgono ovunque nel report: vigna e azienda a **media pesata sugli ettari**; sanità = solo grappolo, intensità
+per causa, la selezione toglie una quota del danno; sotto-vigneto mancante = complementare del vigneto.
+
+**Fatto subito (17/12, in rilascio con stampa di prova)**
+- n. 32 Indice Bigot: media aziendale di nuovo **pesata sugli ettari**, con le due annate prima nel riquadro.
+- n. 21 slide «vigoria visiva per vigneto» tolta dalla proposta del report (si può rimettere dal Prepara).
+- n. 3 asterischi delle fallanze con le soglie di Giovanni (*** ≥ 10% dei ceppi, ** ≥ 5%, * ≥ 1%, sotto niente), nella pagina e
+  nella slide delle piante mancanti.
+
+**Ordine proposto, un rilascio per gruppo con stampa di prova**
+| Gruppo | Voci | Cosa | Giorni |
+|---|---|---|---|
+| 1 Meteo | 12, 14, 15, 16, 17, 18 (13 come variante) | annata in numeri e «stagione a confronto» per bianchi e per rossi dalle date dell'azienda; medie 10 e 30 anni e gradi giorno base 10 sulle medie; andamento giornaliero marzo-settembre con soglie 30/35/40 °C colorate, bande delle fasi 2026 con il 2025 e la media 10 anni (così la slide 18 può uscire), piogge con linee a 5 e 10 mm e somma del mese; la schermata spezzata bianchi/rossi (13) come variante | 4-5 |
+| 2 Sanità come percorso | 23, 24, 25, 26, 27, 33 | pressione di peronospora e oidio per settimana (azienda, vigna, vigneto migliore e peggiore, anni prima) al posto del quadro sanitario; diffusione finale con il contesto; sanità dei grappoli con tutte le cause dell'indice più tignole e cocciniglia (barre 2026, 2025, media); linea di difesa e trattamenti come triangolini sul termopluviometrico (pieno = tutta la superficie, vuoto = parte); piano contro fatto | 8-10 |
+| 3 Ecotossicologia | 28 | prodotti per sostanza attiva, classe di rischio PPDB, applicazioni e quantità per anno, persistenza stagionale | 3 |
+| 4 Vigoria ed equilibrio | 19, 20, 22 | legno di potatura a colori; equilibrio vegeto-produttivo per bianchi e rossi con le fasce obiettivo, i vigneti buoni in evidenza, KPI per classi di SFE/kg e nomi leggibili; piano di nutrizione descrittivo (i fogliari qui, non nella difesa) e commento dei vigneti ripartiti | 4-5 |
+| 5 Indice e obiettivi | 32, obiettivi R6 | una slide per parametro con i dati corretti e gli anni prima per vigneto; obiettivi per vigneto nella pagina (come il prototipo v18) e nel report fascia dell'obiettivo sui grafici e «n parametri in linea su 9» | 4-5 |
+| 6 Produzione e programmazione | 29, 30, 31 | tabella delle potature (priorità, gemme); programmazione 2026 (gestione del suolo per vigneto L/S/C/TR2, rinnovi, sovesci); costi delle operazioni (slide 60) e concimazioni eseguite (slide 58) dai dati caricati | 4-5 |
+| **Totale** | | | **27-33** |
+
+Il pezzo G (assistente dentro Mappe) parte dopo questi gruppi.
+
+**Cosa serve da fuori**
+- Trattamenti reali 2024-2026 di Satta nel 4g (registri mandati dal proprietario, import del dba): servono al gruppo 2.
+- Foto dei rilievi (n. 24, 43): servono le chiavi Azure di ForGrapes (n. 35).
+- PPDB (n. 28): da dove leggere classi di rischio e persistenze (file o servizio, con la licenza).
+- Fasce SFE/kg da confermare (n. 42: bianchi 1,5-2, rossi 1,4-1,6?) e soglie di colore delle fallanze (n. 41: 3% e 7%).
+- Potature, programmazione, costi, concimazioni eseguite: nell'archivio provvisorio (una riga per voce, come proposto per il
+  consuntivo) o come documenti in Bacca per le parti in parole.
+- Obiettivi scritti nel prototipo: sì, con PUT su `api/indice-bigot/obiettivi`, anche a livello di vigneto.
+
 ## Aggiornamento 16/12 pomeriggio: il report «alla Giovanni» (REPORT-COME-GIOVANNI.md)
 Ordine deciso dal proprietario: A matrici → B capitoli + punti 1, 2, 4, 5 → C chat sulla slide → D meteo → E eventi estremi.
 Fatto il 16/12 (prima versione, in anteprima, rilascio chiesto a ogni tappa):

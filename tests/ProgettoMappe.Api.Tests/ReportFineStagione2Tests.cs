@@ -253,7 +253,7 @@ public class ReportFineStagione2Tests
     }
 
     [Fact]
-    public void IndiceBigot_SoloVignetiCompletiEMediaSemplice()
+    public void IndiceBigot_SoloVignetiCompletiEMediaPesata()
     {
         var parametri = ProgettoMappe.Web.IndiceBigot.CalcoloIndiceBigot.Parametri;
         IEnumerable<RigaIndiceParametroDto> Righe(int vigneto, double punti, int quanti) => parametri.Take(quanti)
@@ -265,8 +265,8 @@ public class ReportFineStagione2Tests
         var slide = SlideAutomatiche2.IndiceBigot(indice, 2026)!;
         var json = Json(slide.Dati["indiceBigot"]);
         Assert.Contains("\"etichette\":[\"Alto\",\"Basso\",\"Media aziendale (2 vigneti)\"]", json);
-        Assert.Contains("\"valori\":[90,70,80]", json); // media semplice (task #513, come il prototipo di Giovanni), non pesata sugli ettari (85)
-        Assert.Contains("media semplice dei 2 vigneti con tutti i 9 parametri, su 3 con almeno un parametro", slide.Html);
+        Assert.Contains("\"valori\":[90,70,85]", json); // pesata sugli ettari (Giovanni, 17/12): 3 ha a 90 e 1 ha a 70
+        Assert.Contains("pesata sugli ettari dei 2 vigneti con tutti i 9 parametri, su 3 con almeno un parametro", slide.Html);
         Assert.Null(SlideAutomatiche2.IndiceBigot(indice, 2025));
     }
 

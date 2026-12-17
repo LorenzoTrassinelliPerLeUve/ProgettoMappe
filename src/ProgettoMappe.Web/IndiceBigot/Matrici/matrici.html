@@ -3,7 +3,8 @@
 <!-- Mappe, task #513: la versione 16 del prototipo a matrici di Giovanni (docs/specifiche/linee-guida-giovanni-2026-12-16), con i
      dati di Mappe al posto di __DATI__ e le correzioni nell'archivio provvisorio (#511) al posto del salvataggio di claude.ai.
      Cambiato rispetto al prototipo solo: titoli con l'azienda, niente caratteri da Google (nessun CDN in Mappe), chiavi del browser
-     (satta-* → matrici-*), i due nomi di Satta scritti nel testo (meteo, riepilogo). Per aggiornarlo: copiare il prototipo nuovo e rifare queste modifiche. -->
+     (satta-* → matrici-*), i due nomi di Satta scritti nel testo (meteo, riepilogo), soglie degli asterischi delle fallanze di
+     Giovanni del 17/12 (10/5/1%). Per aggiornarlo: copiare il prototipo nuovo e rifare queste modifiche. -->
 <title>Matrici di controllo</title>
 <style>
 :root{
@@ -449,8 +450,8 @@ function vProduzione() {
   const AP = ['2023', '2024', '2025'];
   const riga = v => { const r = riga_(v.id); const p = produzione(v); const st = stimaPianta(v); const sc = st && p.base ? (p.base - st) / st * 100 : null;
     const fa = v.vend?.fallanze; const fv = v.fallanzeAnno; const fOk = fv === D.anno; const fEta = fv ? D.anno - fv : null; const fR = v.fallanzeRil; const fCls = fa == null ? 'ia' : fa < 3 ? 'ok' : fa < 7 ? 'w' : 'bad';
-    const fCop = fR?.copertura; const fStelle = fCop == null ? '' : fCop >= 30 ? '***' : fCop >= 10 ? '**' : '*';
-    const fTit = (fa != null ? `fallanze ${fmt(fa, 1)}% (verde < 3%, giallo 3-7%, rosso ≥ 7%)` : 'nessun rilievo di fallanze') + (fv ? ` · rilievo del ${fR?.data ? gIt(fR.data) : fv}` : '') + (fCop != null ? ` · attendibilità ${fStelle}: ${fR.contate} ceppi controllati su ${fR.totali} (${fmt(fCop, 1)}%; *** ≥ 30%, ** ≥ 10%, * sotto)` : fR ? ' · ceppi controllati non registrati' : '') + (fR?.dalVigneto ? ' · rilievo del vigneto, non del sotto-vigneto' : '');
+    const fCop = fR?.copertura; const fStelle = fCop == null ? '' : fCop >= 10 ? '***' : fCop >= 5 ? '**' : fCop >= 1 ? '*' : '';
+    const fTit = (fa != null ? `fallanze ${fmt(fa, 1)}% (verde < 3%, giallo 3-7%, rosso ≥ 7%)` : 'nessun rilievo di fallanze') + (fv ? ` · rilievo del ${fR?.data ? gIt(fR.data) : fv}` : '') + (fCop != null ? ` · attendibilità ${fStelle}: ${fR.contate} ceppi controllati su ${fR.totali} (${fmt(fCop, 1)}%; *** ≥ 10%, ** ≥ 5%, * ≥ 1%, sotto l'1% male)` : fR ? ' · ceppi controllati non registrati' : '') + (fR?.dalVigneto ? ' · rilievo del vigneto, non del sotto-vigneto' : '');
     const ric = !!v.resto || v.vend?.fonte === 'vigneto' || v.vend?.fonte === 'resto';
     return `<tr class="${S.sel.has(v.id) ? 'sel' : ''}">${thVig(v)}
       ${AP.map(a => `<td class="num prima">${fmt(v.anni[a]?.PRODUZIONE)}</td>`).join('')}
@@ -475,7 +476,7 @@ function vProduzione() {
   <th title="uva pesata in cantina divisa per le viti produttive (al netto delle fallanze)">Cantina kg/vite</th>
   <th title="differenza fra quello arrivato in cantina e la stima in pianta">Cantina vs stima</th>
   <th title="data di vendemmia registrata">Vendemmia</th>
-  <th title="fallanze dall'ultimo rilievo: colore per livello (verde < 3%, giallo 3-7%, rosso ≥ 7%), poi l'anno del rilievo (grigio se non è l'anno in corso) e l'attendibilità in asterischi = ceppi controllati sul totale dei ceppi (*** ≥ 30%, ** ≥ 10%, * sotto)">Fallanze</th>
+  <th title="fallanze dall'ultimo rilievo: colore per livello (verde < 3%, giallo 3-7%, rosso ≥ 7%), poi l'anno del rilievo (grigio se non è l'anno in corso) e l'attendibilità in asterischi = ceppi controllati sul totale dei ceppi (*** ≥ 10%, ** ≥ 5%, * ≥ 1%, sotto l'1% male)">Fallanze</th>
   ${mOn ? '<th title="vendemmia fatta con la vendemmiatrice">A macchina</th><th title="uva lasciata in vigna dalla vendemmiatrice, circa 10% (fino a 15-18%)">Perdita %</th>' : ''}
   <th title="pulizia quantitativa del danno (scheda Sanità): quota di uva lasciata a terra">Scartato in vendemmia</th>
   <th title="produzione per vite che entra nell'indice: uva prodotta in vigna">In pianta kg/vite</th><th style="text-align:left">Cronaca</th><th title="spunta quando la riga è giusta">Certificato</th></tr></thead><tbody>

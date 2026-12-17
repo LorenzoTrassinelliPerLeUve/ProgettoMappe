@@ -209,7 +209,10 @@ public static class ReportFineStagione2
         var impostazioni = await ImpostazioniAsync(reportistica, azienda, annata, logger, ct);
         var censimenti = await CensimentiEsca.LeggiAsync(api, azienda, annata, ct);
         var difesa = await api.GetDifesaReportFineStagioneAsync(azienda, ct);
-        return new DatiCaricati(new DatiFineStagione(scelta.Nome, annata, meteo, campo, indice), impostazioni, censimenti, difesa);
+        // Vigneti esclusi dal consulente nella pagina di controllo (task #513, v15): fuori da tutte le slide.
+        var esclusi = await api.GetVignetiEsclusiAsync(azienda, annata, ct);
+        return EsclusiReport2.Togli(new DatiCaricati(new DatiFineStagione(scelta.Nome, annata, meteo, campo, indice), impostazioni, censimenti, difesa),
+            esclusi);
     }
 
     /// <summary>

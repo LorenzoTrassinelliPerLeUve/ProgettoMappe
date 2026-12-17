@@ -121,6 +121,20 @@ public class CorrezioniIndiceController(ArchivioReportistica archivio, Perimetro
         return Ok(correzioni.Select(c => c with { Motivo = "", Autore = "" }).ToList());
     }
 
+    /// <summary>
+    /// I vigneti esclusi dal report dell'annata dal consulente (parametro <c>ESCLUSO_REPORT</c> dell'archivio, prototipo v15): il report
+    /// fine stagione 2.0 li toglie da tutte le slide. Li legge chi vede l'azienda (controllo sulla rotta), solo gli Id.
+    /// </summary>
+    [HttpGet("/api/aziende/{azienda:int}/report/vigneti-esclusi")]
+    public async Task<ActionResult<IReadOnlyList<int>>> VignetiEsclusi(int azienda, int anno, CancellationToken ct)
+    {
+        if (anno is < ObiettiviBigot.AnnoDa or > ObiettiviBigot.AnnoA)
+            return BadRequest("Annata non valida.");
+        if (!await perimetro.ContieneAsync(azienda, ct))
+            return NotFound();
+        return Ok(ArchivioDati.Esclusi(await archivio.DatiAsync(azienda, ct), anno));
+    }
+
     /// <summary>Le vendemmie reali caricate in Mappe (punto 3), ultime versioni.</summary>
     [HttpGet("/api/indice-bigot/vendemmie")]
     public async Task<ActionResult<VendemmieCaricateDto>> Vendemmie(int azienda, int anno, CancellationToken ct)

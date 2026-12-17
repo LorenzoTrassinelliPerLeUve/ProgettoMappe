@@ -418,6 +418,10 @@ copia di un'ora per tenuta) + `ChatSlide.RichiestaBozza` (fonte fra parentesi to
 «Confermo questa slide» non la segna `confermata`. Test `BozzeBaccaTests`. Media aziendale della slide 31
 = media **semplice** dei vigneti completi (prototipo di Giovanni); la pesata di Qlik resta nel report Indice Bigot.
 Chiave di Claude: `MAPPE_CHIAVE_CLAUDE` nel compose, `~/segreti/anthropic-mappe.txt` predefinito per l'anteprima.
+**Vigneti esclusi dal report** (task #513, prototipo v15): parametro `ESCLUSO_REPORT` = 1 per vigneto e annata nell'archivio #511
+(`ArchivioDati.Esclusi`: vale l'ultimo dato, «da confermare» no, 0 lo rimette), `GET api/aziende/{id}/report/vigneti-esclusi?anno=`;
+`ReportFineStagione2.CaricaAsync` li toglie da tutti i dati (`EsclusiReport2`: campo, indice, difesa, censimenti; il meteo resta). Test
+`EsclusiReportTests`.
 **Vigneti estirpati** (task #509): lo snapshot dell'indice tiene `Vigneto.Estirpo` e l'anno dell'estirpo (`YEAR(DataEstirpo)`, poi
 `AnnoEstirpo`; `VignetoReportDto.Estirpato/AnnoEstirpo`; snapshot di prima senza le colonne = nessuno estirpato). Controllo dell'indice
 e report fine stagione 2.0 li tolgono **dall'anno dell'estirpo in poi** (decisione del proprietario 16/12: gli anni prima restano per

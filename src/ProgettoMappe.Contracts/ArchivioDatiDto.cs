@@ -156,6 +156,21 @@ public static partial class ArchivioDati
             .SelectMany(g => g.OrderBy(d => d.CreatoIl).ThenBy(d => d.Id).Select((d, i) => new CorrezioneIndiceDto(d.IdEnte, d.IdVigneto,
                 d.Anno, CorrezioniIndice.Normalizza(d.Parametro)!, d.Valore, MotivoConFonte(d), i + 1, d.Autore, d.CreatoIl)));
 
+    /// <summary>Parametro dell'esclusione di un vigneto dal report dell'annata (pagina di controllo, prototipo v15 di Giovanni).</summary>
+    public const string EsclusoReport = "ESCLUSO_REPORT";
+
+    /// <summary>
+    /// I vigneti esclusi dal report dell'<paramref name="anno"/>: per vigneto vale l'ultimo dato del parametro <see cref="EsclusoReport"/>
+    /// (anche scritto con lo spazio), escluso se vale 1 e non è «da confermare»; un dato successivo a 0 lo rimette.
+    /// </summary>
+    public static IReadOnlyList<int> Esclusi(IEnumerable<DatoArchivioDto> dati, int anno) =>
+        dati.Where(d => d.Anno == anno && d.Periodo.Length == 0 && d.IdVigneto > 0
+                && string.Equals(d.Parametro.Replace(' ', '_'), EsclusoReport, StringComparison.OrdinalIgnoreCase))
+            .GroupBy(d => d.IdVigneto)
+            .Select(g => g.OrderBy(d => d.CreatoIl).ThenBy(d => d.Id).Last())
+            .Where(d => d.Tipo != DaConfermare && d.Valore == 1)
+            .Select(d => d.IdVigneto).Order().ToList();
+
     private static string MotivoConFonte(DatoArchivioDto d) =>
         d.Fonte == FontePaginaMappe || d.Valore is null
             ? d.Motivo

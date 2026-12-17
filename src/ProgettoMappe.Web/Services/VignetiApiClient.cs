@@ -59,6 +59,13 @@ public class VignetiApiClient
         return risposta.IsSuccessStatusCode ? await risposta.Content.ReadFromJsonAsync<List<CorrezioneIndiceDto>>(ct) ?? [] : [];
     }
 
+    /// <summary>I vigneti esclusi dal report dell'annata dal consulente (archivio, task #513 v15); vuoto se non leggibili.</summary>
+    public async Task<IReadOnlyList<int>> GetVignetiEsclusiAsync(int aziendaId, int annata, CancellationToken ct = default)
+    {
+        using var risposta = await _http.GetAsync($"api/aziende/{aziendaId}/report/vigneti-esclusi?anno={annata}", ct);
+        return risposta.IsSuccessStatusCode ? await risposta.Content.ReadFromJsonAsync<List<int>>(ct) ?? [] : [];
+    }
+
     /// <summary>Meteo giornaliero per vigneto del report fine stagione (task #201); null se fuori perimetro.</summary>
     public async Task<MeteoReportFineStagioneDto?> GetMeteoReportFineStagioneAsync(int aziendaId, CancellationToken ct = default)
     {

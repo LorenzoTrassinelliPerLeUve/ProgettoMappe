@@ -57,6 +57,7 @@ builder.Services.AddHttpClient<ProgettoMappe.Web.ReportFineStagione2.ChatSlide>(
 // Bacca (pezzo F della task #513): documenti e chat delle tenute, in sola lettura; senza file del token la fonte è spenta.
 builder.Services.Configure<ProgettoMappe.Web.Conoscenza.BaccaOptions>(builder.Configuration.GetSection("Bacca"));
 builder.Services.AddHttpClient<ProgettoMappe.Web.Conoscenza.LettoreBacca>(client => client.Timeout = TimeSpan.FromSeconds(60));
+builder.Services.AddTransient<ProgettoMappe.Web.Conoscenza.FontiBacca>();
 builder.Services.AddHttpClient<ProgettoMappe.Web.Portale.PortaleApiClient>(client => ChiaveApi.Configura(client, builder.Configuration))
     .AddHttpMessageHandler<ProgettoMappe.Web.Esperienze.UtenteVersoApi>();
 // Reportistica (task #416): scelte, commenti e pubblicazioni; pubblicare manda dati e PowerPoint, quindi più tempo.
@@ -472,27 +473,44 @@ app.MapPost("/indice-bigot/matrici/salva", async (int azienda, int anno, System.
     }
 });
 app.MapPost("/report-fine-stagione-2/{azienda:int}/{annata:int}/chat", async (int azienda, int annata, System.Text.Json.Nodes.JsonObject corpo,
-    HttpContext contesto, ProgettoMappe.Web.ReportFineStagione2.ChatSlide chat, ILogger<Program> logger, CancellationToken ct) =>
+    HttpContext contesto, ProgettoMappe.Web.ReportFineStagione2.ChatSlide chat, ProgettoMappe.Web.Conoscenza.FontiBacca fontiBacca,
+    AziendeApiClient aziende, ILogger<Program> logger, CancellationToken ct) =>
 {
     // La slide «parlando» (task #513): solo chi è entrato e può correggere il report; Claude propone solo testi.
     var autore = contesto.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
     if (string.IsNullOrWhiteSpace(autore) || contesto.User.FindFirst(AccessoServizio.ClaimVia) is not null)
         return Results.StatusCode(StatusCodes.Status403Forbidden);
     // «scrivi»: il report che esce già fatto (Claude scrive i commenti dai dati della slide, richiesta fissa di Mappe).
+    // «bozza»: slide del consulente scritta dalle fonti di Bacca (pezzo F), che resta da confermare.
     var scrivi = corpo["scrivi"]?.GetValue<bool>() == true;
-    var richiesta = scrivi ? ProgettoMappe.Web.ReportFineStagione2.ChatSlide.RichiestaScriviTesti : corpo["richiesta"]?.GetValue<string>()?.Trim() ?? "";
+    var bozza = corpo["bozza"]?.GetValue<bool>() == true;
+    var richiesta = bozza ? ProgettoMappe.Web.ReportFineStagione2.ChatSlide.RichiestaBozza
+        : scrivi ? ProgettoMappe.Web.ReportFineStagione2.ChatSlide.RichiestaScriviTesti : corpo["richiesta"]?.GetValue<string>()?.Trim() ?? "";
     var dati = corpo["dati"]?.GetValue<string>();
     var testi = (corpo["testi"] as System.Text.Json.Nodes.JsonArray ?? []).Select(t => t?.GetValue<string>() ?? "").ToList();
     var slide = corpo["slide"]?.GetValue<int>() ?? 0;
     if (dati is { Length: > ProgettoMappe.Web.ReportFineStagione2.ChatSlide.MassimoDati })
         dati = dati[..ProgettoMappe.Web.ReportFineStagione2.ChatSlide.MassimoDati];
-    if ((!scrivi && richiesta.Length > ProgettoMappe.Web.ReportFineStagione2.ChatSlide.MassimoRichiesta) || richiesta.Length == 0
+    if ((!scrivi && !bozza && richiesta.Length > ProgettoMappe.Web.ReportFineStagione2.ChatSlide.MassimoRichiesta) || richiesta.Length == 0
         || testi.Count is 0 or > ProgettoMappe.Web.ReportFineStagione2.ChatSlide.MassimoTesti
         || testi.Any(t => t.Length > ProgettoMappe.Web.ReportFineStagione2.ChatSlide.MassimoTesto))
         return Results.BadRequest(new { messaggio = "Richiesta vuota o slide troppo lunga." });
     try
     {
-        if (await chat.ChiediAsync(slide, testi, richiesta, ct, dati) is not { } risposta)
+        IReadOnlyList<ProgettoMappe.Web.Conoscenza.EstrattoFonte>? fonti = null;
+        if (bozza)
+        {
+            // Solo le slide del consulente, solo il minimo che serve alla slide (sì del proprietario del 16/12); senza fonti niente bozza.
+            if (ProgettoMappe.Web.ReportFineStagione2.CatalogoSlide2.Voce(slide) is not { Fonte: ProgettoMappe.Web.ReportFineStagione2.FonteSlide.Consulente })
+                return Results.BadRequest(new { messaggio = "La bozza dalle fonti è solo per le slide del consulente." });
+            if ((await aziende.GetAziendeAsync(ct)).FirstOrDefault(a => a.Id == azienda) is not { } scelta)
+                return Results.NotFound();
+            var (estratti, motivo) = await fontiBacca.EstrattiAsync(scelta.Nome, slide, ct);
+            if (estratti.Count == 0)
+                return Results.Json(new { messaggio = motivo ?? "Nessuna fonte per questa slide.", modifiche = Array.Empty<object>(), fonti = 0 });
+            fonti = estratti;
+        }
+        if (await chat.ChiediAsync(slide, testi, richiesta, ct, dati, fonti) is not { } risposta)
             return Results.Json(new { messaggio = "La chat con Claude non è ancora accesa: manca la chiave (la mette Perleuve)." },
                 statusCode: StatusCodes.Status503ServiceUnavailable);
         logger.LogInformation("Chat della slide {Slide} del report 2.0 dell'azienda {AziendaId} ({Annata}): {Modifiche} modifiche proposte a {Autore}",
@@ -502,6 +520,7 @@ app.MapPost("/report-fine-stagione-2/{azienda:int}/{annata:int}/chat", async (in
             messaggio = risposta.Messaggio,
             modifiche = risposta.Modifiche.Select(m => new { i = m.I, testo = m.Testo }),
             grafici = (risposta.Grafici ?? []).Select(g => new { chiave = g.Chiave, proprieta = g.Proprieta }),
+            fonti = fonti?.Count ?? 0,
         });
     }
     catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException && !ct.IsCancellationRequested)
@@ -532,6 +551,33 @@ app.MapPost("/report-fine-stagione-2/{azienda:int}/{annata:int}/grafici", async 
     catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException && !ct.IsCancellationRequested)
     {
         logger.LogWarning("Grafici del report 2.0 dell'azienda {AziendaId} non salvati ({Messaggio})", azienda, ex.Message);
+        return Results.Problem("Non riesco a salvare adesso.", statusCode: StatusCodes.Status502BadGateway);
+    }
+});
+app.MapPost("/report-fine-stagione-2/{azienda:int}/{annata:int}/bozza", async (int azienda, int annata, System.Text.Json.Nodes.JsonObject corpo,
+    HttpContext contesto, ReportisticaApiClient reportistica, ILogger<Program> logger, CancellationToken ct) =>
+{
+    // Bozza di una slide del consulente scritta da Mappe dalle fonti (pezzo F): «da-confermare» la tiene fuori dal PDF e dal cliente,
+    // «confermata» la libera (la conferma la dà una persona, nel pannello del report). Una versione per cambio, chi e quando.
+    var autore = contesto.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+    if (string.IsNullOrWhiteSpace(autore) || contesto.User.FindFirst(AccessoServizio.ClaimVia) is not null)
+        return Results.StatusCode(StatusCodes.Status403Forbidden);
+    var slide = corpo["slide"]?.GetValue<int>() ?? 0;
+    var stato = corpo["stato"]?.GetValue<string>();
+    if (annata is < 2000 or > 2100 || slide is < 1 or > 83
+        || stato is not (ProgettoMappe.Web.ReportFineStagione2.BozzeSlide2.DaConfermare or ProgettoMappe.Web.ReportFineStagione2.BozzeSlide2.Confermata))
+        return Results.BadRequest();
+    try
+    {
+        var esito = await reportistica.SalvaCommentoAsync(ProgettoMappe.Web.ReportFineStagione2.ImpostazioniReport2.Report, azienda,
+            annata.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            new ProgettoMappe.Contracts.SalvaCommentoReportDto(ProgettoMappe.Web.ReportFineStagione2.BozzeSlide2.IdSlide(slide), "it", stato, autore),
+            ProgettoMappe.Web.Portale.UtentePortale.IdUtente(contesto.User), ct);
+        return esito.Valore is not null ? Results.NoContent() : Results.BadRequest(esito.Errore ?? "Non salvato.");
+    }
+    catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException && !ct.IsCancellationRequested)
+    {
+        logger.LogWarning("Bozza del report 2.0 dell'azienda {AziendaId} non salvata ({Messaggio})", azienda, ex.Message);
         return Results.Problem("Non riesco a salvare adesso.", statusCode: StatusCodes.Status502BadGateway);
     }
 });

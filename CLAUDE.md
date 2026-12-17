@@ -410,7 +410,12 @@ Maturazione (slide 33): acidità e pH dell'ultimo giorno di analisi delle uve (t
 letti dallo snapshot solo se `snapshot-rfs.py` copia le colonne (`SnapshotReportFineStagione.TipoAnalisiUve`); senza, «n.d.».
 **Bacca** (pezzo F, fonte delle slide del consulente): `Web/Conoscenza/LettoreBacca` (sola lettura, `Bacca:Indirizzo`, token dal file
 `Bacca:FileToken` = `MAPPE_SEGRETO_BACCA` a ogni richiesta e mai nei log, pagine con `prossimo`, 1 richiesta al secondo, 429 attende, 409
-riparte; tenuta dal nome con `LettoreBacca.Trova`, dubbio = null). Test `LettoreBaccaTests` con token finto. Media aziendale della slide 31
+riparte; tenuta dal nome con `LettoreBacca.Trova`, dubbio = null). Test `LettoreBaccaTests` con token finto.
+**Bozze del consulente** (pezzo F, sì del proprietario del 16/12): «Bozze da Bacca» nel pannello della chat → per ogni slide del consulente da
+scrivere `POST …/chat` con `bozza` = estratti di `Conoscenza/FontiBacca` (parole per slide in `Argomenti`, ≤ 6.000 caratteri, recapiti tolti,
+copia di un'ora per tenuta) + `ChatSlide.RichiestaBozza` (fonte fra parentesi tonde dopo ogni frase); la slide diventa `rfs2.bozza.N` =
+`da-confermare` (`BozzeSlide2`, rotta `…/bozza`): gialla per chi prepara, **tolta** da PDF e pubblicazione e rifiutata da Pubblica finché
+«Confermo questa slide» non la segna `confermata`. Test `BozzeBaccaTests`. Media aziendale della slide 31
 = media **semplice** dei vigneti completi (prototipo di Giovanni); la pesata di Qlik resta nel report Indice Bigot.
 Chiave di Claude: `MAPPE_CHIAVE_CLAUDE` nel compose, `~/segreti/anthropic-mappe.txt` predefinito per l'anteprima.
 **Vigneti estirpati** (task #509): lo snapshot dell'indice tiene `Vigneto.Estirpo` e l'anno dell'estirpo (`YEAR(DataEstirpo)`, poi

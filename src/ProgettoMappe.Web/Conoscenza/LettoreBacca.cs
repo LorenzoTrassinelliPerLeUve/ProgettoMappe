@@ -21,6 +21,9 @@ public sealed class BaccaOptions
 
 public sealed record TenutaBacca(string Id, string Nome, string? Location);
 
+/// <summary>Un documento della tenuta (<c>GET /tenute/{id}/documenti</c>): nome del file e data, per citarlo come fonte.</summary>
+public sealed record DocumentoBacca(string Id, string Nome, string? Cartella, DateTimeOffset? Data);
+
 /// <summary>Un blocco di testo di un documento della tenuta (<c>GET /testo</c>).</summary>
 public sealed record BloccoTestoBacca(string FileId, int? Posizione, int? Pagina, string? Sezione, string? Intestazione, string Testo,
     DateTimeOffset? Quando, string? Canale);
@@ -61,6 +64,12 @@ public sealed class LettoreBacca(HttpClient http, IOptions<BaccaOptions> opzioni
             .Where(t => t.Id.Length > 0).ToList();
 
     public async Task<TenutaBacca?> TrovaTenutaAsync(string nomeAzienda, CancellationToken ct) => Trova(await TenuteAsync(ct), nomeAzienda);
+
+    public async Task<IReadOnlyList<DocumentoBacca>> DocumentiAsync(string tenuta, CancellationToken ct) =>
+        (await TutteLePagineAsync($"tenute/{Uri.EscapeDataString(tenuta)}/documenti", ct))
+            .Select(e => new DocumentoBacca(Testo(e, "id") ?? "", Testo(e, "filename") ?? "documento", Testo(e, "folder_path"),
+                Data(e, "captured_at") ?? Data(e, "created_at")))
+            .Where(d => d.Id.Length > 0).ToList();
 
     public async Task<IReadOnlyList<BloccoTestoBacca>> TestoAsync(string tenuta, DateTimeOffset? dal, CancellationToken ct) =>
         (await TutteLePagineAsync($"testo?tenuta={Uri.EscapeDataString(tenuta)}{Dal(dal)}", ct))

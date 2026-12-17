@@ -57,6 +57,9 @@ public sealed class ChatSlide(HttpClient http, IConfiguration configurazione, IL
         - Non inventare e non cambiare numeri o dati: se la richiesta chiede di correggere un dato, non toccarlo e spiega che si corregge
           nel controllo dell'indice o nelle matrici di Mappe.
         - Italiano semplice, frasi corte, nessun trattino lungo o medio, niente maiuscolo per enfasi.
+        - Se ricevi «Fonti dell'azienda», usale solo per i fatti che dicono davvero: dopo ogni frase che ne viene scrivi la fonte fra
+          parentesi tonde così come è nell'elenco, per esempio (Bacca: Report visita.pdf, 25/08/2026). Mai numeri di telefono, email,
+          indirizzi o altri recapiti, mai cose personali che non servono alla slide. Quello che le fonti non dicono non lo scrivi.
         - Puoi cambiare l'aspetto dei grafici (chiavi dei grafici nei dati) solo con queste proprietà: dimCategorie e dimValori (grandezza dei
           caratteri, 12-24), ogni (un'etichetta dell'asse ogni N), min, max, passo, tacche (asse), w, h (dimensioni del disegno),
           decimali, larghezzaBarra, togli (elenco delle categorie da non mostrare, per esempio ["2019"]). Mai i valori.
@@ -65,7 +68,8 @@ public sealed class ChatSlide(HttpClient http, IConfiguration configurazione, IL
         """;
 
     /// <summary>Il messaggio per Claude: numero della slide, testi numerati, richiesta.</summary>
-    public static string Domanda(int slide, IReadOnlyList<string> testi, string richiesta, string? dati = null)
+    public static string Domanda(int slide, IReadOnlyList<string> testi, string richiesta, string? dati = null,
+        IReadOnlyList<ProgettoMappe.Web.Conoscenza.EstrattoFonte>? fonti = null)
     {
         var sb = new StringBuilder();
         sb.Append("Slide ").Append(slide).AppendLine(". Testi:");
@@ -73,6 +77,12 @@ public sealed class ChatSlide(HttpClient http, IConfiguration configurazione, IL
             sb.Append('[').Append(i).Append("] ").AppendLine(testi[i].ReplaceLineEndings(" "));
         if (!string.IsNullOrWhiteSpace(dati))
             sb.AppendLine().Append("Dati dei grafici della slide (JSON di Mappe): ").AppendLine(dati.Trim());
+        if (fonti is { Count: > 0 })
+        {
+            sb.AppendLine().AppendLine("Fonti dell'azienda (estratti dai documenti e dalle chat in Bacca; usa solo questi fatti e cita la fonte):");
+            foreach (var f in fonti)
+                sb.Append("- (").Append(f.Fonte).Append(") ").AppendLine(f.Testo);
+        }
         sb.AppendLine().Append("Richiesta del consulente: ").Append(richiesta.Trim());
         return sb.ToString();
     }
@@ -88,6 +98,16 @@ public sealed class ChatSlide(HttpClient http, IConfiguration configurazione, IL
         "già nella slide, come un consulente Perleuve che spiega l'annata al cliente: cosa dicono i dati, cosa c'è di diverso dagli anni " +
         "prima. Non cambiare il titolo, i numeri grandi, le etichette, la fonte e la nota per il consulente (l'ultimo testo). Se i dati " +
         "non bastano per dire qualcosa, lascia il testo com'è.";
+
+    /// <summary>
+    /// La richiesta della bozza di una slide del consulente (pezzo F, task #513): Claude sostituisce i testi d'esempio del modello con
+    /// quello che dicono le fonti di Bacca, citandole; la slide resta una bozza da confermare (non va nel PDF finché non si conferma).
+    /// </summary>
+    public const string RichiestaBozza =
+        "Scrivi la bozza dei testi di questa slide del consulente usando solo le Fonti dell'azienda: al posto dei testi d'esempio del " +
+        "modello (anche dei segnaposto fra parentesi quadre) metti quello che le fonti dicono di questa azienda e di questa annata, con la " +
+        "fonte fra parentesi tonde dopo ogni frase. Non cambiare il titolo e la nota per il consulente (l'ultimo testo). Se per un testo " +
+        "le fonti non dicono niente, scrivi «da completare:» e cosa manca, senza parentesi quadre.";
 
     /// <summary>La risposta di Claude letta dal suo JSON; modifiche fuori dall'elenco dei testi scartate. Null se non si capisce.</summary>
     public static Risposta? Leggi(string testo, int quantiTesti)
@@ -141,7 +161,8 @@ public sealed class ChatSlide(HttpClient http, IConfiguration configurazione, IL
     }
 
     /// <summary>Chiede a Claude; null = chat spenta (manca la chiave). Eccezioni di rete all'uscita.</summary>
-    public async Task<Risposta?> ChiediAsync(int slide, IReadOnlyList<string> testi, string richiesta, CancellationToken ct, string? dati = null)
+    public async Task<Risposta?> ChiediAsync(int slide, IReadOnlyList<string> testi, string richiesta, CancellationToken ct, string? dati = null,
+        IReadOnlyList<ProgettoMappe.Web.Conoscenza.EstrattoFonte>? fonti = null)
     {
         if (Chiave() is not { } chiave)
             return null;
@@ -150,7 +171,7 @@ public sealed class ChatSlide(HttpClient http, IConfiguration configurazione, IL
             ["model"] = configurazione["ReportFineStagione2:Chat:Modello"] is { Length: > 0 } m ? m : ModelloPredefinito,
             ["max_tokens"] = 2000,
             ["system"] = Istruzioni,
-            ["messages"] = new JsonArray(new JsonObject { ["role"] = "user", ["content"] = Domanda(slide, testi, richiesta, dati) }),
+            ["messages"] = new JsonArray(new JsonObject { ["role"] = "user", ["content"] = Domanda(slide, testi, richiesta, dati, fonti) }),
         };
         using var richiestaHttp = new HttpRequestMessage(HttpMethod.Post, "https://api.anthropic.com/v1/messages")
         {
@@ -176,12 +197,12 @@ public sealed class ChatSlide(HttpClient http, IConfiguration configurazione, IL
     /// della slide, «Tieni» (testi salvati come il tasto E, grafici salvati in <c>…/grafici</c>), «Annulla», e «Scrivi tutti i testi»
     /// che fa scrivere a Claude i commenti di tutte le slide automatiche (<paramref name="automatiche"/>) dai loro dati.
     /// </summary>
-    public static string Script(string indirizzo, IEnumerable<int>? automatiche = null) => """
+    public static string Script(string indirizzo, IEnumerable<int>? automatiche = null, IEnumerable<int>? consulente = null) => """
         <script>
         /* Mappe (task #513): modificare la slide parlando con Claude. Le modifiche tenute si salvano come quelle del tasto E. */
         (function(){
           if (/[?&]stampa/.test(location.search) || location.protocol === "file:") return; // mai nel PDF né nel file scaricato
-          var URL = "__URL__", URL_GRAFICI = URL.replace(/\/chat$/, "/grafici"), AUTO = __AUTO__;
+          var URL = "__URL__", URL_GRAFICI = URL.replace(/\/chat$/, "/grafici"), URL_BOZZA = URL.replace(/\/chat$/, "/bozza"), AUTO = __AUTO__, CONS = __CONS__;
           var SEL = "__SEL__".split(",").map(function(x){ return x.replace(".slide", ""); }).join(",");
           var b = document.createElement("button"); b.type = "button"; b.textContent = "Parla con la slide";
           b.style.cssText = "position:fixed;left:14px;bottom:14px;z-index:98;font:600 15px Montserrat,Arial,sans-serif;background:#3c3950;color:#fff;border:0;border-radius:8px;padding:9px 14px;cursor:pointer";
@@ -191,9 +212,17 @@ public sealed class ChatSlide(HttpClient http, IConfiguration configurazione, IL
             '<textarea rows="3" style="width:100%;box-sizing:border-box;font:inherit" placeholder="In questa slide fai così… (testi, caratteri del grafico, togli un\'annata)"></textarea>' +
             '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:6px"><button type="button" class="i" style="font:inherit;background:#5E9130;color:#fff;border:0;border-radius:6px;padding:6px 12px;cursor:pointer">Invia</button>' +
             '<button type="button" class="t" style="font:inherit;background:#fff;color:#3c3950;border:1px solid #3c3950;border-radius:6px;padding:6px 12px;cursor:pointer">Scrivi tutti i testi</button>' +
+            '<button type="button" class="bz" style="font:inherit;background:#fff;color:#3c3950;border:1px solid #F2C94C;border-radius:6px;padding:6px 12px;cursor:pointer">Bozze da Bacca</button>' +
+            '<button type="button" class="ok" hidden style="font:inherit;background:#F2C94C;color:#1A1A1A;border:0;border-radius:6px;padding:6px 12px;cursor:pointer">Confermo questa slide</button>' +
             '<span class="s" style="color:#6B6B6B;font-size:13px;align-self:center"></span></div>';
           document.body.appendChild(b); document.body.appendChild(p);
           var msgs = p.querySelector(".m"), area = p.querySelector("textarea"), invia = p.querySelector(".i"), tutti = p.querySelector(".t"), stato = p.querySelector(".s");
+          var bozze = p.querySelector(".bz"), conferma = p.querySelector(".ok");
+          function attiva(){ return document.querySelector(".slide.active"); }
+          function aggiornaConferma(){ var s = attiva(); conferma.hidden = !(s && s.hasAttribute("data-mappe-bozza")); }
+          setInterval(aggiornaConferma, 700);
+          function segnaBozza(n, statoBozza){ return fetch(URL_BOZZA, { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin",
+              body: JSON.stringify({ slide: n, stato: statoBozza }) }).then(function(r){ if (!r.ok) throw new Error("stato della bozza non salvato"); }); }
           b.addEventListener("click", function(e){ e.stopPropagation(); p.hidden = !p.hidden; if (!p.hidden) area.focus(); });
           p.addEventListener("click", function(e){ e.stopPropagation(); });
           p.addEventListener("keydown", function(e){ e.stopPropagation(); });
@@ -269,9 +298,39 @@ public sealed class ChatSlide(HttpClient http, IConfiguration configurazione, IL
               .then(function(){ d.textContent = "Testi scritti in " + fatte + " slide" + (errori ? ", " + errori + " non riuscite" : "") + ". Si salvano da soli: guardali slide per slide."; })
               .finally(function(){ stato.textContent = ""; tutti.disabled = invia.disabled = false; });
           });
+          // Pezzo F (task #513): bozze delle slide del consulente dai documenti e dalle chat in Bacca, con la fonte dopo ogni frase. La slide
+          // resta gialla «da confermare» e fuori dal PDF e dal cliente finché una persona non preme «Confermo questa slide».
+          bozze.addEventListener("click", function(){
+            var lista = [].filter.call(document.querySelectorAll(".slide[data-scheda]"), function(s){ return CONS.indexOf(parseInt(s.getAttribute("data-scheda"), 10)) >= 0
+              && (s.hasAttribute("data-mappe-da-scrivere") || s.hasAttribute("data-mappe-bozza")); });
+            if (!lista.length) { riga("Nessuna slide del consulente da scrivere in questo report.", false); return; }
+            if (!confirm("Claude scrive la bozza di " + lista.length + " slide del consulente dai documenti e dalle chat dell'azienda in Bacca, con la fonte dopo ogni frase. Le bozze restano gialle e fuori dal PDF finché non le confermi. Vado?")) return;
+            bozze.disabled = tutti.disabled = invia.disabled = true; var fatte = 0, senza = [];
+            var d = riga("Scrivo le bozze di " + lista.length + " slide…", false);
+            lista.reduce(function(catena, s){ return catena.then(function(){
+                var n = parseInt(s.getAttribute("data-scheda"), 10) || 0;
+                stato.textContent = "slide " + n + "…";
+                return chiedi(s, { bozza: true }).then(function(j){ var el = elementi(s);
+                    if (!(j.modifiche && j.modifiche.length)) { senza.push(n + ": " + j.messaggio); return; }
+                    conModifica(function(){ j.modifiche.forEach(function(m){ if (el[m.i]) el[m.i].textContent = m.testo; }); });
+                    s.setAttribute("data-mappe-bozza", ""); fatte++;
+                    return segnaBozza(n, "da-confermare"); })
+                  .catch(function(e){ senza.push(n + ": " + e.message); }); }); }, Promise.resolve())
+              .then(function(){ d.textContent = "Bozze scritte in " + fatte + " slide: sono gialle, leggile e confermale una per una." +
+                  (senza.length ? " Non scritte: " + senza.join("; ") : ""); aggiornaConferma(); })
+              .finally(function(){ stato.textContent = ""; bozze.disabled = tutti.disabled = invia.disabled = false; });
+          });
+          conferma.addEventListener("click", function(){
+            var s = attiva(); if (!s || !s.hasAttribute("data-mappe-bozza")) return;
+            var n = parseInt(s.getAttribute("data-scheda"), 10) || 0;
+            if (!confirm("Confermi i testi della slide " + n + "? Da adesso va nel PDF e al cliente (le fonti fra parentesi toglile col tasto E se non servono).")) return;
+            segnaBozza(n, "confermata").then(function(){ s.removeAttribute("data-mappe-bozza"); s.removeAttribute("data-mappe-da-scrivere"); riga("Slide " + n + " confermata.", false); aggiornaConferma(); })
+              .catch(function(e){ riga("Non confermata: " + e.message, false); });
+          });
         })();
         </script>
 
         """.Replace("__URL__", indirizzo, StringComparison.Ordinal).Replace("__SEL__", CorrezioniTesti.Selettore, StringComparison.Ordinal)
-        .Replace("__AUTO__", JsonSerializer.Serialize((automatiche ?? []).Distinct().Order()), StringComparison.Ordinal);
+        .Replace("__AUTO__", JsonSerializer.Serialize((automatiche ?? []).Distinct().Order()), StringComparison.Ordinal)
+        .Replace("__CONS__", JsonSerializer.Serialize((consulente ?? []).Distinct().Order()), StringComparison.Ordinal);
 }

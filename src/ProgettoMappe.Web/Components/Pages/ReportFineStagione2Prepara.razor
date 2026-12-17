@@ -184,7 +184,7 @@
                     var dentro = _elenco.Contains(v.Numero);
                     var scelta = imp.Slide.TryGetValue(v.Numero, out var s) ? (bool?)s : null;
                     var cose = CoseStrane2.Di(v, _automatiche.GetValueOrDefault(v.Numero), ModelloKit.Kit.Di(v.Numero).Any(k => DaScrivere2.DaScrivere(k.Html)),
-                        ReportFineStagione2.Scritta(_correzioni, v.Numero));
+                        ReportFineStagione2.Scritta(_correzioni, v.Numero) && !BozzeSlide2.Da(_edizione).Contains(v.Numero));
                     <div class="rfs2-slide @(dentro ? "dentro" : "fuori")">
                         <div class="testa">
                             <span class="numero">@v.Numero</span>
@@ -336,10 +336,11 @@
         EseguiAsync(async () =>
         {
             // Cancello duro (task #513): niente pubblicazione con slide scelte ancora d'esempio.
-            if (DaScrivere2.Fra(_elenco, n => ReportFineStagione2.Scritta(_correzioni, n)) is { Count: > 0 } daScrivere)
-                return "Non pubblico: queste slide sono ancora da scrivere (testo d'esempio del modello): " +
+            var bozze = BozzeSlide2.Da(_edizione);
+            if (DaScrivere2.Fra(_elenco, n => ReportFineStagione2.Scritta(_correzioni, n) && !bozze.Contains(n)) is { Count: > 0 } daScrivere)
+                return "Non pubblico: queste slide sono ancora da scrivere o sono bozze di Mappe da confermare: " +
                     string.Join(", ", daScrivere.Select(n => $"{n} «{CatalogoSlide2.Voce(n)?.Titolo}»")) +
-                    ". Scrivile (tasto E nel report o «Scrivi tutti i testi») oppure toglile dal report.";
+                    ". Scrivile o confermale (tasto E o «Confermo» nel pannello del report) oppure toglile dal report.";
             if (await ReportFineStagione2.PaginaAsync(Azienda!.Value, AnnataScelta, null, false, VignetiApiClient, AziendeApiClient, Reportistica,
                     Logger, CancellationToken.None) is not { } pagina)
                 return "Azienda non disponibile.";

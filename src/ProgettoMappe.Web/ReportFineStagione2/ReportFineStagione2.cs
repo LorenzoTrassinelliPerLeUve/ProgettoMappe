@@ -154,8 +154,21 @@ public static class ReportFineStagione2
         // Le foto del consulente (tappa B2) al loro posto, dentro la pagina; i tasti per cambiarle solo per chi può salvare.
         html = FotoReport2.Applica(html, await FotoReport2.LeggiAsync(reportistica, azienda, annata, ct));
         var correzioni = await CorrezioniTesti.LeggiAsync(reportistica, azienda, annata, ct) ?? new Dictionary<string, string>();
+        EdizioneReportDto? edizione;
+        try
+        {
+            edizione = await reportistica.GetEdizioneAsync(ImpostazioniReport2.Report, azienda,
+                annata.ToString(System.Globalization.CultureInfo.InvariantCulture), ct);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException && !ct.IsCancellationRequested)
+        {
+            edizione = null;
+        }
+        // Bozze scritte da Mappe dalle fonti (pezzo F): finché non sono confermate valgono come slide d'esempio.
+        var bozze = BozzeSlide2.Da(edizione);
         // Cancello duro (task #513): le slide ancora d'esempio mai nel PDF né al cliente; per chi prepara restano ma non si stampano.
-        html = DaScrivere2.Applica(html, n => Scritta(correzioni, n), togli: !salva).Html;
+        html = DaScrivere2.Applica(html, n => Scritta(correzioni, n) && !bozze.Contains(n), togli: !salva).Html;
+        html = salva ? BozzeSlide2.Segna(html, bozze) : BozzeSlide2.Togli(html, bozze);
         // Pallini per slide e dati ricostruiti segnati (task #513): la nota nella fonte sempre, il pannello solo per chi prepara.
         int correzioniIndice;
         try
@@ -168,21 +181,13 @@ public static class ReportFineStagione2
         }
         var automatiche = Automatiche(c.Dati, c.Impostazioni, c.Censimenti, c.Difesa);
         var stati = Stati(automatiche, correzioni, correzioniIndice);
-        IReadOnlyDictionary<int, System.Text.Json.Nodes.JsonObject> grafici;
-        try
-        {
-            grafici = GraficiSlide2.Da(await reportistica.GetEdizioneAsync(ImpostazioniReport2.Report, azienda,
-                annata.ToString(System.Globalization.CultureInfo.InvariantCulture), ct));
-        }
-        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException && !ct.IsCancellationRequested)
-        {
-            grafici = new Dictionary<int, System.Text.Json.Nodes.JsonObject>();
-        }
+        var grafici = GraficiSlide2.Da(edizione);
         html = CorrezioniTesti.Inserisci(html, CorrezioniTesti.Script(salva ? $"/report-fine-stagione-2/{azienda}/{annata}/correzioni" : null, correzioni)
             + (salva ? FotoReport2.Script($"/report-fine-stagione-2/{azienda}/{annata}/foto") : "") + AdattaTesti.Script
             + StatoSlide2.Script(stati, salva) + GraficiSlide2.Script(grafici)
             + (salva ? ChatSlide.Script($"/report-fine-stagione-2/{azienda}/{annata}/chat",
-                automatiche.Keys.Where(n => CatalogoSlide2.Voce(n) is { Fonte: FonteSlide.Automatica } && n != 81)) : ""));
+                automatiche.Keys.Where(n => CatalogoSlide2.Voce(n) is { Fonte: FonteSlide.Automatica } && n != 81),
+                ProgettoMappe.Web.Conoscenza.FontiBacca.Argomenti.Keys) : ""));
         return (html, NomeFile(c.Dati.Azienda, annata, adesso));
     }
 

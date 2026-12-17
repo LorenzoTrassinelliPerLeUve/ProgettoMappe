@@ -25,6 +25,16 @@ public class EsclusiReportTests
             Dato(6, 14, 2026, "SANITA", 1),
         ];
         Assert.Equal([10], ArchivioDati.Esclusi(dati, 2026));
+
+        // La spunta della pagina a matrici (riga del vigneto con «escluso»): conta anche quella, l'ultima versione.
+        DatoArchivioDto[] pagina =
+        [
+            Dato(7, 20, 2026, "matrice.riga", null) with { Testo = "{\"escluso\":true}" },
+            Dato(8, 21, 2026, "matrice.riga", null) with { Testo = "{\"escluso\":true}" },
+            Dato(9, 21, 2026, "matrice.riga", null) with { Testo = "{\"escluso\":false,\"note\":\"rimesso\"}" },
+            Dato(10, 22, 2026, "matrice.s5.riga", null) with { Testo = "{\"escluso\":true}" }, // sotto-vigneto: non esclude il vigneto
+        ];
+        Assert.Equal([10, 20], ArchivioDati.Esclusi([.. dati, .. pagina], 2026));
     }
 
     [Fact]

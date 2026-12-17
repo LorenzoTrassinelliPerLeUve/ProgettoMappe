@@ -1,9 +1,9 @@
 <!doctype html>
 <html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<!-- Mappe, task #513: la versione 10 del prototipo a matrici di Giovanni (docs/specifiche/linee-guida-giovanni-2026-12-16), con i
+<!-- Mappe, task #513: la versione 16 del prototipo a matrici di Giovanni (docs/specifiche/linee-guida-giovanni-2026-12-16), con i
      dati di Mappe al posto di __DATI__ e le correzioni nell'archivio provvisorio (#511) al posto del salvataggio di claude.ai.
      Cambiato rispetto al prototipo solo: titoli con l'azienda, niente caratteri da Google (nessun CDN in Mappe), chiavi del browser
-     (satta-* → matrici-*). Per aggiornarlo: copiare il prototipo nuovo e rifare queste modifiche. -->
+     (satta-* → matrici-*), i due nomi di Satta scritti nel testo (meteo, riepilogo). Per aggiornarlo: copiare il prototipo nuovo e rifare queste modifiche. -->
 <title>Matrici di controllo</title>
 <style>
 :root{
@@ -70,6 +70,7 @@ td .c.anom{box-shadow:inset 0 0 0 2px var(--bad)}
 td.num{font:500 13px var(--mono);padding:4px 8px;text-align:right;min-width:58px}
 td.txt{padding:4px 8px;text-align:left;font-size:13px}
 td.fin{background:var(--soft);font-weight:600}
+td.ric{color:var(--ia);font-style:italic}
 .pill{display:inline-block;border-radius:10px;padding:1px 8px;font:600 12px var(--font)}
 .pill.ok{background:color-mix(in srgb,var(--ok) 18%,transparent);color:var(--ok)}
 .pill.w{background:color-mix(in srgb,var(--warn) 22%,transparent);color:var(--warn)}
@@ -118,6 +119,7 @@ button.chip.warn{background:color-mix(in srgb,var(--warn) 22%,transparent);color
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head><body>
+
 <div class="top">
   <div><h1>__TITOLO__</h1>
   <div class="sub">__AZIENDA__, <span id="nv"></span> vigneti · dati 4Grapes del <span id="estr"></span> · le correzioni vanno nell'archivio provvisorio di Mappe, non nel database · <a href="__INDIETRO__">torna al controllo dell'indice</a></div></div>
@@ -159,7 +161,7 @@ const CAUSE_IDX = D.causeIndice || [];
 const CAUSE = [...new Set([...CAUSE_IDX, ...V.flatMap(v => Object.values(v.cause || {}).flatMap(o => Object.keys(o)))])];
 V.sort((a, b) => (a.vigna || '').localeCompare(b.vigna || '') || a.nome.localeCompare(b.nome));
 try { const t = localStorage.getItem('matrici-tab'); if (t) S.tab = t; S.compatta = localStorage.getItem('matrici-compatta') === '1'; } catch (e) {}
-const kC = (vid, par, col) => `${vid}_${par}_${col}`;
+const kC = (vid, par, col) => `${vid}_${String(par).replace(/\s+/g, '-')}_${col}`;
 const corr = (vid, par, col) => S.corr[kC(vid, par, col)];
 // Giovanni 16/12: il vigneto si ricalcola come media pesata (superficie) dei suoi sotto-vigneti; quelli nascosti non contano.
 const subVis = v => (v.sub || []).filter(x => !riga(x.id).nascosto);
@@ -269,7 +271,7 @@ const sanitaPre = v => { const ds = daSub(v, x => sanitaPre(x), x => Math.round(
 // Colonne (decisione del proprietario 16/12 17:21): «Selezione sanitaria uve %» (100 = tolte tutte le malattie → solo sanità, campo
 // pulizia) e «Pulizia quantitativa del danno %» = quota di uva scartata (0 = nessuna riduzione → solo produzione, campo scarto).
 // Il dato di Matteo (uva sana in cantina 70%) diventa scarto 30%; i documenti vecchi con uvaSana si leggono allo stesso modo.
-const scartoDa = v => riga(v.id).scarto != null || riga(v.id).uvaSana != null ? 'consulente' : v.selMatteo != null ? 'Excel dell\'azienda' : null;
+const scartoDa = v => riga(v.id).scarto != null || riga(v.id).uvaSana != null ? 'consulente' : v.selMatteo != null ? 'Matteo, 11/12' : null;
 const selezione = v => { const r = riga(v.id); return r.scarto != null ? r.scarto : r.uvaSana != null ? 100 - r.uvaSana : v.selMatteo != null ? 100 - v.selMatteo : 0; }; // % del raccolto scartata
 const uvaSana = v => 100 - selezione(v); const uvaSanaDa = scartoDa;
 const pulizia = v => riga(v.id).pulizia ?? (selezione(v) > 0 ? 100 : 0);
@@ -345,7 +347,7 @@ function problemi(v) {
 /* ---------- viste ---------- */
 const TABS = [
   ['insieme', 'Quadro d\'insieme'], ['stress', 'Stress idrico'], ['sanita', 'Sanità'], ['produzione', 'Produzione'],
-  ['vigoria', 'Vigoria'], ['sfe', 'SFE'], ['sfekg', 'SFE/kg'], ['morfologia', 'Morfologia'], ['meteo', 'Meteo'], ['conferma', 'Conferma']];
+  ['vigoria', 'Vigoria'], ['sfe', 'SFE'], ['sfekg', 'SFE/kg'], ['morfologia', 'Morfologia'], ['eta', 'Età vigneto'], ['biodiv', 'Biodiversità'], ['meteo', 'Meteo'], ['conferma', 'Conferma']];
 function disegnaTabs() {
   const n = { stress: V.filter(v => problemi(v).some(p => p[1].startsWith('Stress'))).length,
     produzione: V.filter(v => v.vend?.kgVite == null || (v.fallanzeAnno && v.fallanzeAnno < D.anno)).length,
@@ -365,7 +367,7 @@ function righeVigna(rigaFn, nCol, mediaFn) {
 function thVig(v) { const f = vendData(v) ? new Date(vendData(v)).toLocaleDateString('it-IT', {day:'numeric', month:'short'}) : '—';
   if (v.parent) { const nas = !!riga(v.id).nascosto; return `<th class="v" scope="row" title="${esc(v.note || '')}" style="${nas ? 'opacity:.55' : ''}"><span class="subnome">└ ${esc(v.nome)} ${v.resto ? '' : `<button type="button" class="chip" data-nascondi="${v.id}" data-val="${nas ? 0 : 1}" title="${nas ? 'Torna a mostrarlo e a contarlo nella media del vigneto' : 'Nascondi: non si vede e non conta nella media del vigneto (si può rimostrare)'}">${nas ? 'mostra' : 'nascondi'}</button>`}<small>sotto-vigneto di ${esc(v.parent.nome)}${v.sup ? ' · ' + fmt(v.sup / 10000, 2) + ' ha' : ''}${v.vend?.data ? '' : ' · vend. del vigneto'}${v.vitiDa ? ' · viti: ' + v.vitiDa : ''}${nas ? ' · NASCOSTO' : ''}</small></span></th>`; }
   const ns = subVis(v).length, nn = (v.sub?.length || 0) - ns; const ap = S.aperti.has(String(v.id)); const sc = false;
-  return `<th class="v" scope="row"><label style="display:flex;gap:6px;align-items:flex-start;cursor:pointer"><input type="checkbox" data-sel="${v.id}" ${S.sel.has(v.id) ? 'checked' : ''} aria-label="Seleziona ${esc(v.nome)}"><span>${esc(v.nome)}${(ns || nn) ? ` <button type="button" class="chip ${ap ? 'on' : ''}" data-subtoggle="${v.id}" title="${ap ? 'Chiudi' : 'Apri'} i sotto-vigneti${nn ? ' (' + nn + ' nascosti: spunta «mostra i nascosti»)' : ''}. Il vigneto è la media pesata sulla superficie dei sotto-vigneti visibili.">sub ${ns}${nn ? '+' + nn : ''}</button>` : ''}${sc ? ` <button type="button" class="chip warn" data-dasub="${v.id}" title="I sotto-vigneti hanno correzioni: il vigneto NON cambia da solo (come nel database). Tocca per ricalcolare il vigneto dai sotto-vigneti (mediana pesata sulla superficie) in questa scheda.">sub corretti ↑</button>` : ''}<small>${esc(v.vitigno || '')}${v.impianto ? ' · impianto ' + v.impianto : ''} · vend. ${f}${v.irriguo && v.irriguo !== 9 ? ' · irriguo' : ''}</small></span></label></th>`; }
+  return `<th class="v" scope="row"><label style="display:flex;gap:6px;align-items:flex-start;cursor:pointer"><input type="checkbox" data-sel="${v.id}" ${S.sel.has(v.id) ? 'checked' : ''} aria-label="Seleziona ${esc(v.nome)}${riga(v.id).escluso ? ' <span class="pill bad" style="font-size:10px" title="escluso dal report nella scheda Conferma">escluso dal report</span>' : ''}"><span>${esc(v.nome)}${(ns || nn) ? ` <button type="button" class="chip ${ap ? 'on' : ''}" data-subtoggle="${v.id}" title="${ap ? 'Chiudi' : 'Apri'} i sotto-vigneti${nn ? ' (' + nn + ' nascosti: spunta «mostra i nascosti»)' : ''}. Il vigneto è la media pesata sulla superficie dei sotto-vigneti visibili.">sub ${ns}${nn ? '+' + nn : ''}</button>` : ''}${sc ? ` <button type="button" class="chip warn" data-dasub="${v.id}" title="I sotto-vigneti hanno correzioni: il vigneto NON cambia da solo (come nel database). Tocca per ricalcolare il vigneto dai sotto-vigneti (mediana pesata sulla superficie) in questa scheda.">sub corretti ↑</button>` : ''}<small>${esc(v.vitigno || '')}${v.impianto ? ' · impianto ' + v.impianto : ''} · ${S.tab === 'sfekg' ? (v.sup != null ? fmt(v.sup / 10000, 2) + ' ha' : 'sup. —') : 'vend. ' + f}${v.irriguo && v.irriguo !== 9 ? ' · irriguo' : ''}</small></span></label></th>`; }
 function barraComune(extra = '') {
   return `<div class="bar">${extra}<span class="spazio"></span>
   <select class="s" id="vitigno" aria-label="Filtra per vitigno"><option value="">Tutti i vitigni</option>${VITIGNI.map(x => `<option ${S.vitigno === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>
@@ -432,7 +434,7 @@ function vSanita() {
       return `<td class="${i === 0 ? 'ora' : ''}"><div class="c ${sn == null ? 'vuota' : ''}" style="${colS(sn)};cursor:default" title="${esc(tip)}">${sn == null ? '·' : fmt(sn, 0)}</div></td>`; }).join('')}
       <td class="num">${pre != null ? fmt(pre, 1) + '%' : '—'}${(() => { const db = v.anni?.[String(D.anno)]?.AMPELOPATIE; if (db == null || pre == null) return ''; const sdb = 100 - db; return Math.abs(sdb - pre) > 0.05 ? ` <span class="pill w" title="${esc('nel database (Excel dell\'11/12): ' + fmt(sdb, 1) + '%. Diverso perché hai cambiato le cause scelte o per i sotto-vigneti')}">DB ${fmt(sdb, 0)}</span>` : ' <span class="pill ok" title="uguale al database e all\'Excel dell\'11/12">= DB</span>'; })()}</td>
       <td><input class="n" type="number" min="0" max="100" step="5" data-selez="${v.id}" value="${riga_(v.id).pulizia ?? ''}" placeholder="${pulizia(v)}" aria-label="Selezione sanitaria uve per ${esc(v.nome)}"></td>
-      <td title="${esc(scartoDa(v) ? 'dato: ' + scartoDa(v) : 'nessun dato')}"><input class="n" type="number" min="0" max="100" step="5" data-scarto="${v.id}" value="${scartoDa(v) ? fmt(selezione(v), 0) : ''}" placeholder="0" aria-label="Pulizia quantitativa del danno per ${esc(v.nome)}">${scartoDa(v) === 'Excel dell\'azienda' ? ' <span class="pill ia" style="font-size:10px">Matteo</span>' : ''}${incoer ? ` <span class="pill w" title="${esc(`scartato ${fmt(sc, 0)}% ma il danno rilevato in pre-vendemmia era ${fmt(100 - pre, 1)}%: mancano rilievi (scottature, disidratazione?) o lo scarto ha altri motivi`)}">non torna</span>` : ''}</td>
+      <td title="${esc(scartoDa(v) ? 'dato: ' + scartoDa(v) : 'nessun dato')}"><input class="n" type="number" min="0" max="100" step="5" data-scarto="${v.id}" value="${scartoDa(v) ? fmt(selezione(v), 0) : ''}" placeholder="0" aria-label="Pulizia quantitativa del danno per ${esc(v.nome)}">${scartoDa(v) === 'Matteo, 11/12' ? ' <span class="pill ia" style="font-size:10px">Matteo</span>' : ''}${incoer ? ` <span class="pill w" title="${esc(`scartato ${fmt(sc, 0)}% ma il danno rilevato in pre-vendemmia era ${fmt(100 - pre, 1)}%: mancano rilievi (scottature, disidratazione?) o lo scarto ha altri motivi`)}">non torna</span>` : ''}</td>
       <td class="num fin">${fin != null ? fmt(fin, 1) + '%' : '—'}</td></tr>`; };
   return `<div class="spiega"><b>Sanità del grappolo</b>, con la stessa regola del 4Grapes e dell'Excel dell'11/12: per ogni causa si prende l'<b>intensità</b> più alta rilevata nell'anno sul grappolo, si sommano le cause scelte, e la sanità è 100 − quella somma (tetto 100). Le 5 cause che entrano nell'indice sono già scelte (oidio, fitotossicità, scottatura, botrite, marciume acido); le altre (tignole, peronospora…) si possono aggiungere per vedere, ma non entrano nell'indice. Nelle celle per data: 100 − intensità di quel giorno; passa sopra per intensità e diffusione causa per causa. «= DB» vuol dire che il pre-vendemmia coincide con il database. Anni prima in corsivo. Poi la vendemmia, con due numeri separati: <b>Selezione sanitaria uve %</b> = quanto delle malattie è stato tolto (100 = tutte): tocca solo la sanità (80 → selezione 90% → 98); se c'è stato scarto e resta vuota vale 100. <b>Pulizia quantitativa del danno %</b> = quota di uva lasciata a terra (0 = nessuna riduzione): tocca solo la produzione, che sale di quella quota; già compilata dall'Excel di Matteo (uva sana in cantina 70% → scarto 30%). «non torna» = lo scarto è più grande del danno rilevato.</div>
   <div class="bar"><b style="font-size:14px">Cause:</b><div class="chips">${CAUSE.map(c => `<button data-causa="${esc(c)}" aria-pressed="${causeOn().has(c)}" title="${CAUSE_IDX.includes(c) ? 'entra nell\'indice' : 'NON entra nell\'indice: solo per vedere'}">${esc(c)}${CAUSE_IDX.includes(c) ? '' : ' ·'}</button>`).join('')}</div><button class="b" id="causeTutte">Quelle dell'indice</button><button class="b" id="causeTutteTutte">Tutte</button><button class="b" id="causeScott">Solo scottature</button></div>
@@ -446,15 +448,18 @@ function vProduzione() {
   const mOn = S.macchinaOn ?? Object.values(S.righe).some(r => r.macchina);
   const AP = ['2023', '2024', '2025'];
   const riga = v => { const r = riga_(v.id); const p = produzione(v); const st = stimaPianta(v); const sc = st && p.base ? (p.base - st) / st * 100 : null;
-    const fa = v.vend?.fallanze; const fv = v.fallanzeAnno; const fOk = fv === D.anno;
+    const fa = v.vend?.fallanze; const fv = v.fallanzeAnno; const fOk = fv === D.anno; const fEta = fv ? D.anno - fv : null; const fR = v.fallanzeRil; const fCls = fa == null ? 'ia' : fa < 3 ? 'ok' : fa < 7 ? 'w' : 'bad';
+    const fCop = fR?.copertura; const fStelle = fCop == null ? '' : fCop >= 30 ? '***' : fCop >= 10 ? '**' : '*';
+    const fTit = (fa != null ? `fallanze ${fmt(fa, 1)}% (verde < 3%, giallo 3-7%, rosso ≥ 7%)` : 'nessun rilievo di fallanze') + (fv ? ` · rilievo del ${fR?.data ? gIt(fR.data) : fv}` : '') + (fCop != null ? ` · attendibilità ${fStelle}: ${fR.contate} ceppi controllati su ${fR.totali} (${fmt(fCop, 1)}%; *** ≥ 30%, ** ≥ 10%, * sotto)` : fR ? ' · ceppi controllati non registrati' : '') + (fR?.dalVigneto ? ' · rilievo del vigneto, non del sotto-vigneto' : '');
+    const ric = !!v.resto || v.vend?.fonte === 'vigneto' || v.vend?.fonte === 'resto';
     return `<tr class="${S.sel.has(v.id) ? 'sel' : ''}">${thVig(v)}
       ${AP.map(a => `<td class="num prima">${fmt(v.anni[a]?.PRODUZIONE)}</td>`).join('')}
       <td class="num ora">${fmt(st)}</td>
-      <td class="num">${v.vend?.kg != null ? fmt(v.vend.kg, 0) : '<span class="pill bad">manca</span>'}${v.avvisoPesata ? ` <span class="pill bad" title="${esc(v.avvisoPesata)}">non torna</span>` : ''}${v.resto ? ' <span class="pill ia" style="font-size:10px" title="la parte del vigneto fuori dai sotto-vigneti">resto</span>' : ''}</td>
-      <td class="num">${p.base != null ? fmt(p.base) : '<span class="pill bad">manca</span>'}</td>
+      <td class="num ${ric ? 'ric' : ''}" title="${esc(ric ? 'valore RICAVATO, non pesato: ' + (v.resto ? 'resto del vigneto = pesata del vigneto meno i sotto-vigneti pesati' : 'preso dal vigneto (nessuna pesata di questo sotto-vigneto)') : v.vend?.kg != null ? 'PESATA in cantina' + (v.vend?.data ? ' il ' + gIt(v.vend.data) : '') + (v.vend?.fonte === 'sub' ? ' (rilievo del sotto-vigneto)' : '') : 'nessuna pesata')}">${v.vend?.kg != null ? fmt(v.vend.kg, 0) + (ric ? ' <span class="pill ia" style="font-size:10px">ricavata</span>' : ' <span class="pill ok" style="font-size:10px">pesata</span>') : '<span class="pill bad">manca</span>'}${v.avvisoPesata ? ` <span class="pill bad" title="${esc(v.avvisoPesata)}">non torna</span>` : ''}${v.resto ? ' <span class="pill ia" style="font-size:10px" title="la parte del vigneto fuori dai sotto-vigneti">resto</span>' : ''}</td>
+      <td class="num ${ric ? 'ric' : ''}" title="${ric ? 'ricavato dalla pesata ricavata' : 'pesata in cantina / viti produttive'}">${p.base != null ? fmt(p.base) : '<span class="pill bad">manca</span>'}</td>
       <td class="num">${sc == null ? '' : `<span class="pill ${Math.abs(sc) > 30 ? 'w' : 'ok'}">${sc > 0 ? '+' : ''}${fmt(sc, 0)}%</span>`}</td>
       <td class="num">${v.vend?.data ? new Date(v.vend.data).toLocaleDateString('it-IT') : '<span class="pill bad">manca</span>'}</td>
-      <td class="num" title="${fv ? esc(fOk ? 'fallanze rilevate nel ' + fv : 'fallanza vecchia di ' + (D.anno - fv) + ' anni (ultimo rilievo ' + fv + '): da aggiornare') : 'nessun rilievo di fallanze'}"><span class="pill ${fOk ? 'ok' : 'bad'}">${fa != null ? fmt(fa, 1) + '%' : '—'}${fv && !fOk ? ' · ' + fv : ''}</span></td>
+      <td class="num" title="${esc(fTit)}"><span class="pill ${fCls}">${fa != null ? fmt(fa, 1) + '%' : '—'}</span>${fv ? ` <span class="${fEta > 0 ? 'ric' : ''}" style="font-size:11px">${fv}</span>` : ''}${fStelle ? ` <span title="attendibilità: ${fR.contate} ceppi su ${fR.totali}" style="font-size:11px;color:var(--ia)">${fStelle}</span>` : ''}</td>
       ${mOn ? `<td><input type="checkbox" data-mac="${v.id}" ${r.macchina ? 'checked' : ''} aria-label="Vendemmia a macchina ${esc(v.nome)}"></td>
       <td><input class="n" type="number" min="0" max="40" step="1" data-perd="${v.id}" value="${r.perdita ?? 10}" ${r.macchina ? '' : 'disabled'} aria-label="Perdita della vendemmiatrice"></td>` : ''}
       <td class="num">${selezione(v) ? fmt(selezione(v), 0) + '%' : '—'}</td>
@@ -470,7 +475,7 @@ function vProduzione() {
   <th title="uva pesata in cantina divisa per le viti produttive (al netto delle fallanze)">Cantina kg/vite</th>
   <th title="differenza fra quello arrivato in cantina e la stima in pianta">Cantina vs stima</th>
   <th title="data di vendemmia registrata">Vendemmia</th>
-  <th title="fallanze dall'ultimo rilievo: verde se del ${D.anno}, rosso se più vecchio">Fallanze</th>
+  <th title="fallanze dall'ultimo rilievo: colore per livello (verde < 3%, giallo 3-7%, rosso ≥ 7%), poi l'anno del rilievo (grigio se non è l'anno in corso) e l'attendibilità in asterischi = ceppi controllati sul totale dei ceppi (*** ≥ 30%, ** ≥ 10%, * sotto)">Fallanze</th>
   ${mOn ? '<th title="vendemmia fatta con la vendemmiatrice">A macchina</th><th title="uva lasciata in vigna dalla vendemmiatrice, circa 10% (fino a 15-18%)">Perdita %</th>' : ''}
   <th title="pulizia quantitativa del danno (scheda Sanità): quota di uva lasciata a terra">Scartato in vendemmia</th>
   <th title="produzione per vite che entra nell'indice: uva prodotta in vigna">In pianta kg/vite</th><th style="text-align:left">Cronaca</th><th title="spunta quando la riga è giusta">Certificato</th></tr></thead><tbody>
@@ -495,7 +500,7 @@ function matriceAnni(par, spiega, colore, legenda, propostaFn) {
   return `<div class="spiega">${spiega}</div>${barraComune(`${propostaFn ? `<button class="b p" id="proponi_${par}">Proponi dove manca o non torna</button>` : ''}${nProp ? `<button class="b" data-accall="${par}">Accetta tutte le proposte (${nProp})</button><button class="b" data-rifall="${par}">Scarta tutte</button>` : ''}`)}
   <div class="wrap"><table class="m ${S.compatta ? 'compatta' : ''}"><thead><tr><th class="v">Vigneto</th>${vecchi.length ? `<th class="prima" title="mediana degli anni ${vecchi[0]}-${vecchi[vecchi.length - 1]}">${vecchi[0]}-${vecchi[vecchi.length - 1].slice(2)}</th>` : ''}${recenti.map(a => `<th class="prima">${a}</th>`).join('')}<th class="ora">${A}</th><th title="proposta del modello: accetta ✓ o scarta ✕">${A} proposta</th></tr></thead><tbody>
   ${righeVigna(riga, recenti.length + (vecchi.length ? 1 : 0) + 3, media)}
-  </tbody></table></div>${bottoneConferma(par.toLowerCase(), 'Ho controllato: usa questi valori per l\'indice')}`;
+  </tbody></table></div>${bottoneConferma(CONF_KEY[par] || par.toLowerCase(), 'Ho controllato: usa questi valori per l\'indice')}`;
 }
 const scala = (vals, inv) => { const a = vals.filter(x => x != null).sort((x, y) => x - y); const q = p => a[Math.floor(p * (a.length - 1))];
   return x => { if (!a.length) return 'var(--soft)'; const i = x <= q(.2) ? 0 : x <= q(.4) ? 1 : x <= q(.6) ? 2 : x <= q(.8) ? 3 : 4; return COL(inv ? 4 - i : i); }; };
@@ -505,6 +510,12 @@ const nomeVig = x => { if (x == null || isNaN(x)) return ''; let b = VSC[0]; for
 const nomeMorf = x => (x == null || isNaN(x)) ? '' : (D.morfologiaScala?.[String(Math.round(x))] || '');
 const legVig = x => `vigoria ${fmt(x, 1)} = ${nomeVig(x)} (scala del 4Grapes: 1 molto bassa … 10 eccessiva)`;
 const legMorf = x => `${fmt(x, 1)} = ${D.morfologiaScala?.[String(Math.round(x))] || ''} (6 molto spargolo … 1 molto compatto)`;
+const ETA_CL = { 1: '0-9 anni', 2: '10-34 anni', 3: '35-59 anni', 4: '60 anni e più' };
+const COLE = x => ['', '#d7eef0', '#a9d8dc', '#6fb9c1', '#3b8e98'][Math.max(1, Math.min(4, Math.round(x)))];
+const legEta = x => `classe ${fmt(x, 0)} = ${ETA_CL[Math.round(x)] || ''} (come il 4Grapes: 1 fino a 9 anni, 2 da 10, 3 da 35, 4 da 60)`;
+const COLB = x => { const t = Math.max(0, Math.min(1, x / 9)); const h = 120 * t; return `hsl(${h} 50% ${80 - 20 * t}%)`; };
+const legBio = x => `biodiversità ${fmt(x, 0)} su 9 (somma di: microbioma del suolo 0-3, diversità di specie 0-3, tipi di rilievo fatti 0-3)`;
+const CONF_KEY = { 'ETA VIGNETO': 'eta', 'BIODIVERSITA': 'biodiv' };
 const COLM = x => ['', '#d9534a', '#f0a24a', '#f3dd73', '#b7dc9a', '#8cc68f', '#6aae74'][Math.max(1, Math.min(6, Math.round(x)))];
 const tuttiAnni = par => V.flatMap(v => ANNI.map(a => v.anni[a]?.[par]));
 
@@ -530,9 +541,9 @@ function vSfeKg() {
   const col = scala(tuttiAnni('SFEKg'), true);
   return `<div class="spiega"><b>SFE per kg d'uva, tutti gli anni.</b> «Nel DB» = prima di tutte le correzioni. «Corretto» = ricalcolato dal vivo con la SFE e la produzione in pianta corrette nelle altre schede: passa sopra il valore per vedere quale correzione l'ha cambiato e di quanto.</div>${barraComune()}
   <div class="wrap"><table class="m ${S.compatta ? 'compatta' : ''}"><thead><tr><th class="v">Vigneto</th>${ANNI.slice(0, -1).map(a => `<th>${a}</th>`).join('')}<th>${D.anno} nel DB</th><th>${D.anno} corretto</th></tr></thead><tbody>
-  ${righeVisibili().map(v => { const s = sfe2026(v).val; const p = produzione(v).finale; const k = s != null && p ? s / p : null; const db = v.anni['2026']?.SFEKg;
+  ${righeVigna(v => { const s = sfe2026(v).val; const p = produzione(v).finale; const k = s != null && p ? s / p : null; const db = v.anni['2026']?.SFEKg;
     return `<tr class="${S.sel.has(v.id) ? 'sel' : ''}">${thVig(v)}${ANNI.slice(0, -1).map(a => { const x = v.anni[a]?.SFEKg; return `<td><div class="c ${x == null ? 'vuota' : ''}" style="${x != null ? 'background:' + col(x) : ''};cursor:default">${x == null ? '·' : fmt(x)}</div></td>`; }).join('')}
-      <td class="num" title="${esc(db == null ? (v.anni['2026']?.SFE == null ? 'nel database manca la SFE ' + D.anno + ' (non misurata): niente SFE/kg' : v.anni['2026']?.PRODUZIONE == null ? 'nel database manca la produzione ' + D.anno : 'nel database manca') : 'SFE/kg nel database, prima delle correzioni')}">${db != null ? fmt(db) : `<span class="pill w" style="font-size:10px">${v.anni['2026']?.SFE == null ? 'SFE non misurata' : 'manca'}</span>`}</td><td class="num fin" title="${esc(`SFE ${fmt(v.anni['2026']?.SFE)} → ${fmt(s)}${corr(v.id, 'sfe', 'stagione') ? ' (corretta)' : ''}; produzione ${fmt(v.vend?.kgVite)} → ${fmt(p)} kg/vite${produzione(v).passi.length > 1 ? ' (' + produzione(v).passi.slice(1).join('; ') + ')' : ''}`)}">${k != null ? fmt(k) : '—'}${k != null && db != null && Math.abs(k - db) > 0.05 ? ` <span class="pill w">${k > db ? '+' : ''}${fmt(k - db)}</span>` : ''}</td></tr>`; }).join('')}
+      <td class="num" title="${esc(db == null ? (v.anni['2026']?.SFE == null ? 'nel database manca la SFE ' + D.anno + ' (non misurata): niente SFE/kg' : v.anni['2026']?.PRODUZIONE == null ? 'nel database manca la produzione ' + D.anno : 'nel database manca') : 'SFE/kg nel database, prima delle correzioni')}">${db != null ? fmt(db) : `<span class="pill w" style="font-size:10px">${v.anni['2026']?.SFE == null ? 'SFE non misurata' : 'manca'}</span>`}</td><td class="num fin" title="${esc(`SFE ${fmt(v.anni['2026']?.SFE)} → ${fmt(s)}${corr(v.id, 'sfe', 'stagione') ? ' (corretta)' : ''}; produzione ${fmt(v.vend?.kgVite)} → ${fmt(p)} kg/vite${produzione(v).passi.length > 1 ? ' (' + produzione(v).passi.slice(1).join('; ') + ')' : ''}`)}">${k != null ? fmt(k) : '—'}${k != null && db != null && Math.abs(k - db) > 0.05 ? ` <span class="pill w">${k > db ? '+' : ''}${fmt(k - db)}</span>` : ''}</td></tr>`; }, ANNI.length + 2)}
   </tbody></table></div>${bottoneConferma('sfekg', 'Ho controllato SFE/kg')}`;
 }
 
@@ -566,6 +577,11 @@ function vConferma() {
   const righe = Object.values(S.righe).filter(r => r.scarto != null || r.uvaSana != null || r.pulizia != null || r.macchina || r.kgForzato != null || r.certificato);
   return `<div class="spiega"><b>Riepilogo di quello che hai cambiato.</b> Tutto resta salvato qui e lo legge anche il boss di Perleuve per portarlo in Mappe (report fine stagione 2.0, pagina di controllo dell'indice). Niente viene scritto nel database 4Grapes. Le celle proposte dal modello sono segnate: nel report compariranno come «ricostruite, da confermare con l'azienda».</div>
   <div class="griglia">${TABS.slice(1, -2).map(([k, t]) => `<div class="tile"><div class="l">${t}</div><div>${S.conferme[k]?.ok ? '<span class="pill ok">confermato</span>' : '<span class="pill w">da confermare</span>'}</div></div>`).join('')}</div>
+  <h3 style="margin:14px 0 6px">Vigneti nel report</h3>
+  <div class="spiega">Togli la spunta ai vigneti che <b>non devono entrare</b> nel report di fine stagione (restano nella pagina e nel 4Grapes). Esclusi: <b>${V.filter(v => riga(v.id).escluso).length}</b> su ${V.length}.</div>
+  <div class="wrap" style="max-height:none"><table class="m"><thead><tr><th class="v">Vigneto</th><th>Vigna</th><th>Vitigno</th><th>Superficie</th><th>Nel report</th></tr></thead><tbody>
+  ${V.map(v => `<tr style="${riga(v.id).escluso ? 'opacity:.55' : ''}"><th class="v">${esc(v.nome)}</th><td class="txt">${esc(v.vigna || '')}</td><td class="txt">${esc(v.vitigno || '')}</td><td class="num">${v.sup != null ? fmt(v.sup / 10000, 2) + ' ha' : ''}</td><td><input type="checkbox" data-escl="${v.id}" ${riga(v.id).escluso ? '' : 'checked'} aria-label="Nel report: ${esc(v.nome)}"></td></tr>`).join('')}
+  </tbody></table></div>
   <h3 style="margin:14px 0 6px">Celle corrette (${el.length})</h3>
   <div class="wrap" style="max-height:none"><table class="m"><thead><tr><th class="v">Vigneto</th><th>Parametro</th><th>Dove</th><th>Valore</th><th>Tipo</th><th style="text-align:left">Perché</th></tr></thead><tbody>
   ${el.map(c => `<tr><th class="v">${esc(nome(c.vid))}</th><td class="txt">${esc(lab[c.par] || c.par)}</td><td class="num">${esc(c.par === 'stress' ? 'sett. ' + c.col + ' (' + etW(+c.col) + ')' : c.col)}</td><td class="num">${esc(c.par === 'stress' ? CLASSI[c.valore] : fmt(c.valore))}</td><td>${c.tipo === 'ia' ? '<span class="pill ia">proposta</span>' : '<span class="pill ok">a mano</span>'}</td><td class="cron">${esc(c.motivo || '')}</td></tr>`).join('') || '<tr><td colspan="6" class="txt">Nessuna cella corretta.</td></tr>'}
@@ -584,6 +600,8 @@ function disegna() {
   disegnaTabs();
   const f = { insieme: vInsieme, stress: vStress, sanita: vSanita, produzione: vProduzione, sfe: vSfe, sfekg: vSfeKg, meteo: vMeteo, conferma: vConferma,
     vigoria: () => matriceAnni('VIGORIA', '<b>Vigoria negli anni</b> (il valore che entra nell\'indice), scala del 4Grapes da 1 a 10 (classi qui sotto). ● = con il legno di potatura, ○ = solo visiva (nel 2026 il legno non c\'è ancora). Bordo rosso = 2026 anomalo rispetto alla storia del vigneto e agli altri vigneti. «Proponi» mette il valore suggerito nella colonna «proposta»: accetti ✓ o scarti ✕, anche tutte insieme.<div class="leg" style="margin-top:6px">' + VSC.map(([i, n]) => `<span><i style="background:${COLV(i)}"></i>${fmt(i, 1)} ${n}</span>`).join('') + '</div>', COLV, legVig, true),
+    eta: () => matriceAnni('ETA VIGNETO', '<b>Età del vigneto negli anni</b>, come la conta il 4Grapes dall\'anno di impianto (nell\'intestazione di riga): classe 1 fino a 9 anni, 2 da 10 a 34, 3 da 35 a 59, 4 da 60 in su. Se l\'anno di impianto nel 4Grapes è sbagliato, correggi qui la classe 2026 (e segnalalo: l\'anno di impianto va sistemato nel 4Grapes).<div class="leg" style="margin-top:6px">' + [1,2,3,4].map(i => `<span><i style="background:${COLE(i)}"></i>${i} ${ETA_CL[i]}</span>`).join('') + '</div>', COLE, legEta, false),
+    biodiv: () => matriceAnni('BIODIVERSITA', '<b>Biodiversità negli anni</b> (il valore che entra nell\'indice, da 0 a 9): somma di tre voci rilevate nel 4Grapes, microbioma del suolo (0-3), diversità di specie (0-3) e tipi di rilievo fatti nell\'anno (0-3). Nessuna proposta automatica: se il 2026 manca o non torna, correggi la cella.<div class="leg" style="margin-top:6px">' + [0,3,6,9].map(i => `<span><i style="background:${COLB(i)}"></i>${i}</span>`).join('') + '</div>', COLB, legBio, false),
     morfologia: () => matriceAnni('MORFOLOGIA', '<b>Morfologia del grappolo negli anni.</b> Scala: ' + Object.entries(D.morfologiaScala || {}).map(([k, v]) => `${k} = ${v}`).join(', ') + '. Se il 2026 manca, «Proponi» suggerisce la mediana degli anni prima dello stesso vigneto.<div class="leg" style="margin-top:6px">' + [6,5,4,3,2,1].map(i => `<span><i style="background:${COLM(i)}"></i>${i} ${D.morfologiaScala?.[i] || ''}</span>`).join('') + '</div>', COLM, legMorf, true) }[S.tab] || vInsieme;
   const y = window.scrollY; const w = document.querySelector('.wrap'); const sx = w?.scrollLeft, sy = w?.scrollTop;
   document.getElementById('vista').innerHTML = f();
@@ -733,6 +751,7 @@ document.addEventListener('change', async e => {
   if (t.dataset.mac) { await salvaRiga(idDa(t.dataset.mac), { macchina: t.checked }); return; }
   if (t.dataset.perd) { await salvaRiga(idDa(t.dataset.perd), { perdita: +t.value }); return; }
   if (t.dataset.cert) { await salvaRiga(idDa(t.dataset.cert), { certificato: t.checked }); return; }
+    if (t.dataset.escl) { await salvaRiga(idDa(t.dataset.escl), { escluso: !t.checked }); toast(t.checked ? 'Vigneto nel report' : 'Vigneto escluso dal report'); return; }
 });
 
 disegna();

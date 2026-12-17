@@ -367,7 +367,9 @@ UX rifatta (task #505, `docs/specifiche/controllo-indice/ux/`): passi Controlla 
 tabella per gravità e avvisi spiegati con «cosa fare» in `Web/IndiceBigot/StatoControllo` (una correzione a mano su un parametro
 dell'avviso lo sistema), dettaglio del vigneto in un pannello laterale (`vigneto=`) con i 9 parametri a schede. Test `StatoControlloTests`.
 **Matrici per parametro** (task #513, pezzo A della proposta in `docs/specifiche/linee-guida-giovanni-2026-12-16/PROPOSTA.md`):
-`/indice-bigot/matrici?azienda=&anno=` (rotte in `Program.cs` del Web, solo interni) = la **versione 10 del prototipo di Giovanni**
+`/indice-bigot/matrici?azienda=&anno=` (rotte in `Program.cs` del Web, solo interni) = la **versione 16 del prototipo di Giovanni** (17/12: schede
+Età vigneto e Biodiversità dagli anni dei parametri `ETA VIGNETO`/`BIODIVERSITA`, esclusione per vigneto nella scheda Conferma, salvata
+nella riga del vigneto e letta dal report con `ArchivioDati.Esclusi`; asterischi delle fallanze in attesa di `fallanzeRil`; prima era la v10)
 (v10 = sanità con due colonne: selezione sanitaria % tocca solo la sanità, pulizia quantitativa % solo la produzione in pianta)
 (allineamento in `ALLINEAMENTO-V9.md`: sanità = max `PercIntensita` per causa sul grappolo, organo 2, tipi 11/30/32/73/86 di
 `DatiMatrici.CauseIndice`; sotto-vigneti con id «vigneto-sottovigneto», tutti, superficie da `GetSottovignetiAsync`; pesata propria =

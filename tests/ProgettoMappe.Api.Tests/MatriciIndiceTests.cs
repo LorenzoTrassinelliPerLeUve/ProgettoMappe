@@ -166,5 +166,11 @@ public class MatriciIndiceTests
         Assert.Contains("const ANNI = Array.from", html);
         Assert.DoesNotContain("'2026'", html[html.IndexOf("const ANNI", StringComparison.Ordinal)..]);
         Assert.True(html.IndexOf("window.MAPPE_MATRICI", StringComparison.Ordinal) < html.IndexOf("<script id=\"dati\"", StringComparison.Ordinal));
+        // Versione 16 del prototipo (17/12): schede Età vigneto e Biodiversità, esclusione per vigneto, niente nomi fissi di Satta.
+        Assert.Contains("['eta', 'Età vigneto'], ['biodiv', 'Biodiversità']", html);
+        Assert.Contains("escluso", html);
+        Assert.DoesNotContain("'satta-", html);
+        Assert.DoesNotContain("Il meteo di Satta", html);
+        Assert.DoesNotContain("'Satta 2026", html);
     }
 }

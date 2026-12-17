@@ -163,13 +163,35 @@ public static partial class ArchivioDati
     /// I vigneti esclusi dal report dell'<paramref name="anno"/>: per vigneto vale l'ultimo dato del parametro <see cref="EsclusoReport"/>
     /// (anche scritto con lo spazio), escluso se vale 1 e non è «da confermare»; un dato successivo a 0 lo rimette.
     /// </summary>
-    public static IReadOnlyList<int> Esclusi(IEnumerable<DatoArchivioDto> dati, int anno) =>
-        dati.Where(d => d.Anno == anno && d.Periodo.Length == 0 && d.IdVigneto > 0
-                && string.Equals(d.Parametro.Replace(' ', '_'), EsclusoReport, StringComparison.OrdinalIgnoreCase))
-            .GroupBy(d => d.IdVigneto)
-            .Select(g => g.OrderBy(d => d.CreatoIl).ThenBy(d => d.Id).Last())
-            .Where(d => d.Tipo != DaConfermare && d.Valore == 1)
-            .Select(d => d.IdVigneto).Order().ToList();
+    public static IReadOnlyList<int> Esclusi(IEnumerable<DatoArchivioDto> dati, int anno)
+    {
+        var lista = dati.Where(d => d.Anno == anno && d.Periodo.Length == 0 && d.IdVigneto > 0).ToList();
+        IEnumerable<DatoArchivioDto> Ultimi(Func<DatoArchivioDto, bool> filtro) =>
+            lista.Where(filtro).GroupBy(d => d.IdVigneto).Select(g => g.OrderBy(d => d.CreatoIl).ThenBy(d => d.Id).Last());
+        var daParametro = Ultimi(d => string.Equals(d.Parametro.Replace(' ', '_'), EsclusoReport, StringComparison.OrdinalIgnoreCase))
+            .Where(d => d.Tipo != DaConfermare && d.Valore == 1).Select(d => d.IdVigneto);
+        // Anche la spunta della pagina a matrici (scheda Conferma, v15): «escluso» nella riga del vigneto salvata dalla pagina.
+        var daPagina = Ultimi(d => d.Parametro == MatriceRiga).Where(d => RigaEsclusa(d.Testo)).Select(d => d.IdVigneto);
+        return daParametro.Concat(daPagina).Distinct().Order().ToList();
+    }
+
+    /// <summary>Il parametro della riga di un vigneto salvata dalla pagina a matrici (vedi MatriciArchivio nel Web).</summary>
+    public const string MatriceRiga = "matrice.riga";
+
+    private static bool RigaEsclusa(string? testo)
+    {
+        if (string.IsNullOrWhiteSpace(testo))
+            return false;
+        try
+        {
+            return System.Text.Json.Nodes.JsonNode.Parse(testo) is System.Text.Json.Nodes.JsonObject o
+                && o["escluso"] is System.Text.Json.Nodes.JsonValue v && v.TryGetValue<bool>(out var b) && b;
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            return false;
+        }
+    }
 
     private static string MotivoConFonte(DatoArchivioDto d) =>
         d.Fonte == FontePaginaMappe || d.Valore is null
